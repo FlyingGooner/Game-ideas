@@ -3,7 +3,7 @@
 importScripts('version.js');
 const CACHE_VERSION = 'gi-' + self.APP_VERSION;
 const ASSETS = ['./', 'index.html', 'styles.css', 'boot-guard.js', 'i18n.js', 'install.js', 'i18n-en.js', 'version.js', 'apps.js',
-  'app.js', 'render.js', 'sound.js', 'store.js', 'ui.js', 'nav.js', 'help.js', 'games/index.js', 'games/engine.js', 'games/stalfront/index.js', 'games/stalfront/maps.js', 'games/stalfront/sim.js', 'games/stalfront/models.js', 'games/blixtbana/index.js', 'games/blixtbana/track.js',
+  'app.js', 'render.js', 'sound.js', 'store.js', 'ui.js', 'nav.js', 'help.js', 'games/index.js', 'games/engine.js', 'games/stalfront/index.js', 'games/stalfront/maps.js', 'games/stalfront/sim.js', 'games/stalfront/models.js', 'games/blixtbana/index.js', 'games/blixtbana/track.js', 'games/blixtbana/city.js',
   'views/menu.js', 'views/data.js', 'backup.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 

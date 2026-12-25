@@ -3,14 +3,9 @@
 // Loppet (fysik, datorförare, varv) finns i track.js, 3D-motorn i games/engine.js.
 import { renderer, Mesh, model, toScreen, SPR, TEX, spriteMesh, gfx } from '../engine.js';
 import * as B from './track.js';
+import { LOOK, blocked, building, dress } from './city.js';
 import { el, rotated } from '../../ui.js';
 
-// Färger per bana: dimma/horisont, himmel, neon (tre färger), mark
-const LOOK = [
-  { fog: [0.1, 0.04, 0.15], sky: ['#1a0a2a', '#3a0f4a', '#7a1f6a', '#0a0612'], neon: ['#36d6e7', '#ff3da8', '#b05bff'], ground: '#0c0a14' },
-  { fog: [0.03, 0.07, 0.12], sky: ['#061420', '#0a2a3a', '#1f5a6a', '#03080e'], neon: ['#5be7ff', '#e8f4ff', '#ffb23d'], ground: '#070c12' },
-  { fog: [0.13, 0.06, 0.04], sky: ['#1a0a06', '#3a160c', '#8a3a14', '#0a0504'], neon: ['#ffb23d', '#ff3d3d', '#5bff9b'], ground: '#100a08' },
-];
 const hex = (c) => [parseInt(c.slice(1, 3), 16) / 255, parseInt(c.slice(3, 5), 16) / 255, parseInt(c.slice(5, 7), 16) / 255];
 const rng = (seed) => { let r = seed >>> 0 || 1; return () => { r ^= r << 13; r >>>= 0; r ^= r >> 17; r ^= r << 5; r >>>= 0; return r / 4294967296; }; };
 
@@ -38,19 +33,26 @@ function models(R) {
   const rain = new Mesh(), rr = rng(9);
   for (let i = 0; i < 260; i++) { const x = (rr() - 0.5) * 60, z = (rr() - 0.5) * 60, y = rr() * 30, a = rr() * Math.PI; rain.quad([x, y, z], [x + Math.cos(a) * 0.03, y, z + Math.sin(a) * 0.03], [x + Math.cos(a) * 0.03, y + 1.4, z + Math.sin(a) * 0.03], [x, y + 1.4, z], '#9fb8d8'); }
   return { cars: B.COLORS.map((c) => R.upload(car(c))), spr: R.upload(spriteMesh()), pool: R.upload(new Mesh().disc(0, 0.05, 0, 1, '#ffffff', 14)), rain: R.upload(rain),
-    spark: R.upload(new Mesh().box(0, -0.5, 0, 1, 1, 1, '#ffffff')) };
+    spark: R.upload(new Mesh().box(0, -0.5, 0, 1, 1, 1, '#ffffff')),
+    blade: R.upload((() => { const m = new Mesh(); m.box(-0.6, -0.6, -0.6, 1.2, 1.2, 1.2, '#d8dce4'); for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a); m.quad([0, c * 0.4 - sn * 0.5, sn * 0.4 + c * 0.5], [0, c * 0.4 + sn * 0.5, sn * 0.4 - c * 0.5], [0, c * 22, sn * 22], [0, c * 22, sn * 22], '#e8ecf4'); m.quad([0, c * 0.4 + sn * 0.5, sn * 0.4 - c * 0.5], [0, c * 0.4 - sn * 0.5, sn * 0.4 + c * 0.5], [0, c * 22, sn * 22], [0, c * 22, sn * 22], '#c8ccd4'); } return m; })()),
+    cone: R.upload((() => { const m = new Mesh(); m.cyl(0, 0, 0, 0.6, 160, '#ffffff', 10, 9); return m; })()),
+    drone: R.upload(new Mesh().box(0, 0, 0, 0.9, 0.25, 0.9, '#1a1c22').box(-0.7, 0.1, -0.7, 0.4, 0.06, 0.4, '#3a3c44').box(0.7, 0.1, 0.7, 0.4, 0.06, 0.4, '#3a3c44')),
+    train: R.upload((() => { const m = new Mesh(); for (let k = 0; k < 24; k++) m.with(TEX.metal, () => m.box(k * 9, 0, 0, 8.4, 3.2, 2.8, ['#5a2a22', '#2a3a4a', '#4a4a4a', '#6a5a2a'][k % 4], '#2a2a2a')); m.box(-4, 0, 0, 3, 3.6, 3, '#c83a2a'); return m; })()),
+    ship: R.upload((() => { const m = new Mesh(); m.cyl(0, 0, 0, 7, 50, '#2a2c34', 12, 7); m.box(-2, -3, 18, 4, 3, 10, '#1a1c22'); return m; })()) };
 }
 // Staden och banan: väg med räfflade kanter i neon, energiväggar, pelare, boostplattor, laddfält, startlinje,
 // skyskrapor tätt längs banan med neonfönster, skyltar och hologram, och en himmel med megatorn.
 function world(R, ti) {
-  const tr = B.TRACKS[ti], T = B.build(tr), L = LOOK[tr.sky], C = B.CONFIG, hw = C.hw, r = rng(31 + ti);
+  const tr = B.TRACKS[ti], T = B.build(tr), dist = tr.dist | 0, L = LOOK[dist], C = B.CONFIG, hw = C.hw, r = rng(31 + ti);
   const g = new Mesh(), lights = new Mesh(), wall = new Mesh(), pads = new Mesh(), pit = new Mesh(), holo = new Mesh(), sky = new Mesh(), skyL = new Mesh();
+  const m = { g, lights, holo, flick: new Mesh(), buoys: new Mesh(), crowd: new Mesh(), water: new Mesh(), fogM: new Mesh(),
+    elev: [], pads: [], smoke: [], gantry: [], cams: [], flashes: [], drones: [], turb: [], arcs: [], train: [], sparks: [], ships: [], search: [], landmark: null };
   const P = (s, d, dy = 0) => { const p = B.at(T, s); return [p.x + p.rx * d, p.y + dy, p.z + p.rz * d]; };
   const [n0, n1, n2] = L.neon;
   // vägen, kanterna och väggarna i bitar om ds meter
   for (let i = 0; i < T.n; i++) {
     const s0 = i * T.ds, s1 = (i + 1) * T.ds;
-    g.with(TEX.asphalt, () => g.quad(P(s0, hw), P(s1, hw), P(s1, -hw), P(s0, -hw), '#3a3c48'));
+    g.with(TEX.asphalt, () => g.quad(P(s0, hw), P(s1, hw), P(s1, -hw), P(s0, -hw), '#2a2c36'));   // matt, mörk banyta (kontrast mot staden)
     for (const sg of [1, -1]) {
       g.quad(P(s0, sg * hw, 0), P(s0, sg * hw, -0.8), P(s1, sg * hw, -0.8), P(s1, sg * hw, 0), '#1c1d26');   // kant ner (syns utifrån)
       g.quad(P(s1, sg * hw, 0), P(s1, sg * hw, -0.8), P(s0, sg * hw, -0.8), P(s0, sg * hw, 0), '#1c1d26');
@@ -84,35 +86,16 @@ function world(R, ti) {
   for (let s = 0; s < T.L; s += 11) for (const sg of [1, -1]) {
     if (r() < 0.25) continue;
     const w = 7 + r() * 9, dd = hw + 5 + w / 2 + r() * 10, p = B.at(T, s), x = p.x + p.rx * sg * dd, z = p.z + p.rz * sg * dd;
-    if (!clear(x, z, w * 0.75 + hw + 3) || blds.some((b) => Math.abs(b.x - x) < (b.w + w) / 2 + 1 && Math.abs(b.z - z) < (b.w + w) / 2 + 1)) continue;
+    if (blocked(dist, x, z, w) || !clear(x, z, w * 0.75 + hw + 3) || blds.some((b) => Math.abs(b.x - x) < (b.w + w) / 2 + 1 && Math.abs(b.z - z) < (b.w + w) / 2 + 1)) continue;
     blds.push({ x, z, w, h: 18 + r() * r() * 90 + p.y, face: Math.atan2(-p.rx * sg, -p.rz * sg) });
   }
   for (let i = 0; i < 70; i++) {   // fler längre bort (stadens djup)
     const x = (r() - 0.5) * 720, z = (r() - 0.5) * 720, w = 10 + r() * 16;
-    if (clear(x, z, w + hw + 12) && !blds.some((b) => Math.abs(b.x - x) < (b.w + w) / 2 && Math.abs(b.z - z) < (b.w + w) / 2)) blds.push({ x, z, w, h: 30 + r() * 110 });
+    if (!blocked(dist, x, z, w) && clear(x, z, w + hw + 12) && !blds.some((b) => Math.abs(b.x - x) < (b.w + w) / 2 && Math.abs(b.z - z) < (b.w + w) / 2)) blds.push({ x, z, w, h: 30 + r() * 110 });
   }
-  const COLS = ['#1c1e2a', '#22202c', '#161a24', '#24222a'];
-  for (const b of blds) {
-    const col = COLS[Math.floor(r() * COLS.length)];
-    g.with(TEX.facade, () => g.box(b.x, -0.6, b.z, b.w, b.h, b.w, col, '#101118'));
-    if (b.h > 50 && r() < 0.6) g.with(TEX.facade, () => g.box(b.x, b.h - 0.6, b.z, b.w * 0.6, b.h * 0.18, b.w * 0.6, col, '#101118'));   // indragen topp
-    const top = b.h > 50 ? b.h + b.h * 0.18 - 0.6 : b.h - 0.6;
-    g.box(b.x, top, b.z, 0.12, 6, 0.12, '#3a3c48'); lights.box(b.x, top + 6, b.z, 0.4, 0.4, 0.4, '#ff2a2a');   // antenn med varningsljus
-    // neonband och fönsterrader
-    for (let y = 3; y < b.h - 2; y += 2.6) for (let f = 0; f < 4; f++) {
-      if (r() < 0.5) continue;
-      const c = r() < 0.18 ? L.neon[Math.floor(r() * 3)] : r() < 0.6 ? '#6a7088' : '#c8a868', ww = b.w * (0.5 + r() * 0.4), o = b.w / 2 + 0.04;
-      const [x, z, w, d] = f === 0 ? [b.x, b.z + o, ww, 0.04] : f === 1 ? [b.x + o, b.z, 0.04, ww] : f === 2 ? [b.x, b.z - o, ww, 0.04] : [b.x - o, b.z, 0.04, ww];
-      lights.box(x, y - 0.6, z, w, 0.5, d, c);
-    }
-    if (b.face != null && r() < 0.45) {   // stor skylt mot banan och ett hologram över taket
-      const fx = Math.sin(b.face), fz = Math.cos(b.face), o = b.w / 2 + 0.3, y = 6 + r() * Math.min(25, b.h - 10), c = L.neon[Math.floor(r() * 3)];
-      const sx = b.x + fx * o, sz = b.z + fz * o, wx = Math.cos(b.face) * 1.2, wz = -Math.sin(b.face) * 1.2;
-      lights.quad([sx - wx, y, sz - wz], [sx + wx, y, sz + wz], [sx + wx, y + 7, sz + wz], [sx - wx, y + 7, sz - wz], c);
-      lights.quad([sx + wx, y, sz + wz], [sx - wx, y, sz - wz], [sx - wx, y + 7, sz - wz], [sx + wx, y + 7, sz + wz], c);
-      if (r() < 0.5) { const hy = top + 4, hs = b.w * 0.7, hc = L.neon[Math.floor(r() * 3)]; for (const [ax, az] of [[1, 0], [0, 1]]) { holo.quad([b.x - ax * hs, hy, b.z - az * hs], [b.x + ax * hs, hy, b.z + az * hs], [b.x + ax * hs, hy + hs * 1.2, b.z + az * hs], [b.x - ax * hs, hy + hs * 1.2, b.z - az * hs], hc); holo.quad([b.x + ax * hs, hy, b.z + az * hs], [b.x - ax * hs, hy, b.z - az * hs], [b.x - ax * hs, hy + hs * 1.2, b.z - az * hs], [b.x + ax * hs, hy + hs * 1.2, b.z + az * hs], hc); } }
-    }
-  }
+  for (const b of blds) building(dist, m, b, r, L);
+  dress(dist, { T, tr, hw, P, clear, r, L, m });
+  for (const [cx, top, cz, ang, len] of m.gantry) { g.at(cx, top, cz, ang); g.box(0, 0, 0, 0.7, 1, len, '#1e2028'); lights.at(cx, top, cz, ang); lights.box(0, -0.15, 0, 0.75, 0.25, len - 1, L.neon[0]); lights.box(0, 0.6, 0, 0.75, 0.12, len - 1, L.neon[1]); g.at(); lights.at(); }   // portaler över banan
   // himlen kring kameran: glöd vid horisonten och megatorn i silhuett med glesa ljus
   const RS = 280, bands = [[-30, L.sky[3]], [0, L.sky[2]], [25, L.sky[1]], [90, L.sky[0]], [220, L.sky[0]]];
   for (let i = 0; i < 32; i++) {
@@ -125,7 +108,8 @@ function world(R, ti) {
     for (let y = 0; y < h; y += 5) if (r() < 0.25) skyL.box(x - Math.cos(a) * (w / 2 + 0.2), y, z - Math.sin(a) * (w / 2 + 0.2), Math.abs(Math.sin(a)) * w * 0.6 + 0.3, 0.8, Math.abs(Math.cos(a)) * w * 0.6 + 0.3, r() < 0.2 ? L.neon[Math.floor(r() * 3)] : '#4a4a62');
     if (r() < 0.4) skyL.box(x, h - 0.5, z, 1, 1, 1, '#ff2a2a');
   }
-  return { T, L, ground: R.upload(g), lights: R.upload(lights), wall: R.upload(wall), pads: R.upload(pads), pit: R.upload(pit), holo: R.upload(holo), sky: R.upload(sky), skyL: R.upload(skyL),
+  const up = (x) => (x.d.length ? R.upload(x) : null);
+  return { T, L, m, flick: up(m.flick), buoys: up(m.buoys), crowd: up(m.crowd), water: up(m.water), fogM: up(m.fogM), ground: R.upload(g), lights: R.upload(lights), wall: R.upload(wall), pads: R.upload(pads), pit: R.upload(pit), holo: R.upload(holo), sky: R.upload(sky), skyL: R.upload(skyL),
     signs: blds.filter((b) => b.face != null).slice(0, 40).map((b) => [b.x, 10, b.z]) };
 }
 function useWorld(ti) { if (!WORLD[ti]) WORLD[ti] = world(R, ti); return WORLD[ti]; }
@@ -133,7 +117,9 @@ function useWorld(ti) { if (!WORLD[ti]) WORLD[ti] = world(R, ti); return WORLD[t
 /* ---------- Vyn: kamera, effekter, flygande trafik ---------- */
 function newView() {
   const r = rng(77), traffic = [];
-  for (let i = 0; i < 46; i++) traffic.push({ x: (r() - 0.5) * 600, z: (r() - 0.5) * 600, y: 25 + r() * 60, a: r() * Math.PI * 2, v: 14 + r() * 20, c: r() < 0.5 ? [1, 0.35, 0.3] : [0.85, 0.95, 1] });
+  // floder av flygande trafik i fasta banor mellan skyskraporna: röda bakljus åt ena hållet, vita strålkastare åt andra
+  const lanes = [[240, 34], [300, 48], [360, 62], [200, 80]];
+  for (const [rad, y] of lanes) for (const dir of [1, -1]) for (let i = 0; i < 14; i++) traffic.push({ rad: rad + dir * 3, y: y + dir * 1.5, a: r() * Math.PI * 2, w: dir * (16 + r() * 6) / rad, c: dir > 0 ? [1, 0.25, 0.2] : [0.9, 0.95, 1] });
   return { cam: null, parts: [], shake: 0, traffic, fov: 1, flash: 0 };
 }
 function carPose(T, c) {
@@ -166,7 +152,7 @@ function effects(v, r) {
 function stepView(v, dt) {
   for (const p of v.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vy -= 16 * dt; p.life -= dt; }
   v.parts = v.parts.filter((p) => p.life > 0).slice(-240);
-  for (const f of v.traffic) { f.x += Math.cos(f.a) * f.v * dt; f.z += Math.sin(f.a) * f.v * dt; if (Math.abs(f.x) > 320) f.x = -Math.sign(f.x) * 318; if (Math.abs(f.z) > 320) f.z = -Math.sign(f.z) * 318; }
+  for (const f of v.traffic) f.a += f.w * dt;
   v.shake = Math.max(0, v.shake - dt * 1.6); v.flash = Math.max(0, v.flash - dt);
 }
 function drawWorld(v, r, w, h, t) {
@@ -185,6 +171,8 @@ function drawWorld(v, r, w, h, t) {
   R.draw(W.sky, model(cam.eye[0], 0, cam.eye[2]), { unlit: true, nofog: true });
   R.draw(W.skyL, model(cam.eye[0], 0, cam.eye[2]), { unlit: true, nofog: true });
   R.draw(W.ground, model());
+  if (W.water) R.draw(W.water, model(), { gloss: 1 });
+  if (W.crowd) R.draw(W.crowd, model());
   R.draw(W.lights, model(), { unlit: true });
   r.cars.forEach((c, i) => { if (c.out) return; const q = poses[i]; R.draw(M.cars[i], model(q.x, q.y, q.z, q.ry, 1, q.rx)); });
   for (const p of v.parts) R.draw(M.spark, model(p.x, p.y, p.z, p.life * 6, 0.12 * Math.min(1, p.life * 3)), { tint: [...p.col, 1], unlit: true });
@@ -198,12 +186,35 @@ function drawWorld(v, r, w, h, t) {
   R.draw(W.pads, model(), { unlit: true, alpha: 0.55 + 0.4 * Math.sin(t * 10), add: true });
   R.draw(W.pit, model(), { unlit: true, alpha: 0.3 + 0.2 * Math.sin(t * 4), add: true });
   R.draw(W.holo, model(), { unlit: true, alpha: 0.16 + 0.06 * Math.sin(t * 23) * Math.sin(t * 3.1), add: true });
-  for (const f of v.traffic) R.sprite(M.spr, f.x, f.y, f.z, 2.2, SPR.spark, { tint: [...f.c, 1], add: true });
+  for (const f of v.traffic) R.sprite(M.spr, Math.cos(f.a) * f.rad * 1.3, f.y, Math.sin(f.a) * f.rad, 2.4, SPR.spark, { tint: [...f.c, 1], add: true });
+  drawCity(W, v, r, t, cam);
   R.draw(W.wall, model(), { unlit: true, alpha: 0.12, add: true });
   const cx = Math.round(cam.eye[0] / 60) * 60, cz = Math.round(cam.eye[2] / 60) * 60, ry = cam.eye[1];
   for (const [dx, dz] of [[0, 0], [60, 0], [-60, 0], [0, 60], [0, -60]]) R.draw(M.rain, model(cx + dx, ry - 18 - ((t * 22) % 30) + 30 * 0, cz + dz), { unlit: true, alpha: 0.18, add: true });
   R.finish();
   return vp;
+}
+
+// Neo-Tunas rörliga delar: vindkraftverk, strålkastare i molnen, rök, hissar, godståg, luftskepp, drönare, blixtar och gnistor
+function drawCity(W, v, r, t, cam) {
+  const m = W.m, L = W.L, me = r.cars[0], T = W.T, q0 = carPose(T, me), n0 = hex(L.neon[0]), n1 = hex(L.neon[1]);
+  for (const [x, y, z, ry, sc, ph] of m.turb) R.draw(M.blade, model(x, y, z, ry, sc, t * 0.5 + ph));
+  for (const [x, z, ph, sp] of m.search) R.draw(M.cone, model(x, -2, z, t * sp + ph, 1, 0.42 + 0.12 * Math.sin(t * 0.3 + ph)), { unlit: true, alpha: 0.05, add: true, tint: [0.75, 0.85, 1, 1] });
+  for (const [x, y, z, k] of m.smoke) for (let j = 0; j < 4; j++) { const f = ((t * 0.12 + j / 4 + x * 0.001) % 1 + 1) % 1; R.sprite(M.spr, x + f * 6 * k, y + f * 22 * k, z, (2 + f * 9) * k, SPR.smoke, { alpha: 0.5 * (1 - f), tint: [...n0.map((c) => c * 0.5 + 0.25), 0.5] }); }   // upplyst rök
+  for (const [x, z, h, ph, c] of m.elev) R.sprite(M.spr, x, (Math.sin(t * 0.25 + ph) * 0.5 + 0.5) * h, z, 1.6, SPR.spark, { tint: [...hex(c), 1], add: true });
+  for (const [rz, dir] of m.train) { const x = ((t * 22 * dir) % 1100 + 1650) % 1100 - 550; R.draw(M.train, model(x, -0.2, rz + dir * 1.5, 0, 1)); R.sprite(M.spr, x - 5, 1.6, rz + dir * 1.5, 2.5, SPR.flash, { tint: [1, 0.9, 0.7, 1], add: true }); }
+  for (const [x0, y, z0, rad, w] of m.ships) { const a = t * w, x = x0 + Math.cos(a) * rad, z = z0 + Math.sin(a) * rad; R.draw(M.ship, model(x, y, z, -a, 1, Math.PI / 2)); R.draw(M.cone, model(x, y - 4, z, a, 0.5, Math.PI - 0.5), { unlit: true, alpha: 0.05, add: true }); R.sprite(M.spr, x, y - 6, z, 4, SPR.flash, { tint: [1, 0.3, 0.3, 1], add: true, alpha: 0.5 + 0.5 * Math.sin(t * 4) }); }
+  for (const [x, y, z] of m.drones) { const dx = Math.sin(t * 0.7 + x) * 6; R.draw(M.drone, model(x + dx, y, z, t)); R.draw(M.cone, model(x + dx, y, z, 0, 0.06, Math.PI), { unlit: true, alpha: 0.07, add: true }); }
+  for (const [x, y, z] of m.arcs) if (Math.sin(t * 13 + x) > 0.93) R.sprite(M.spr, x + Math.random() * 3, y + Math.random() * 2, z, 4 + Math.random() * 3, SPR.spark, { tint: [0.7, 0.6, 1, 1], add: true });   // ljusbågar
+  for (const [x, y, z] of m.sparks) for (let j = 0; j < 6; j++) { const f = ((t * 1.6 + j / 6) % 1); R.sprite(M.spr, x + Math.sin(j * 7) * f * 3, y + f * 4 - f * f * 7, z + Math.cos(j * 5) * f * 3, 0.6, SPR.spark, { tint: [1, 0.75, 0.3, 1], add: true }); }   // gnistregn
+  // drönare som filmar loppet: följer dig snett framför
+  for (const sd of [1, -1]) { const p = B.at(T, me.s + 14 + sd * 4), x = p.x + p.rx * sd * 9, z = p.z + p.rz * sd * 9, y = p.y + 4 + Math.sin(t * 2 + sd); R.draw(M.drone, model(x, y, z, Math.atan2(q0.x - x, q0.z - z))); R.sprite(M.spr, x, y + 0.3, z, 0.6, SPR.spark, { tint: [1, 0.2, 0.2, 1], add: true, alpha: (t * 2) % 1 < 0.5 ? 1 : 0.2 }); }
+  for (const [x, y, z, s] of m.cams) { const d = ((me.s % T.L) - s + T.L) % T.L; if (d < 6) R.sprite(M.spr, x, y, z, 5, SPR.flash, { add: true, tint: [1, 1, 1, 1] }); }   // fartkameror blixtrar
+  for (let j = 0; j < 3 && m.flashes.length; j++) if (Math.random() < 0.35) { const f = m.flashes[(Math.random() * m.flashes.length) | 0]; R.sprite(M.spr, f[0], f[1], f[2], 1.4, SPR.flash, { add: true, tint: [1, 1, 1, 1] }); }   // kamerablixtar på läktaren
+  if (W.buoys) R.draw(W.buoys, model(), { unlit: true, add: true, alpha: (t % 1.2) < 0.6 ? 0.9 : 0.25 });
+  if (W.flick) R.draw(W.flick, model(), { unlit: true, add: true, alpha: Math.sin(t * 31) * Math.sin(t * 7.3) > -0.35 ? 0.85 : 0.12 });
+  if (W.fogM) R.draw(W.fogM, model(), { unlit: true, alpha: 0.1 });
+  void n1;
 }
 
 /* ---------- Menyns demo: datorn kör ett lopp, kameran följer en farkost ---------- */
@@ -250,15 +261,15 @@ function start(api) {
     const tb = (api.opt('best' + trackI, 0) || 0) / 100;
     panel.replaceChildren(el('h2', { class: 'bl-logo', 'data-no-tr': '', text: 'BLIXTBANA' }),
       el('details', { class: 'bl-how' }, el('summary', { text: 'Så spelar du' }), el('ul', {},
-        el('li', { text: 'Farkosten gasar själv. Styrning: Knappar (◀ ▶ på ena sidan, BOOST på den andra), En hand (allt i ett hörn, tummen kan glida mellan knapparna) eller Halvorna (håll på skärmens halvor, båda = boost). Vänd sidorna om du vill.' }),
+        el('li', { text: 'Farkosten gasar själv. Styrning: Knappar (◀ ▶ på ena sidan, BOOST på den andra) eller En hand (allt i ett hörn, tummen kan glida mellan knapparna). Vänd sidorna om du vill.' }),
         el('li', { text: 'Boost kostar energi.' }),
         el('li', { text: 'Väggarna och krockar tar energi. Kör över det gröna laddfältet längs vänsterkanten för att ladda.' }),
         el('li', { text: 'Gula pilar på banan ger gratis boost. Tar energin slut är du ute.' }),
         el('li', { text: 'Tre varv. Vinn mot fem datorförare – de blir bättre ju fler lopp du vinner.' }))),
       el('h3', { text: 'Styrning' }),
-      el('div', { class: 'chips' }, ...[[3, 'Joystick'], [0, 'Knappar'], [1, 'En hand'], [2, 'Halvorna']].map(([k, t]) => el('button', { type: 'button', class: 'chip' + (k === ctl ? ' on' : ''), 'data-bl': 'ctl', 'data-v': String(k), 'aria-pressed': String(k === ctl), text: t })),
-        ctl === 2 ? null : el('button', { type: 'button', class: 'chip' + (flip ? ' on' : ''), 'data-bl': 'flip', 'aria-pressed': String(!!flip), text: '⇄ Vänd sidorna' })),
-      el('p', { class: 'muted small', text: ctl === 3 ? (flip ? 'Boost till vänster, joystick till höger.' : 'Joystick till vänster, boost till höger.') : ctl === 0 ? (flip ? '◀ ▶ till vänster, boost till höger.' : 'Boost till vänster, ◀ ▶ till höger.') : ctl === 1 ? (flip ? 'Allt i vänstra hörnet – för vänster tumme.' : 'Allt i högra hörnet – för höger tumme.') : 'Håll på vänster eller höger halva, båda samtidigt = boost.' }),
+      el('div', { class: 'chips' }, ...[[0, 'Knappar'], [1, 'En hand']].map(([k, t]) => el('button', { type: 'button', class: 'chip' + (k === ctl ? ' on' : ''), 'data-bl': 'ctl', 'data-v': String(k), 'aria-pressed': String(k === ctl), text: t })),
+        el('button', { type: 'button', class: 'chip' + (flip ? ' on' : ''), 'data-bl': 'flip', 'aria-pressed': String(!!flip), text: '⇄ Vänd sidorna' })),
+      el('p', { class: 'muted small', text: ctl === 0 ? (flip ? '◀ ▶ till vänster, boost till höger.' : 'Boost till vänster, ◀ ▶ till höger.') : ctl === 1 ? (flip ? 'Allt i vänstra hörnet – för vänster tumme.' : 'Allt i högra hörnet – för höger tumme.') : 'Håll på vänster eller höger halva, båda samtidigt = boost.' }),
       el('h3', { text: 'Bana' }),
       el('div', { class: 'chips' }, ...B.TRACKS.map((tr, i) => el('button', { type: 'button', class: 'chip' + (i === trackI ? ' on' : ''), 'data-bl': 'track', 'data-i': String(i), 'aria-pressed': String(i === trackI), text: tr.name }))),
       el('p', { class: 'muted small', text: B.TRACKS[trackI].text }),
@@ -284,34 +295,19 @@ function start(api) {
   // 'right'/'left' = knappar ◀ ▶ och BOOST samlade i ett hörn, så att en tumme når allt (en hand). Tummen kan glida mellan knapparna.
   const half = () => (rotated() ? innerHeight : innerWidth) / 2;
   const page = (e) => (rotated() ? e.clientY : e.clientX);
-  // ctl: 3 = joystick (förval sedan 0.3.17, steglös som i Stålfront), 0 = knappar på var sida (◀ ▶ på ena, BOOST på andra), 1 = en hand (allt i ett hörn), 2 = halvorna. flip vänder sidorna.
-  let both = false, ctl = Math.min(3, api.opt('ctl', 3)), flip = api.opt('flip', 0) ? 1 : 0;
+  // Bara knappar (0.3.19, användaren): ctl 0 = knappar på var sida (◀ ▶ på ena, BOOST på andra), 1 = en hand (allt i ett hörn). flip vänder sidorna. (Joystick och Halvorna togs bort; gamla val 2–3 blir 0.)
+  let both = false, ctl = api.opt('ctl', 0) === 1 ? 1 : 0, flip = api.opt('flip', 0) ? 1 : 0;
   const key = (k, label, txt) => el('div', { class: 'bl-key ' + k, 'data-k': k, 'aria-label': label }, el('span', { 'data-no-tr': k === 'b' ? null : '', text: txt }));
   const steerPad = el('div', { class: 'bl-pad steer', role: 'group', 'aria-label': 'Styrning' }, key('l', 'Vänster', '◀'), key('r', 'Höger', '▶'));
   const boostPad = el('div', { class: 'bl-pad boostk', role: 'group', 'aria-label': 'Boost' }, key('b', 'Boost', 'BOOST'));
   const padKeys = new Map(), pads = [steerPad, boostPad];
   root.insertBefore(steerPad, panel); root.insertBefore(boostPad, panel);
-  // joysticken: åt sidan styr steglöst, ju längre ut desto mer (död zon i mitten)
-  const knob = el('i', { class: 'sf-knob' }), joyEl = el('div', { class: 'sf-joy bl-joy', role: 'group', 'aria-label': 'Joystick' }, knob);
-  let joy = null; root.insertBefore(joyEl, panel);
-  const joyAt = (e) => {
-    const q = joyEl.getBoundingClientRect(), rot = rotated();
-    let dx = rot ? (e.clientY - q.top) / q.height * 2 - 1 : (e.clientX - q.left) / q.width * 2 - 1, dy = rot ? (q.right - e.clientX) / q.width * 2 - 1 : (e.clientY - q.top) / q.height * 2 - 1;
-    const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
-    return { dx: Math.abs(dx) < 0.12 ? 0 : Math.sign(dx) * (Math.abs(dx) - 0.12) / 0.88, kx: dx, ky: dy };
-  };
-  const joyShow = () => { joyEl.classList.toggle('on', !!joy); knob.style.transform = joy ? `translate(${(joy.kx * 50).toFixed(1)}%, ${(joy.ky * 50).toFixed(1)}%)` : ''; };
-  joyEl.addEventListener('pointerdown', (e) => { e.preventDefault(); api.unlock(); joy = { id: e.pointerId, ...joyAt(e) }; try { joyEl.setPointerCapture(e.pointerId); } catch { /* syntetisk */ } joyShow(); input(); });
-  joyEl.addEventListener('pointermove', (e) => { if (!joy || e.pointerId !== joy.id) return; Object.assign(joy, joyAt(e)); joyShow(); input(); });
-  const joyUp = (e) => { if (joy && e.pointerId === joy.id) { joy = null; joyShow(); input(); } };
-  joyEl.addEventListener('pointerup', joyUp); joyEl.addEventListener('pointercancel', joyUp); joyEl.addEventListener('lostpointercapture', joyUp);
   function setCtl(c, f) {
     // Knappar: förval ◀ ▶ till höger och BOOST till vänster (0.3.16, användaren); En hand: förval högra hörnet
     ctl = c; flip = f; const steer = f ? 'left' : 'right', boost = f ? 'right' : 'left';
-    steerPad.className = 'bl-pad steer ' + steer; const js = f ? 'right' : 'left'; joyEl.className = 'sf-joy bl-joy ' + js + (joy ? ' on' : '');
+    steerPad.className = 'bl-pad steer ' + steer;
     boostPad.className = 'bl-pad boostk ' + (c === 1 ? steer + ' stack' : boost);
-    if (c === 3) boostPad.className = 'bl-pad boostk ' + (f ? 'left' : 'right');   // joysticken till vänster som i Stålfront (0.3.18), BOOST till höger
-    for (const p of pads) p.hidden = c === 2; steerPad.hidden = c === 2 || c === 3; joyEl.hidden = c !== 3; zoneL.hidden = zoneR.hidden = c !== 2; boostEl.hidden = c !== 2;   // med knappar visar boostknappen själv om den är redo
+    for (const p of pads) p.hidden = c === 2; zoneL.hidden = zoneR.hidden = c !== 2; boostEl.hidden = c !== 2;   // med knappar visar boostknappen själv om den är redo
   }
   setCtl(ctl, flip);
   function input() {
@@ -325,7 +321,7 @@ function start(api) {
     const b = (ctl === 2 && l > 0 && rr > 0) || b2;
     if (b && !both && phase === 'race') r.input.boost = true;
     both = b;
-    r.input.steer = joy && ctl === 3 ? joy.dx : l > 0 && rr > 0 ? 0 : rr > 0 ? 1 : l > 0 ? -1 : 0;
+    r.input.steer = l > 0 && rr > 0 ? 0 : rr > 0 ? 1 : l > 0 ? -1 : 0;
   }
   ov.addEventListener('pointerdown', (e) => { api.unlock(); if (ctl !== 2) return; touches.set(e.pointerId, page(e)); try { ov.setPointerCapture(e.pointerId); } catch { /* ok */ } input(); });
   ov.addEventListener('pointermove', (e) => { if (touches.has(e.pointerId)) { touches.set(e.pointerId, page(e)); input(); } });

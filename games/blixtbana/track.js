@@ -11,15 +11,22 @@ export const CONFIG = {
 // sig själv på olika höjd (en bro). pads: boostplattor [andel av varvet, d]; pit: laddfält [från, till] (andel), längs vänsterkanten.
 const TAU = Math.PI * 2;
 export const TRACKS = [
-  { id: 'ring', name: 'Neonringen', text: 'Runt centrum mellan skyskrapor och hologram. Bred och snabb, långa raksträckor för boost.',
+  // Alla banor går genom staden Neo-Tuna (användarens grafikspec, 0.3.19): dist = distrikt 0 Korpspiran, 1 Kanalkorridoren, 2 Kraftringen, 3 Smedjekärnan, 4 Skuggbasaren.
+  { id: 'ring', dist: 0, name: 'Korpspiran', text: 'Neo-Tunas centrum: svart glas, lutande megaskrapor och hologram. Bred och snabb, långa raksträckor för boost.',
     f: (u) => { const a = u * TAU, r = 170 * (1 + 0.16 * Math.sin(3 * a) + 0.08 * Math.cos(2 * a)); return [Math.cos(a) * r * 1.25, Math.sin(a) * r, 4 + 4 * Math.sin(2 * a + 1)]; },
     pads: [[0.12, 0], [0.45, -3], [0.47, 3], [0.78, 0]], pit: [0.94, 0.995], sky: 0, col: '#36d6e7' },
-  { id: 'dal', name: 'Glasravinen', text: 'Upp och ner mellan glastorn i en djup ravin av ljus. Snäva kurvor – spara boosten.',
+  { id: 'dal', dist: 1, name: 'Kanalkorridoren', text: 'Längs den oljesvarta kanalen: slussar, broar i flera våningar och dimbankar. Upp och ner, snäva kurvor – spara boosten.',
     f: (u) => { const a = u * TAU, r = 180 * (1 + 0.2 * Math.cos(2 * a) + 0.06 * Math.sin(5 * a)); return [Math.cos(a) * r, Math.sin(a) * r * 1.2, 11 + 8 * Math.sin(3 * a) + 2 * Math.cos(a)]; },
     pads: [[0.2, 2], [0.5, -2], [0.83, 0]], pit: [0.9, 0.96], sky: 1, col: '#ff5bd2' },
-  { id: 'atta', name: 'Motorvägsknuten', text: 'En åtta av motorvägar över industrikvarteren, med en bro där banan korsar sig själv.',
+  { id: 'atta', dist: 2, name: 'Kraftringen', text: 'En åtta över ytterområdet: transformatorer, vindkraftverk och godståg. Banan korsar sig själv på en bro.',
     f: (u) => { const a = u * TAU; return [220 * Math.sin(a), 120 * Math.sin(2 * a), 6 - 6 * Math.cos(a) + 1]; },
-    pads: [[0.0, 0], [0.25, 2], [0.5, 0], [0.75, -2]], pit: [0.6, 0.66], sky: 2, col: '#ffb23d' },
+    pads: [[0.0, 0], [0.25, 2], [0.5, 0], [0.75, -2]], pit: [0.6, 0.66], sky: 2, col: '#ff3d3d' },
+  { id: 'smedja', dist: 3, name: 'Smedjekärnan', text: 'Gamla industriområdet: tegelfabriker i stålburar, skorstenar, kranar och gnistregn. Tekniskt, med backar.',
+    f: (u) => { const a = u * TAU, r = 150 * (1 + 0.24 * Math.sin(2 * a + 0.5) + 0.09 * Math.cos(3 * a)); return [Math.cos(a) * r * 1.15, Math.sin(a) * r, 9 + 5 * Math.sin(2 * a) + 3 * Math.cos(3 * a)]; },
+    pads: [[0.1, 0], [0.4, 2], [0.7, -2]], pit: [0.86, 0.92], sky: 3, col: '#ffb23d' },
+  { id: 'basar', dist: 4, name: 'Skuggbasaren', text: 'Trångt mellan staplade containerbostäder, kabelhärvor och trasiga skyltar. Fyra kurvor i rad – håll linjen.',
+    f: (u) => { const a = u * TAU, r = 165 * (1 + 0.14 * Math.cos(4 * a) + 0.1 * Math.sin(a)); return [Math.cos(a) * r, Math.sin(a) * r * 0.95, 8 + 6 * Math.sin(4 * a + 0.7)]; },
+    pads: [[0.06, 0], [0.31, -2], [0.56, 2], [0.81, 0]], pit: [0.9, 0.95], sky: 4, col: '#c8ff3d' },
 ];
 // Bygg banan: jämnt fördelade punkter var ds:e meter, riktning, högervektor, kurvatur (+ = högersväng) och lutning.
 export function build(tr) {

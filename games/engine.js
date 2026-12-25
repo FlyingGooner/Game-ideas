@@ -188,7 +188,7 @@ precision mediump float;
 varying vec3 vC; varying float vF; varying vec3 vUV; varying float vT; varying vec3 vW; varying vec3 vN; varying vec4 vTint; varying float vUnlit;
 uniform vec3 uFogC; uniform float uA; uniform float uAdd; uniform float uSpr; uniform sampler2D uTex; uniform float uQ;
 uniform vec3 uSunF; uniform vec3 uCam; uniform vec2 uFogF; uniform vec4 uLP[${NL}]; uniform vec3 uLC[${NL}]; uniform vec3 uAmb;
-uniform float uG8; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uSTexel; uniform float uWet; uniform float uSunI;
+uniform float uG8; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uSTexel; uniform float uWet; uniform float uSunI; uniform float uGloss;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
 void main() {
@@ -211,7 +211,8 @@ void main() {
   if (uQ > 0.5 && uSpr < 0.5) {
     if (vUnlit < 0.5 && uG8 > 0.5) {   // gen 8: PBR (GGX, Schlick, Smith) med skugga från solen (PCF 3×3)
       vec3 n = normalize(vN), V = normalize(uCam - vW), base = c, F0 = mix(vec3(0.04), base, metal);
-      if (n.y > 0.7) { float wet = smoothstep(0.38, 0.62, vnoise(vW.xz * 0.11) * 0.7 + vnoise(vW.xz * 0.5) * 0.3); rough = mix(rough, mix(0.32, 0.06, wet), uWet); }   // våta ytor: pölar 0,05–0,35 i grovhet (0.3.18)
+      if (n.y > 0.7) { float wet = smoothstep(0.38, 0.62, vnoise(vW.xz * 0.11) * 0.7 + vnoise(vW.xz * 0.5) * 0.3); rough = mix(rough, mix(0.32, 0.06, wet), uWet); }
+      if (uGloss > 0.0) { rough = mix(rough, 0.03, uGloss); metal = 0.0; }   // o.gloss: vatten, svart glas   // våta ytor: pölar 0,05–0,35 i grovhet (0.3.18)
       refl = clamp((1.0 - rough) * (1.0 - rough) * (n.y > 0.5 ? 1.0 : 0.45) + metal * 0.15, 0.0, 1.0);
       float a2 = max(0.03, rough * rough); a2 *= a2; float NV = max(dot(n, V), 0.001), k = (rough + 1.0) * (rough + 1.0) / 8.0;
       vec4 lp = uLVP * vec4(vW + n * 0.06, 1.0); vec3 sp = lp.xyz / lp.w * 0.5 + 0.5; float lit = 1.0;
@@ -344,7 +345,7 @@ export function createRenderer(canvas) {
   const link = (vs, fs, bind) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); if (bind) bind.forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; };
   const prog = link(VS, FS, ['aP', 'aN', 'aC', 'aT']);
   gl.useProgram(prog);
-  const U = {}; for (const n of ['uVP', 'uM', 'uSnap', 'uSun', 'uEye', 'uFog', 'uUnlit', 'uTint', 'uFogC', 'uA', 'uTS', 'uFrame', 'uAdd', 'uSpr', 'uTex', 'uPS2', 'uQ', 'uSunF', 'uCam', 'uFogF', 'uLP', 'uLC', 'uAmb', 'uG8', 'uShadow', 'uLVP', 'uSTexel', 'uWet', 'uSunI']) U[n] = gl.getUniformLocation(prog, n);
+  const U = {}; for (const n of ['uVP', 'uM', 'uSnap', 'uSun', 'uEye', 'uFog', 'uUnlit', 'uTint', 'uFogC', 'uA', 'uTS', 'uFrame', 'uAdd', 'uSpr', 'uTex', 'uPS2', 'uQ', 'uSunF', 'uCam', 'uFogF', 'uLP', 'uLC', 'uAmb', 'uG8', 'uShadow', 'uLVP', 'uSTexel', 'uWet', 'uSunI', 'uGloss']) U[n] = gl.getUniformLocation(prog, n);
   const A = ['aP', 'aN', 'aC', 'aT'].map((n) => gl.getAttribLocation(prog, n));
   const atlas = makeAtlas(), tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, atlas.w, atlas.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, atlas.data);
@@ -521,7 +522,7 @@ export function createRenderer(canvas) {
       gl.useProgram(prog); for (const a of A) gl.enableVertexAttribArray(a); if (P.aQ >= 0 && !A.includes(P.aQ)) gl.disableVertexAttribArray(P.aQ);
       gl.enable(gl.DEPTH_TEST);
     },
-    // Rita en uppladdad modell. o: {tint: [r,g,b,a], unlit, alpha, add (ljus som lyser upp), nofog (himlen)}
+    // Rita en uppladdad modell. o: {tint: [r,g,b,a], unlit, alpha, add (ljus som lyser upp), nofog (himlen), gloss (0–1, gen 8: blankt som vatten)}
     draw(m, M, o = {}) {
       if (g8 && !o.unlit && !o.add && o.frame == null && !o.nofog && (o.alpha == null || o.alpha >= 1) && casters.length < 4000) casters.push([m, M]);
       if (bound !== m.buf) {
@@ -530,7 +531,7 @@ export function createRenderer(canvas) {
       }
       gl.uniformMatrix4fv(U.uM, false, M);
       const t = o.tint || [0, 0, 0, 0]; gl.uniform4f(U.uTint, t[0], t[1], t[2], t[3]);
-      gl.uniform1f(U.uUnlit, o.unlit ? 1 : 0); gl.uniform1f(U.uTS, o.ts || 1 / 3); gl.uniform1f(U.uFrame, o.frame || 0); gl.uniform1f(U.uAdd, o.add ? 1 : 0); gl.uniform1f(U.uSpr, o.frame != null ? 1 : 0);
+      gl.uniform1f(U.uUnlit, o.unlit ? 1 : 0); gl.uniform1f(U.uGloss, o.gloss || 0); gl.uniform1f(U.uTS, o.ts || 1 / 3); gl.uniform1f(U.uFrame, o.frame || 0); gl.uniform1f(U.uAdd, o.add ? 1 : 0); gl.uniform1f(U.uSpr, o.frame != null ? 1 : 0);
       const a = o.alpha == null ? 1 : o.alpha; gl.uniform1f(U.uA, a);
       if (a < 1 || o.add || o.frame != null) { gl.enable(gl.BLEND); gl.depthMask(false); if (o.add) gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE); }
       if (o.nofog) { gl.uniform2f(U.uFog, 1e5, 2e5); gl.uniform2f(U.uFogF, 1e5, 2e5); }
