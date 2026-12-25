@@ -1,7 +1,9 @@
-// games/index.js – spelen på skivan, i den ordning de visas i menyn. Inga spel är klara än: alla fack är tomma.
+// games/index.js – spelen på skivan, i den ordning de visas i menyn. Fack 1: Kungsdrag (schack, 0.4.0).
 // Ett spel är en ES-modul i games/ som exporterar ett objekt (se docs/SPEC.md "Ett spel"):
-//   { id, name, genre, blurb, color, preview(ctx, w, h, t), start(api) → { step(dt), draw(ctx, w, h, t), down/move/up(x, y), stop() } }
+//   { id, name, genre, blurb, color, preview(ctx, w, h, t), start(api) → { draw(), sync(), resize(), hide(), stop() } }
+// api: root (spelets yta), data()/save() (spelets del av gi.data), sound(namn), unlock(), panel(lager | null), panelKind(), exit().
 // Lägg till det här (import + i GAMES), i ASSETS i sw.js och i docs/SPEC.md.
-export const GAMES = [];
+import { KUNGSDRAG } from './schack/index.js';
+export const GAMES = [KUNGSDRAG];
 export const SLOTS = 6;   // så många fack visas alltid; tomma fack = "Kommer snart"
 export function slots() { const out = GAMES.slice(); while (out.length < SLOTS) out.push(null); return out; }

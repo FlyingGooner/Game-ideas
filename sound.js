@@ -13,11 +13,25 @@ function tone(f, dur, vol, type = 'square', at = 0, f1 = f) {
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
 }
+// ett kort knack av trä: brus genom ett bandpassfilter (pjäs mot bräde)
+function knock(freq, dur, vol, at = 0) {
+  const a = ctx(); if (!a) return; const t = a.currentTime + at, n = Math.round(a.sampleRate * dur), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 6);
+  const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  src.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 3.5; g.gain.value = vol;
+  src.connect(f).connect(g).connect(a.destination); src.start(t);
+}
 export const SFX = {
   move: () => tone(660, 0.06, 0.05, 'square'),
   select: () => { tone(880, 0.07, 0.06, 'square'); tone(1320, 0.1, 0.05, 'square', 0.06); },
   deny: () => { tone(220, 0.12, 0.07, 'sawtooth'); tone(180, 0.16, 0.07, 'sawtooth', 0.1); },
   open: () => tone(520, 0.08, 0.05, 'triangle', 0, 780),
+  // Kungsdrag: drag, slag, schack, slut och lite tid kvar
+  place: () => { knock(1500, 0.07, 0.9); knock(420, 0.09, 0.5); },
+  capture: () => { knock(1100, 0.09, 1); knock(300, 0.12, 0.7); knock(1700, 0.05, 0.4, 0.04); },
+  check: () => { knock(1500, 0.07, 0.8); tone(988, 0.5, 0.035, 'sine', 0.05); tone(1480, 0.6, 0.02, 'sine', 0.05); },
+  end: () => { [[523, 0], [659, 0.12], [784, 0.24], [1047, 0.38]].forEach(([f, at]) => tone(f, 1.4, 0.045, 'sine', at)); },
+  tick: () => tone(1900, 0.03, 0.025, 'sine'),
   // startackordet: en egen svävande dur-treklang med ett glitter ovanpå
   start: () => {
     [[262, 0], [330, 0.08], [392, 0.16], [523, 0.24]].forEach(([f, at]) => { tone(f, 2.2, 0.07, 'triangle', at); tone(f * 1.005, 2.2, 0.04, 'sine', at); });

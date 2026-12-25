@@ -20,16 +20,28 @@ T.test('meny: facken, pilar och tomt fack', async () => {
   T.eq(JSON.parse(localStorage.getItem('gi.data')).sel, 3);
   if (!self.GI.slots()[3]) { T.ok(!q('#soon').hidden, 'Kommer snart'); await click('[data-act=play]'); T.ok(!q('#snackbar').hidden, 'tomt fack sägs'); }
 });
-T.test('inställningar: öppna, stäng av scanlines, Bakåt stänger', async () => {
+T.test('inställningar: öppna, stäng av ljudet, Bakåt stänger', async () => {
   await click('[data-act=settings]');
   T.ok(q('#sheet').open, 'arket öppet');
-  const box = q('#sheet [data-on=crt]'); box.click(); await T.wait(100);
-  T.eq(self.GI.S.d.settings.crt, false); T.ok(!document.body.classList.contains('crt-on'), 'scanlines av');
+  T.ok(!q('#sheet [data-on=crt]') && !q('#sheet [data-on=pixel]'), 'inga scanlines eller retropixlar');
+  const box = q('#sheet [data-on=sound]'); box.click(); await T.wait(100);
+  T.eq(self.GI.S.d.settings.sound, false);
   history.back(); await T.until(() => !q('#sheet').open, 'stängt med Bakåt');
 });
 T.test('radera all data: bekräftelse ovanpå arket', async () => {
   await click('[data-act=settings]'); await click('#sheet [data-act=wipeq]');
-  T.ok(q('#sheet2').open, 'bekräftelse');
-  await click('#sheet2 [data-act=close]'); T.ok(!q('#sheet2').open, 'avbrutet'); T.ok(q('#sheet').open, 'arket kvar');
+  T.ok(q('#cd-dialog').open, 'bekräftelse');
+  q('#cd-dialog').close(); T.ok(q('#sheet').open, 'arket kvar');
   await click('#sheet [data-act=close]'); await T.until(() => !q('#sheet').open, 'stängt');
+});
+T.test('Kungsdrag: nytt parti, sparas, Bakåt till menyn', async () => {
+  await click('#slots [data-i="0"]'); if (self.GI.S.d.sel !== 0) await click('#slots [data-i="0"]');
+  await click('[data-act=play]', 400);
+  T.ok(self.GI.S.game, 'spelet öppet'); T.eq(self.GI.S.d.cur, 'schack');
+  await T.until(() => q('.ch-panel [data-ch=go]'), 'Nytt parti');
+  await click('.ch-panel [data-ch=opt][data-k=mode][data-v=two]'); await click('.ch-panel [data-ch=go]', 300);
+  T.ok(q('.ch-panel').hidden, 'rutan stängd'); T.ok(q('.ch-cv'), 'brädet');
+  T.eq(self.GI.S.d.chess.game.mode, 'two');
+  history.back(); await T.until(() => !self.GI.S.game, 'tillbaka till menyn');
+  T.eq(self.GI.S.d.cur, null); T.ok(self.GI.S.d.chess.game, 'partiet finns kvar');
 });

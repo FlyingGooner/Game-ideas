@@ -14,15 +14,26 @@ En app med flera egna spel, där huvudmenyn är navet – som en egen demoskiva:
 - Valt fack sparas (`sel`).
 
 ## Stil (gemensam för alla spel)
-- Egen retro-3D-stil i nivå med konsolerna kring 1996–2000: lågpolygon, trådmodeller och plana ytor med glöd, hörn avrundade till hela pixlar, låg upplösning som skalas upp (Retropixlar), 30 bilder/s, valfria scanlines. Inget kopieras från riktiga konsoler eller spel (namn, logotyper, ljud, grafik, menyer).
+- Egen retro-3D-stil i nivå med konsolerna kring 1996–2000: lågpolygon, trådmodeller och plana ytor med glöd, 30 bilder/s. Scanlines och retropixlar togs bort 0.4.0 (användaren). Ett spel får ha egen stil när idén kräver det (Kungsdrag: 2D i trä och mässing, användarens val). Inget kopieras från riktiga konsoler eller spel (namn, logotyper, ljud, grafik, menyer).
 - Allt ritas i koden (Canvas 2D nu; WebGL utan bibliotek när ett spel behöver fyllda 3D-ytor), ljud med Web Audio.
 
 ## Ett spel
 En ES-modul i `games/` som läggs till i `GAMES` (`games/index.js`), `ASSETS` i `sw.js` och här:
 - `id`, `name`, `genre`, `blurb`, `color` (fackets färg)
 - `preview(ctx, w, h, t)` – demon i menyns ruta (gärna spelet självt med en autopilot)
-- `start(api)` → `{ step(dt), draw(ctx, w, h, t), down/move/up(x, y), stop() }`. Spelet som pågår är ett lager (`S.game` i `nav.js`): Bakåt pausar/går till menyn.
-- Rekord per spel i `gi.data` (`validate()` och `docs/DATA.md`), och då kortet Data med krypterad backup (U5).
+- `data` – nyckeln i `gi.data` som spelet sparar i (t.ex. `chess`)
+- `start(api)` → `{ draw(), sync(), resize(), hide(), stop() }`. `api`: `root` (spelets yta `#game`), `data()`/`save()`, `sound(namn)`, `unlock()`, `panel(lager | null)`, `panelKind()`, `exit()`.
+- Spelet som pågår är ett lager (`S.game`), och spelets egna rutor ett lager ovanpå (`S.gp`), båda i `nav.js`. Bakåt stänger rutan, sedan spelet (till menyn).
+- Var ett spel öppet när appen stängdes (`cur` i `gi.data`) öppnas det direkt vid nästa start, utan intro.
+- Partier och resultat i `gi.data` (`validate()` och `docs/DATA.md`); kortet Data har krypterad backup (U5).
+
+## Kungsdrag (fack 1, 0.4.0)
+- Schack i 2D, mörkt med trä och mässing: bräde i valnöt och lönn med mässingslist, egna pjäser i buxbom och ebenholts (ritade i kod, `art.js`), ljud av trä mot trä.
+- Mot datorn (8 nivåer: Nybörjare, Lätt, Medel, Klubbspelare, Stark, Expert, Mästare, Max) eller två spelare på samma telefon (brädet kan vändas efter varje drag).
+- Schackklocka: ingen, 3+2, 5+0, 10+0, 15+10, 30+0. Klockan pausas när appen döljs och när partiet öppnas igen. Tiden ute = förlust, eller remi om motståndaren inte kan göra matt.
+- Tryck–tryck eller dra, möjliga drag som prickar, senaste draget och schack markerade, förvandling med val, Ångra och Tips (bara utan klocka), Vänd, dragen i en rad (tryck för att se en tidigare ställning), Ge upp, Remi (två spelare).
+- Analys efter partiet: kurva över ställningens värde och misstag (värdet föll ≥ 120 centibönder) och grova misstag (≥ 300).
+- Motorn (`chess.js`, egen): 0x88, Zobrist, PVS med transpositionstabell, nollmove, LMR, killers, historik, kviescens; utvärdering med material och fältvärden (avsmalnande mot slutspel), bondestruktur, torn på öppen linje, löparpar, rörlighet, kungsskydd. Låga nivåer väljer med slump bland bra drag. Körs i en Worker (`worker.js`, via Trusted Types-policy); i HTML-filen (file:) i huvudtråden med kortare tid. Testas med perft (`tools/tests/chess.node.mjs`).
 
 ## Data
 Se `docs/DATA.md`.

@@ -16,3 +16,10 @@ test('bakåt: ett lager i taget, sedan inget mer', () => {
   assert.equal(closeTop(S), true); assert.equal(S.sheet, null);
   assert.equal(closeTop(S), false); assert.equal(layerDepth(S), 0);
 });
+test('bakåt: lagret i spelet (gp) stängs före spelet', () => {
+  const S = { sheet: { kind: 'settings' }, gp: { kind: 'more' }, game: { g: {} } };
+  assert.equal(topLayer(S), 'sheet'); assert.equal(layerDepth(S), 3);
+  closeTop(S); assert.equal(topLayer(S), 'gp');
+  closeTop(S); assert.equal(S.gp, null); assert.equal(topLayer(S), 'game');
+  closeTop(S); assert.equal(S.game, null); assert.equal(layerDepth(S), 0);
+});

@@ -3,10 +3,11 @@ import { load } from './store.js';
 
 export const S = {
   d: load(),        // inställningar och valt fack (gi.data)
-  phase: 'intro',   // 'intro' | 'menu'
+  phase: 'intro',   // 'intro' | 'title' | 'menu'
   sheet: null,      // ark: {kind: 'settings'}
   sheet2: null,     // bekräftelse ovanpå arket: {kind: 'wipe'}
-  game: null,       // spelet som pågår (när det finns spel)
+  gp: null,         // lager i spelet: {kind: 'setup' | 'more' | 'promo' | 'end' | 'pause' | 'analysis' | 'confirm'}
+  game: null,       // spelet som pågår: {g (spelet i games/), inst (det start() gav)}
 };
 
 export function el(tag, props = {}, ...children) {
@@ -21,6 +22,8 @@ export function el(tag, props = {}, ...children) {
   for (const c of children.flat(Infinity)) if (c != null && c !== false) n.append(c);
   return n;
 }
+export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export const addDays = (day, n) => { const d = new Date(day + 'T12:00:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export const btn = (text, act, props = {}) => el('button', { type: 'button', 'data-act': act, ...props, text });
 
 /* ---------- Snackbar ---------- */

@@ -2,6 +2,7 @@
 // Huvudmenyn är som en egen demoskiva: välj ett fack, se en demo i rutan och tryck Spela. Spelen finns i games/.
 import { save } from './store.js';
 import { S, el, btn, snackbar } from './ui.js';
+import { initData, maybeAskBackup, ACTS as DATA_ACTS } from './views/data.js';
 import { topLayer, layerDepth, closeTop } from './nav.js';
 import { SFX, unlock } from './sound.js';
 import { slots } from './games/index.js';
@@ -10,7 +11,6 @@ import { sheetBody, ACTS as MENU_ACTS } from './views/menu.js';
 
 const CONFIG = {
   fps: 30,            // som gamla konsoler; sparar batteri
-  pixel: 0.5,         // retropixlar: bakgrunden ritas i halv upplösning och skalas upp
   swipe: 40,          // px i sidled för att byta fack med ett svep
   colors: ['#36d6e7', '#ff5fa2', '#ffd23f', '#7cf29a', '#9d7bff', '#ff8a3d'],   // tomma fack får färgerna i tur och ordning
 };
@@ -49,7 +49,36 @@ function play() {
     return;
   }
   if (S.d.settings.sound) SFX.select();
-  // Spelen startas här när de finns (se docs/SPEC.md "Ett spel").
+  open(g);
+}
+
+/* ---------- Spelet som pågår (lagret game; dess egna lager i S.gp) ---------- */
+// Spelet sparas i gi.data, och cur säger vilket spel som var öppet: appen öppnar det igen vid nästa start.
+function open(g) {
+  if (S.game) return;
+  const root = $('game');
+  const api = {
+    root,
+    data: () => S.d[g.data || g.id],
+    save: () => save(S.d),
+    sound: (n) => { if (S.d.settings.sound && SFX[n]) SFX[n](); },
+    unlock,
+    panel: (p) => { S.gp = p; render(); },
+    panelKind: () => S.gp,
+    exit: () => { S.gp = null; closeGame(); render(); },
+  };
+  S.d.cur = g.id; save(S.d);
+  S.game = { g, inst: null };
+  show('game');
+  try { S.game.inst = g.start(api); } catch (e) { S.game = null; S.d.cur = null; save(S.d); show('menu'); snackbar('Spelet kunde inte starta: ' + String((e && e.message) || e).slice(0, 120), null, null, 8000); }
+  render();
+}
+function closeGame() {
+  const G = S.game; if (!G) return;
+  try { if (G.inst && G.inst.stop) G.inst.stop(); } catch { /* spelet stängs ändå */ }
+  S.game = null; S.gp = null; S.d.cur = null; save(S.d);
+  $('game').replaceChildren();
+  show('menu');
 }
 
 /* ---------- Faser: intro → titel → meny ---------- */
@@ -57,6 +86,8 @@ function show(phase) {
   S.phase = phase;
   $('title').hidden = phase !== 'title';
   $('menu').hidden = phase !== 'menu';
+  $('game').hidden = phase !== 'game';
+  document.body.classList.toggle('in-game', phase === 'game');
   if (phase === 'menu') menu();
 }
 function toMenu(fromTap) {
@@ -86,7 +117,9 @@ $('screen').addEventListener('pointercancel', () => { sw = null; });
 let lastFrame = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  if (document.hidden || now - lastFrame < 1000 / CONFIG.fps - 2) return;
+  if (document.hidden) return;
+  if (S.game) { if (S.game.inst) S.game.inst.draw(); return; }   // spelet ritar bara när något ändras, och då i full takt
+  if (now - lastFrame < 1000 / CONFIG.fps - 2) return;
   lastFrame = now;
   const t = (now - t0) / 1000, w = bg.width, h = bg.height;
   if (S.phase === 'intro') { if (drawIntro(bctx, w, h, (now - introT0) / 1000)) show('title'); return; }
@@ -96,16 +129,13 @@ function frame(now) {
   if (g && g.preview) g.preview(pctx, pv.width, pv.height, t); else drawStatic(pctx, pv.width, pv.height, t);
 }
 function resize() {
-  const px = S.d.settings.pixel, dpr = Math.min(2, self.devicePixelRatio || 1), k = px ? CONFIG.pixel : dpr;
+  const k = Math.min(2, self.devicePixelRatio || 1);
   bg.width = Math.max(1, Math.round(innerWidth * k)); bg.height = Math.max(1, Math.round(innerHeight * k));
   const r = pv.getBoundingClientRect();
   pv.width = Math.max(1, Math.round((r.width || 320) * k)); pv.height = Math.max(1, Math.round((r.height || 240) * k));
-  bctx.imageSmoothingEnabled = !px; pctx.imageSmoothingEnabled = !px;
 }
-addEventListener('resize', resize);
-function look() {   // scanlines och pixlar enligt inställningarna
-  document.body.classList.toggle('crt-on', S.d.settings.crt);
-  document.body.classList.toggle('pixel', S.d.settings.pixel);
+addEventListener('resize', () => { resize(); if (S.game && S.game.inst && S.game.inst.resize) S.game.inst.resize(); });
+function look() {   // scanlines och retropixlar togs bort 0.4.0 (användaren)
   resize();
 }
 
@@ -121,7 +151,11 @@ for (const id of ['sheet', 'sheet2']) {
   d.addEventListener('cancel', (ev) => { ev.preventDefault(); back(); });
   d.addEventListener('click', (ev) => { if (ev.target === d) back(); });
 }
-function render() { sheets(); if (S.phase === 'menu') menu(); look(); syncHistory(); }
+function render() {
+  if (!S.game && S.phase === 'game') show('menu');
+  sheets(); if (S.phase === 'menu') menu(); look(); syncHistory();
+  if (S.game && S.game.inst && S.game.inst.sync) S.game.inst.sync();
+}
 
 /* ---------- Bakåt: varje lager är ett steg i historiken ---------- */
 let histDepth = 0, ownNav = false;
@@ -134,11 +168,11 @@ function syncHistory() {
 addEventListener('popstate', (e) => {
   const target = (e.state && e.state.depth) || 0;
   if (ownNav) { ownNav = false; histDepth = target; syncHistory(); return; }
-  while (layerDepth(S) > target && closeTop(S));
+  while (layerDepth(S) > target) { if (topLayer(S) === 'game') { closeGame(); continue; } if (!closeTop(S)) break; }
   histDepth = layerDepth(S);
   render();
 });
-function back() { if (!topLayer(S)) return; closeTop(S); render(); }
+function back() { const l = topLayer(S); if (!l) return; if (l === 'game') closeGame(); else closeTop(S); render(); }
 
 /* ---------- Knappar ---------- */
 const ACTS = {
@@ -150,6 +184,7 @@ const ACTS = {
   slot: (t) => { unlock(); const i = Number(t.dataset.i); if (i === S.d.sel) play(); else select(i); },
   play: () => { unlock(); play(); },
   ...MENU_ACTS,
+  ...DATA_ACTS,
 };
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-act]'); if (!t) return;
@@ -167,13 +202,19 @@ function start() {
   look();
   history.replaceState({ gi: 1, depth: 0 }, '');
   introT0 = performance.now();
-  show(S.d.settings.intro ? 'intro' : 'menu');
+  initData({ render, persist: () => save(S.d), onImported: () => { if (S.game) { closeGame(); } render(); } });
+  // Var ett spel öppet när appen stängdes: öppna det direkt igen (utan intro).
+  const last = S.d.cur && all().find((g) => g && g.id === S.d.cur);
+  show(last || !S.d.settings.intro ? 'menu' : 'intro');
   resize();   // rutan har fått sin storlek när menyn visas
+  if (last) open(last);
   requestAnimationFrame(frame);
+  setTimeout(maybeAskBackup, 5000);
   if (self.I18N && self.I18N.ask) self.I18N.ask();
   registerSW();
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(S.d); });
+// Dold app: spara, och låt spelet pausa (t.ex. schackklockan). Efter tryck på filfältet (backup) ritas inget om.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (S.game && S.game.inst && S.game.inst.hide) S.game.inst.hide(); save(S.d); });
 // Service workern registreras via en Trusted Types-policy som bara släpper igenom sw.js (STANDARD 3).
 function registerSW() {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;

@@ -1,6 +1,7 @@
-// views/menu.js – arken: Inställningar (utseende, ljud, språk, hjälp, data, Alla mina appar, Om) och Radera all data.
+// views/menu.js – arket Inställningar (utseende, ljud, språk, hjälp, Data, Alla mina appar, Om). Kortet Data finns i views/data.js.
 import { S, el, btn } from '../ui.js';
-import { save, ownKeys } from '../store.js';
+import { save } from '../store.js';
+import { dataCard } from './data.js';
 import { HELP } from '../help.js';
 
 const sw = (act, on, label) => el('label', { class: 'check' }, el('input', { type: 'checkbox', role: 'switch', 'data-on': act, checked: on ? true : null }), el('span', { text: label }));
@@ -16,27 +17,17 @@ function settings() {
   const s = S.d.settings;
   return [el('h2', { class: 'sheet-title', text: 'Inställningar' }),
     el('section', { class: 'card' }, el('h2', { text: 'Utseende och ljud' }),
-      sw('sound', s.sound, 'Ljud'), sw('intro', s.intro, 'Intro vid start'), sw('crt', s.crt, 'Scanlines (gammal tv)'), sw('pixel', s.pixel, 'Retropixlar'),
+      sw('sound', s.sound, 'Ljud'), sw('intro', s.intro, 'Intro vid start'),
       el('div', { class: 'row-btns' }, el('span', { text: 'Språk' }), btn('Svenska / English', 'lang', { class: 'btn small' }))),
     helpCard(),
-    el('section', { class: 'card' }, el('h2', { text: 'Data' }),
-      el('p', { class: 'muted', text: 'Bara inställningarna sparas, på den här enheten. När spelen kommer sparas deras rekord här också, med krypterad backup-fil.' }),
-      btn('Radera all data', 'wipeq', { class: 'btn danger' })),
+    dataCard(),
     el('section', { class: 'card' }, el('h2', { text: 'Alla mina appar' }), self.appsRows ? self.appsRows('Game-ideas') : null),
     el('section', { class: 'card' }, el('h2', { text: 'Om' }), el('p', { class: 'muted', text: 'Game ideas ' + (self.APP_VERSION || '') + '. Flera egna spel på en skiva, med egen grafik som ritas i appen och ljud som skapas i koden. Ingen data lämnar enheten.' })),
     el('div', { class: 'dlg-actions' }, btn('Stäng', 'close', { class: 'btn primary' }))];
 }
-function wipe() {
-  return [el('h2', { text: 'Radera all data?' }),
-    el('p', { text: 'Inställningarna och språkvalet tas bort från den här enheten.' }),
-    el('div', { class: 'dlg-actions' }, btn('Avbryt', 'close', { class: 'btn' }), btn('Radera allt', 'wipe', { class: 'btn danger' }))];
-}
-export function sheetBody(kind) { return kind === 'wipe' ? wipe() : settings(); }
+export function sheetBody() { return settings(); }
 const flip = (k) => (t, api) => { S.d.settings[k] = t.checked; save(S.d); api.render(); };
 export const ACTS = {
-  sound: flip('sound'), intro: flip('intro'), crt: flip('crt'), pixel: flip('pixel'),
+  sound: flip('sound'), intro: flip('intro'),
   lang: () => { if (self.I18N && self.I18N.setLang) self.I18N.setLang(self.I18N.lang() === 'en' ? 'sv' : 'en'); },
-  wipeq: (t, api) => { S.sheet2 = { kind: 'wipe' }; api.render(); },
-  // Radera all data: alla gi.-nycklar (inställningar, språket) och inget annat.
-  wipe: () => { for (const k of ownKeys()) try { localStorage.removeItem(k); } catch { /* blockerad */ } location.replace(location.pathname); },
 };
