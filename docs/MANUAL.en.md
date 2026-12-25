@@ -27,7 +27,7 @@
 
 ## Blixtbana
 - High-speed racing through neon cities, three laps against five computer drivers. The craft accelerates by itself.
-- Controls (choose in the panel before the race): **Buttons** – ◀ ▶ on one side and BOOST on the other. **One hand** – everything in one corner, your thumb can slide between the buttons. **Halves** – hold the left or right half of the screen, both at once = boost. **Flip sides** swaps them.
+- Controls (choose in the panel before the race): **Joystick** – drag sideways to steer, the further out the more, BOOST on the other side. **Buttons** – ◀ ▶ on one side and BOOST on the other. **One hand** – everything in one corner, your thumb can slide between the buttons. **Halves** – hold the left or right half of the screen, both at once = boost. **Flip sides** swaps them.
 - Boost costs energy. Walls and crashes drain energy. The green charging strip along the left edge recharges, yellow arrows give a free boost. If your energy runs out, you are out.
 - Three tracks: Neon Ring, Glass Ravine and Freeway Knot. Your best lap is saved per track. The computer drivers get better the more races you win.
 

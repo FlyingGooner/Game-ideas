@@ -27,7 +27,7 @@
 
 ## Blixtbana
 - Racing i hög fart genom neonstäder, tre varv mot fem datorförare. Farkosten gasar själv.
-- Styrning (välj i panelen före loppet): **Knappar** – ◀ ▶ på ena sidan och BOOST på den andra. **En hand** – allt i ett hörn, tummen kan glida mellan knapparna. **Halvorna** – håll på vänster eller höger halva av skärmen, båda samtidigt = boost. **Vänd sidorna** byter sida.
+- Styrning (välj i panelen före loppet): **Joystick** – dra åt sidan för att styra, ju längre ut desto mer, BOOST på andra sidan. **Knappar** – ◀ ▶ på ena sidan och BOOST på den andra. **En hand** – allt i ett hörn, tummen kan glida mellan knapparna. **Halvorna** – håll på vänster eller höger halva av skärmen, båda samtidigt = boost. **Vänd sidorna** byter sida.
 - Boost kostar energi. Väggar och krockar tar energi. Det gröna laddfältet längs vänsterkanten laddar, gula pilar ger gratis boost. Tar energin slut är du ute.
 - Tre banor: Neonringen, Glasravinen och Motorvägsknuten. Bästa varvet sparas per bana. Datorförarna blir bättre ju fler lopp du vinner.
 

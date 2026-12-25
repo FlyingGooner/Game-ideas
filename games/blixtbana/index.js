@@ -255,9 +255,9 @@ function start(api) {
         el('li', { text: 'Gula pilar på banan ger gratis boost. Tar energin slut är du ute.' }),
         el('li', { text: 'Tre varv. Vinn mot fem datorförare – de blir bättre ju fler lopp du vinner.' }))),
       el('h3', { text: 'Styrning' }),
-      el('div', { class: 'chips' }, ...[[0, 'Knappar'], [1, 'En hand'], [2, 'Halvorna']].map(([k, t]) => el('button', { type: 'button', class: 'chip' + (k === ctl ? ' on' : ''), 'data-bl': 'ctl', 'data-v': String(k), 'aria-pressed': String(k === ctl), text: t })),
+      el('div', { class: 'chips' }, ...[[3, 'Joystick'], [0, 'Knappar'], [1, 'En hand'], [2, 'Halvorna']].map(([k, t]) => el('button', { type: 'button', class: 'chip' + (k === ctl ? ' on' : ''), 'data-bl': 'ctl', 'data-v': String(k), 'aria-pressed': String(k === ctl), text: t })),
         ctl === 2 ? null : el('button', { type: 'button', class: 'chip' + (flip ? ' on' : ''), 'data-bl': 'flip', 'aria-pressed': String(!!flip), text: '⇄ Vänd sidorna' })),
-      el('p', { class: 'muted small', text: ctl === 0 ? (flip ? '◀ ▶ till vänster, boost till höger.' : 'Boost till vänster, ◀ ▶ till höger.') : ctl === 1 ? (flip ? 'Allt i vänstra hörnet – för vänster tumme.' : 'Allt i högra hörnet – för höger tumme.') : 'Håll på vänster eller höger halva, båda samtidigt = boost.' }),
+      el('p', { class: 'muted small', text: ctl === 3 ? (flip ? 'Joystick till vänster, boost till höger.' : 'Boost till vänster, joystick till höger.') : ctl === 0 ? (flip ? '◀ ▶ till vänster, boost till höger.' : 'Boost till vänster, ◀ ▶ till höger.') : ctl === 1 ? (flip ? 'Allt i vänstra hörnet – för vänster tumme.' : 'Allt i högra hörnet – för höger tumme.') : 'Håll på vänster eller höger halva, båda samtidigt = boost.' }),
       el('h3', { text: 'Bana' }),
       el('div', { class: 'chips' }, ...B.TRACKS.map((tr, i) => el('button', { type: 'button', class: 'chip' + (i === trackI ? ' on' : ''), 'data-bl': 'track', 'data-i': String(i), 'aria-pressed': String(i === trackI), text: tr.name }))),
       el('p', { class: 'muted small', text: B.TRACKS[trackI].text }),
@@ -283,18 +283,32 @@ function start(api) {
   // 'right'/'left' = knappar ◀ ▶ och BOOST samlade i ett hörn, så att en tumme når allt (en hand). Tummen kan glida mellan knapparna.
   const half = () => (rotated() ? innerHeight : innerWidth) / 2;
   const page = (e) => (rotated() ? e.clientY : e.clientX);
-  // ctl: 0 = knappar på var sida (◀ ▶ på ena, BOOST på andra), 1 = en hand (allt i ett hörn), 2 = halvorna. flip vänder sidorna.
-  let both = false, ctl = Math.min(2, api.opt('ctl', 0)), flip = api.opt('flip', 0) ? 1 : 0;
+  // ctl: 3 = joystick (förval sedan 0.3.17, steglös som i Stålfront), 0 = knappar på var sida (◀ ▶ på ena, BOOST på andra), 1 = en hand (allt i ett hörn), 2 = halvorna. flip vänder sidorna.
+  let both = false, ctl = Math.min(3, api.opt('ctl', 3)), flip = api.opt('flip', 0) ? 1 : 0;
   const key = (k, label, txt) => el('div', { class: 'bl-key ' + k, 'data-k': k, 'aria-label': label }, el('span', { 'data-no-tr': k === 'b' ? null : '', text: txt }));
   const steerPad = el('div', { class: 'bl-pad steer', role: 'group', 'aria-label': 'Styrning' }, key('l', 'Vänster', '◀'), key('r', 'Höger', '▶'));
   const boostPad = el('div', { class: 'bl-pad boostk', role: 'group', 'aria-label': 'Boost' }, key('b', 'Boost', 'BOOST'));
   const padKeys = new Map(), pads = [steerPad, boostPad];
   root.insertBefore(steerPad, panel); root.insertBefore(boostPad, panel);
+  // joysticken: åt sidan styr steglöst, ju längre ut desto mer (död zon i mitten)
+  const knob = el('i', { class: 'sf-knob' }), joyEl = el('div', { class: 'sf-joy bl-joy', role: 'group', 'aria-label': 'Joystick' }, knob);
+  let joy = null; root.insertBefore(joyEl, panel);
+  const joyAt = (e) => {
+    const q = joyEl.getBoundingClientRect(), rot = rotated();
+    let dx = rot ? (e.clientY - q.top) / q.height * 2 - 1 : (e.clientX - q.left) / q.width * 2 - 1, dy = rot ? (q.right - e.clientX) / q.width * 2 - 1 : (e.clientY - q.top) / q.height * 2 - 1;
+    const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
+    return { dx: Math.abs(dx) < 0.12 ? 0 : Math.sign(dx) * (Math.abs(dx) - 0.12) / 0.88, kx: dx, ky: dy };
+  };
+  const joyShow = () => { joyEl.classList.toggle('on', !!joy); knob.style.transform = joy ? `translate(${(joy.kx * 50).toFixed(1)}%, ${(joy.ky * 50).toFixed(1)}%)` : ''; };
+  joyEl.addEventListener('pointerdown', (e) => { e.preventDefault(); api.unlock(); joy = { id: e.pointerId, ...joyAt(e) }; try { joyEl.setPointerCapture(e.pointerId); } catch { /* syntetisk */ } joyShow(); input(); });
+  joyEl.addEventListener('pointermove', (e) => { if (!joy || e.pointerId !== joy.id) return; Object.assign(joy, joyAt(e)); joyShow(); input(); });
+  const joyUp = (e) => { if (joy && e.pointerId === joy.id) { joy = null; joyShow(); input(); } };
+  joyEl.addEventListener('pointerup', joyUp); joyEl.addEventListener('pointercancel', joyUp); joyEl.addEventListener('lostpointercapture', joyUp);
   function setCtl(c, f) {
     // Knappar: förval ◀ ▶ till höger och BOOST till vänster (0.3.16, användaren); En hand: förval högra hörnet
     ctl = c; flip = f; const steer = f ? 'left' : 'right', boost = f ? 'right' : 'left';
-    steerPad.className = 'bl-pad steer ' + steer; boostPad.className = 'bl-pad boostk ' + (c === 1 ? steer + ' stack' : boost);
-    for (const p of pads) p.hidden = c === 2; zoneL.hidden = zoneR.hidden = c !== 2; boostEl.hidden = c !== 2;   // med knappar visar boostknappen själv om den är redo
+    steerPad.className = 'bl-pad steer ' + steer; joyEl.className = 'sf-joy bl-joy ' + steer + (joy ? ' on' : ''); boostPad.className = 'bl-pad boostk ' + (c === 1 ? steer + ' stack' : boost);
+    for (const p of pads) p.hidden = c === 2; steerPad.hidden = c === 2 || c === 3; joyEl.hidden = c !== 3; zoneL.hidden = zoneR.hidden = c !== 2; boostEl.hidden = c !== 2;   // med knappar visar boostknappen själv om den är redo
   }
   setCtl(ctl, flip);
   function input() {
@@ -308,7 +322,7 @@ function start(api) {
     const b = (ctl === 2 && l > 0 && rr > 0) || b2;
     if (b && !both && phase === 'race') r.input.boost = true;
     both = b;
-    r.input.steer = l > 0 && rr > 0 ? 0 : rr > 0 ? 1 : l > 0 ? -1 : 0;
+    r.input.steer = joy && ctl === 3 ? joy.dx : l > 0 && rr > 0 ? 0 : rr > 0 ? 1 : l > 0 ? -1 : 0;
   }
   ov.addEventListener('pointerdown', (e) => { api.unlock(); if (ctl !== 2) return; touches.set(e.pointerId, page(e)); try { ov.setPointerCapture(e.pointerId); } catch { /* ok */ } input(); });
   ov.addEventListener('pointermove', (e) => { if (touches.has(e.pointerId)) { touches.set(e.pointerId, page(e)); input(); } });
