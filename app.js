@@ -20,7 +20,7 @@ const CONFIG = {
 const $ = (id) => document.getElementById(id);
 const bg = $('bg'), bctx = bg.getContext('2d'), pv = $('preview'), pctx = pv.getContext('2d'), gl = $('gl');
 let t0 = performance.now(), introT0 = 0, inst = null;
-const scale = () => gfx.gen === 'gen7' || gfx.gen === 'gen8' ? Math.min(2, self.devicePixelRatio || 1) : Math.min(CONFIG.res[S.d.settings.res] || 0.5, Math.min(2, self.devicePixelRatio || 1));   // 7:e generationen: alltid full upplösning
+const scale = () => gfx.gen === 'gen7' || gfx.gen === 'gen8' ? Math.min(3, self.devicePixelRatio || 1) : Math.min(CONFIG.res[S.d.settings.res] || 0.5, Math.min(2, self.devicePixelRatio || 1));   // 7:e–8:e generationen: telefonens fulla upplösning (skarpt, 0.3.12)
 
 /* ---------- Facken ---------- */
 const all = () => slots();
@@ -181,7 +181,8 @@ function frame(now) {
   if (S.phase === 'title') { drawTitle(bctx, w, h, (now - introT0) / 1000); return; }
   drawBg(bctx, w, h, t, colorOf(S.d.sel));
   const g = all()[S.d.sel];
-  if (g && g.preview) g.preview(pctx, pv.width, pv.height, t, { canvas: gl }); else drawStatic(pctx, pv.width, pv.height, t);
+  // menyns lilla demo ritas högst i 7:e generationen (skuggor och SSAO syns inte i rutan och gjorde menyn trög)
+  if (g && g.preview) { const keep = gfx.gen; if (keep === 'gen8') gfx.gen = 'gen7'; try { g.preview(pctx, pv.width, pv.height, t, { canvas: gl }); } finally { gfx.gen = keep; } } else drawStatic(pctx, pv.width, pv.height, t);
 }
 // Står telefonen upp (rotationslås eller en installerad app med gammal inställning) vrids sidan 90°: lägg ner telefonen.
 const portrait = matchMedia('(orientation: portrait) and (pointer: coarse)');
@@ -197,7 +198,7 @@ function resize() {
 }
 addEventListener('resize', resize); portrait.addEventListener?.('change', resize);
 function look() {   // scanlines och pixlar enligt inställningarna
-  document.body.classList.toggle('crt-on', S.d.settings.crt);
+  document.body.classList.toggle('crt-on', S.d.settings.crt && (S.d.settings.gen === 'gen5' || S.d.settings.gen === 'gen6'));   // scanlines bara i 5:e–6:e (i HD såg de ut som ett suddigt glas)
   document.body.classList.toggle('pixel', S.d.settings.res === 'low' && S.d.settings.gen === 'gen5');
   gfx.gen = S.d.settings.gen;
   resize();

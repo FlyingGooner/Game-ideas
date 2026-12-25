@@ -192,7 +192,7 @@ uniform float uG8; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float u
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
 void main() {
-  vec3 c = vC; float a = uA, shiny = 0.0, rough = 0.55, metal = 0.3;
+  vec3 c = vC; float a = uA, shiny = 0.0, rough = 0.55, metal = 0.1;
   if (vT > 0.5) {
     float t = floor(vT + 0.5) - 1.0;
     vec2 f = clamp(fract(vUV.xy / vUV.z), 0.5 / 32.0, 31.5 / 32.0);
@@ -201,7 +201,7 @@ void main() {
     else {
       c = vC * tx.rgb * 2.0;
       if (uQ > 0.5) {
-        c *= 0.9 + 0.2 * vnoise(vUV.xy * 96.0);   // finare detalj än texturen (PS2)
+        c *= 0.94 + 0.12 * vnoise(vUV.xy * 96.0);   // finare detalj än texturen (PS2)
         shiny = t < 1.5 ? 0.15 : t < 2.5 ? 0.7 * (1.0 - tx.r) + 0.35 : t < 3.5 ? 0.2 : t < 4.5 ? 0.9 : t > 6.5 ? 0.6 : 0.1;   // våt asfalt, metall och galler glänser
         rough = t < 1.5 ? 0.9 : t < 2.5 ? mix(0.18, 0.7, tx.r) : t < 3.5 ? 0.8 : t < 4.5 ? 0.35 : t > 6.5 ? 0.45 : 0.75;   // gen 8: grovhet och metall per material
         metal = t > 2.5 && t < 4.5 ? 0.85 : t > 6.5 ? 0.7 : 0.0; if (t > 2.5 && t < 3.5) metal = 0.0;
@@ -218,7 +218,7 @@ void main() {
         for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) sh += sp.z - 0.0015 > texture2D(uShadow, sp.xy + vec2(float(x), float(y)) * uSTexel).r ? 1.0 : 0.0;
         lit = 1.0 - sh / 9.0 * smoothstep(1.0, 0.85, max(abs(sp.x - 0.5), abs(sp.y - 0.5)) * 2.0);
       }
-      vec3 col = base * (1.0 - metal) * mix(uAmb * 0.8, uAmb * 1.15, n.y * 0.5 + 0.5) + F0 * uFogC * 1.5;   // omgivning: halvklot + reflektion av diset
+      vec3 col = base * mix(1.0, 0.6, metal) * mix(uAmb * 1.05, uAmb * 1.4, n.y * 0.5 + 0.5) + F0 * (uFogC * 1.5 + 0.06);   // omgivning: halvklot + reflektion av diset
       for (int i = 0; i <= ${NL}; i++) {
         vec3 L, Lc; float att = 1.0;
         if (i == ${NL}) { L = uSunF; Lc = vec3(0.7, 0.62, 0.56) * lit; }
@@ -227,7 +227,7 @@ void main() {
         vec3 H = normalize(L + V); float NH = max(dot(n, H), 0.0), dd = NH * NH * (a2 - 1.0) + 1.0, D = a2 / (3.14159 * dd * dd);
         float G = NV / (NV * (1.0 - k) + k) * NL2 / (NL2 * (1.0 - k) + k); vec3 F = F0 + (1.0 - F0) * pow(1.0 - max(dot(H, V), 0.0), 5.0);
         vec3 spec = D * G * F / (4.0 * NV * NL2 + 0.001);
-        col += ((1.0 - F) * (1.0 - metal) * base / 3.14159 * 3.14159 + spec) * Lc * NL2 * att;
+        col += ((1.0 - F) * mix(1.0, 0.35, metal) * base + spec) * Lc * (i == ${NL} ? NL2 : NL2 * 0.85 + 0.15) * att;
       }
       c = col;
     } else if (vUnlit < 0.5) {
@@ -262,7 +262,7 @@ const PFS = `precision mediump float; varying vec2 vQ; uniform sampler2D uS; uni
 void main() {
   if (uMode < 0.5) { vec3 c = texture2D(uS, vQ).rgb; float b = max(max(c.r, c.g), c.b); gl_FragColor = vec4(c * smoothstep(0.55, 1.0, b), 1.0); }
   else if (uMode < 1.5) { vec3 c = texture2D(uS, vQ).rgb * 0.227; c += (texture2D(uS, vQ + uDir * 1.38).rgb + texture2D(uS, vQ - uDir * 1.38).rgb) * 0.316; c += (texture2D(uS, vQ + uDir * 3.23).rgb + texture2D(uS, vQ - uDir * 3.23).rgb) * 0.07; gl_FragColor = vec4(c, 1.0); }
-  else { vec3 c = texture2D(uS, vQ).rgb + texture2D(uB, vQ).rgb * 1.1; vec2 v = vQ - 0.5; c *= 1.0 - dot(v, v) * 0.55; gl_FragColor = vec4(c, 1.0); }   // bild + glöd, lätt vinjett
+  else { vec3 c = texture2D(uS, vQ).rgb + texture2D(uB, vQ).rgb * 0.75; vec2 v = vQ - 0.5; c *= 1.0 - dot(v, v) * 0.55; gl_FragColor = vec4(c, 1.0); }   // bild + glöd, lätt vinjett
 }`;
 // Gen 8 (WebGL 2): skuggkarta, SSAO och slutbild (FXAA, AO, glöd, vinjett, filmkurva). GLSL ES 3.00.
 const SVS = `attribute vec3 aP; uniform mat4 uLVP; uniform mat4 uM; void main() { gl_Position = uLVP * uM * vec4(aP, 1.0); }`;
@@ -277,11 +277,11 @@ void main() {
   if (z > 110.0) { o = vec4(1.0); return; }
   vec3 n = normalize(cross(P(vQ + vec2(uPx.x, 0.0)) - p, P(vQ + vec2(0.0, uPx.y)) - p)); if (n.z < 0.0) n = -n;
   vec2 rr = vec2(0.8) / (z * uTan) * 0.5; float ao = 0.0, ang = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832;
-  for (int i = 0; i < 12; i++) {
-    float f = (float(i) + 0.5) / 12.0, a = ang + float(i) * 2.39996; vec3 v = P(vQ + vec2(cos(a), sin(a)) * f * rr) - p; float vv = dot(v, v);
+  for (int i = 0; i < 8; i++) {
+    float f = (float(i) + 0.5) / 8.0, a = ang + float(i) * 2.39996; vec3 v = P(vQ + vec2(cos(a), sin(a)) * f * rr) - p; float vv = dot(v, v);
     ao += max(0.0, dot(v, n) - 0.002 * z) / (vv + 0.02) * (1.0 - smoothstep(0.6, 2.6, vv));
   }
-  ao = clamp(1.0 - ao * 1.4 / 12.0, 0.0, 1.0);
+  ao = clamp(1.0 - ao * 0.9 / 8.0, 0.6, 1.0);
   o = vec4(vec3(mix(ao, 1.0, smoothstep(45.0, 105.0, z))), 1.0);
 }`;
 const BLFS = `#version 300 es
@@ -292,17 +292,11 @@ precision highp float; in vec2 vQ; out vec4 o; uniform sampler2D uS; uniform sam
 float lu(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 vec3 T(vec2 uv) { return texture(uS, uv).rgb; }
 void main() {
-  vec3 m = T(vQ), nw = T(vQ + vec2(-1.0, -1.0) * uPx), ne = T(vQ + vec2(1.0, -1.0) * uPx), sw = T(vQ + vec2(-1.0, 1.0) * uPx), se = T(vQ + vec2(1.0, 1.0) * uPx);
-  float lM = lu(m), lNW = lu(nw), lNE = lu(ne), lSW = lu(sw), lSE = lu(se), lmin = min(lM, min(min(lNW, lNE), min(lSW, lSE))), lmax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
-  vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
-  float red = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0), rc = 1.0 / (min(abs(dir.x), abs(dir.y)) + red);
-  dir = clamp(dir * rc, -8.0, 8.0) * uPx;
-  vec3 A = 0.5 * (T(vQ + dir * (1.0 / 3.0 - 0.5)) + T(vQ + dir * (2.0 / 3.0 - 0.5))), B = A * 0.5 + 0.25 * (T(vQ - dir * 0.5) + T(vQ + dir * 0.5));
-  float lB = lu(B); vec3 c = (lB < lmin || lB > lmax) ? A : B;   // FXAA (kantutjämning)
+  vec3 c = T(vQ);   // ingen FXAA (0.3.12: den suddade – användaren vill ha skarp bild; full upplösning räcker)
   c *= texture(uAO, vQ).r;
-  c += texture(uB, vQ).rgb * 1.2;
-  c = c * (1.0 + c * 0.15) / (1.0 + c * 0.55) * 1.25;   // mjuk filmkurva: högdagrar rullar av
-  vec2 v = vQ - 0.5; c *= 1.0 - dot(v, v) * 0.6;
+  c += texture(uB, vQ).rgb * 0.6;
+  c *= 1.3; c = c * (1.0 + c * 0.2) / (1.0 + c * 0.5);   // exponering och mjuk filmkurva: ljusare mörker, högdagrar rullar av
+  vec2 v = vQ - 0.5; c *= 1.0 - dot(v, v) * 0.35;
   o = vec4(c, 1.0);
 }`;
 let gl2Cache = null;
@@ -325,7 +319,9 @@ export function createRenderer(canvas) {
   const A = ['aP', 'aN', 'aC', 'aT'].map((n) => gl.getAttribLocation(prog, n));
   const atlas = makeAtlas(), tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, atlas.w, atlas.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, atlas.data);
-  const texFilter = (f) => { gl.bindTexture(gl.TEXTURE_2D, tex); for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val); };
+  // skarp atlas för gen 6–8: rutorna förstoras 4 × med närmaste pixel och filtreras linjärt – klara texlar med mjuka kanter
+  const sharp = (() => { const k = 4, W = atlas.w * k, H = atlas.h * k, d = new Uint8Array(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = ((y >> 2) * atlas.w + (x >> 2)) * 4, o = (y * W + x) * 4; d[o] = atlas.data[i]; d[o + 1] = atlas.data[i + 1]; d[o + 2] = atlas.data[i + 2]; d[o + 3] = atlas.data[i + 3]; } return { w: W, h: H, data: d }; })();
+  const texFilter = (f) => { gl.bindTexture(gl.TEXTURE_2D, tex); const a = f === gl.LINEAR ? sharp : atlas; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, a.w, a.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, a.data); for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val); };
   texFilter(gl.NEAREST);
   gl.uniform1i(U.uTex, 0); gl.uniform1i(U.uShadow, 2);
   A.forEach((a) => gl.enableVertexAttribArray(a));
@@ -360,7 +356,7 @@ export function createRenderer(canvas) {
     if (fb && fb.w === w && fb.h === h && fb.g8 === g8) return fb.ok;
     freeFb(); const sw = Math.max(1, w >> 2), shh = Math.max(1, h >> 2);
     fb = { w, h, g8, scene: target(w, h, true, g8), a: target(sw, shh), b: target(sw, shh) };
-    if (g8) { fb.ao = target(Math.max(1, w >> 1), Math.max(1, h >> 1)); fb.ao2 = target(Math.max(1, w >> 1), Math.max(1, h >> 1)); }
+    if (g8) { fb.ao = target(Math.max(1, w >> 2), Math.max(1, h >> 2)); fb.ao2 = target(Math.max(1, w >> 2), Math.max(1, h >> 2)); }
     fb.ok = fb.scene.ok && fb.a.ok && fb.b.ok && (!g8 || (fb.ao.ok && fb.ao2.ok));
     gl.bindTexture(gl.TEXTURE_2D, tex);
     return fb.ok;
@@ -371,7 +367,7 @@ export function createRenderer(canvas) {
   const initG8 = () => {
     if (G8) return true; if (!isGL2 || G8 === false) return false;
     try {
-      const S = 2048, st = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, st); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, S, S, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+      const S = 1024, st = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, st); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, S, S, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
       for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val);
       const sf = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, sf); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, st, 0);
       gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
@@ -439,6 +435,7 @@ export function createRenderer(canvas) {
       const view = lookAt(cam.eye, cam.tgt); vp = mul(perspective(cam.fov || 0.9, w / h, ps2 ? 0.8 : 2, 320), view);
       camR = [view[0], view[4], view[8]]; camU = [view[1], view[5], view[9]]; camF = [view[2], view[6], view[10]];   // kamerans axlar (för sprites)
       gl.uniformMatrix4fv(U.uVP, false, vp); gl.uniform2f(U.uSnap, w / 2, h / 2); gl.uniform3f(U.uEye, ...cam.eye); gl.uniform3f(U.uCam, ...cam.eye);
+      if (hd) fog = [fog[0] * 1.5, fog[1] * 1.35];   // gen 7–8: klarare sikt
       fogNow = fog; gl.uniform2f(U.uFog, fog[0], fog[1]); gl.uniform2f(U.uFogF, fog[0], fog[1]); gl.uniform3f(U.uFogC, ...fogC);
       return vp;
     },
