@@ -164,6 +164,12 @@ function lamps(g, lights) {
   }
   return out;
 }
+// Eldklot och rökpuffar: en oktaeder (8 trianglar).
+function octa() {
+  const m = new Mesh(), P = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  for (const [a, b, c] of [[0, 2, 4], [4, 2, 1], [1, 2, 5], [5, 2, 0], [4, 3, 0], [1, 3, 4], [5, 3, 1], [0, 3, 5]]) m.tri(P[a], P[b], P[c], '#ffffff');
+  return m;
+}
 // Laddar upp alla modeller till ritaren. → {walker: [lag0, lag1], …}
 export function buildModels(R, blds) {
   const per = (f) => TEAM.map((c) => R.upload(f(c)));
@@ -178,5 +184,7 @@ export function buildModels(R, blds) {
     cube: R.upload(new Mesh().box(0, -0.5, 0, 1, 1, 1, '#ffffff')),
     sky: R.upload(sky()), lampPos,
     pool: R.upload(new Mesh().disc(0, 0.25, 0, 1, '#ffffff', 14)),   // ljuspöl (ritas med add)
+    ball: R.upload(octa()), scorch: R.upload(new Mesh().disc(0, 0.18, 0, 1, '#000000', 9)),
+    beam: R.upload(new Mesh().cyl(0, 0, 0, 1, 1, '#ffffff', 8, 0.6)),
   };
 }

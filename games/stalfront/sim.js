@@ -126,7 +126,7 @@ function findTarget(s, from, team, range, air) {
 }
 function fire(s, from, target, dmg, team, kind) {
   s.shots.push({ x: from.x, y: (from.y || 0) + 1.4, z: from.z, tid: target.id, dmg, team, kind });
-  s.events.push({ k: 'shot', team, kind, x: from.x, z: from.z });
+  s.events.push({ k: 'shot', team, kind, x: from.x, z: from.z, y: from.y || 0, tid: target.id });
 }
 
 /* ---------- Ett steg ---------- */
@@ -234,6 +234,8 @@ function stepPost(s, p, dt) {
   }
   const net = Math.min(1.5, pres[0]) - Math.min(1.5, pres[1]);
   p.contested = pres[0] > 0 && pres[1] > 0;
+  p.taking = !!net && Math.abs(p.c + net * 1e-3) < 1 && !(p.owner >= 0 && Math.sign(net) === (p.owner ? -1 : 1));   // för ljuspelaren
+  p.taking0 = p.c;
   if (net) {
     const before = p.c; p.c = clamp(p.c + net * CONFIG.capRate * dt, -1, 1);
     if (p.owner >= 0 && Math.sign(p.c) !== (p.owner ? -1 : 1) && Math.sign(before) === (p.owner ? -1 : 1)) { s.events.push({ k: 'lostpost', team: p.owner, x: p.x, z: p.z }); p.owner = -1; }
@@ -247,6 +249,7 @@ function stepShots(s, dt) {
     if (!t || t.hp <= 0 || t.dead > 0) { sh.done = true; continue; }
     const ty = (t.y || 0) + 0.8, dx = t.x - sh.x, dy = ty - sh.y, dz = t.z - sh.z, d = Math.hypot(dx, dy, dz), sp = CONFIG.shotSpd * dt;
     if (d <= sp + 0.3) { sh.done = true; damage(s, t, sh.dmg, sh.team); continue; }
+    sh.vx = dx / d; sh.vy = dy / d; sh.vz = dz / d;   // riktningen (för spåret)
     sh.x += dx / d * sp; sh.y += dy / d * sp; sh.z += dz / d * sp;
   }
   s.shots = s.shots.filter((x) => !x.done);

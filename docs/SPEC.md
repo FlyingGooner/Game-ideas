@@ -29,6 +29,7 @@ Eget strategispel i samma genre som robot-/basstrategispel från slutet av 90-ta
 - Kamera (0.2.2, användaren): ▲ ▼ till höger, två fingrar upp/ner eller mushjulet. 0 = rakt ovanifrån och nära, 9 = lågt bakom roboten och långt fram (ser hela vägen till fiendens bas); sparas i `opt.stalfront.cam` (förval 4). Dimman flyttas längre bort ju lägre kameran är.
 - Miljö (0.2.2): himmel med horisontglöd, stjärnor och måne (följer kameran, ingen dimma), stadssiluett på andra sidan vattnet, gatlyktor med ljuspölar, färgat ljus under egna utposter, högkvarter och robotar (`add` = ljus som läggs på).
 - Detaljer (0.2.3): lysande delar ritas för sig utan ljus (robotens visir och lampor, svävkuddar, ljuslister på HQ, fyr som blinkar), radarskålar som snurrar på utposter (snabbare när de ägs) och HQ, port mot slagfältet, takkanter, vattentankar, fläktar, antenner med röd lampa och neonskyltar på husen, glitter som rör sig på vattnet, band och kjolar på stridsvagnarna.
+- Effekter (0.2.4): skott som avlånga spår i flygriktningen med glöd, mynningsflammor, explosioner med eldklot, tryckvåg på marken, rök och skrot, brännmärken som bleknar (25 s, högst 40), rök från skadade enheter och HQ (under 45 %), ljuspelare i lagets färg medan en utpost tas, kameran skakar vid stora explosioner nära. Träffblink 35 %.
 - Demo i menyn: datorn mot datorn, kameran följer något som händer.
 - Paus: ❚❚, Bakåt eller när appen göms. Slut: Seger/Förlust med tid, utposter, köpta enheter och förstörda fiender; rekord i `rec.stalfront`.
 
