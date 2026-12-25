@@ -7,7 +7,7 @@
 
 ## Stålfront
 - You win when one of your tanks drives into the enemy base at the top of the map. The enemy wins if one of theirs drives into yours.
-- The game is played with the phone in landscape. If screen rotation is locked the app turns itself – just tilt the phone sideways. The d-pad at the bottom left: ◀ ▶ turn the mech, ▲ drives forward and ▼ reverses (diagonally does both). Keyboard: A/D or ← → turn, W/S or ↑ ↓ drive forward and back.
+- The game is played with the phone in landscape. If screen rotation is locked the app turns itself – just tilt the phone sideways. The joystick at the bottom left: sideways turns the mech, up drives forward and down reverses – the further out, the more. Keyboard: A/D or ← → turn, W/S or ↑ ↓ drive forward and back.
 - The mech locks on to enemies in front of it (red laser and green corners) and fires its gun by itself. Heavy and special weapons fire with the buttons at the bottom right (Q and E). Without a target the heavy weapon fires straight ahead.
 - Pick a map before the match: Centre (two rivers and a platform), Harbour (a wide harbour basin – good for hovering), Refinery (gas vents that flare up), Viaduct (a high viaduct and terraces – good for walking) or Alleys (smallest and densest). After the match, switch with Change map.
 - ⇄ switches between walking and hovering. Walking climbs onto platforms via the ramps but cannot cross water (only the bridges). Hovering is fast, drifts and crosses water but cannot climb platforms.
@@ -21,7 +21,7 @@
 - The bars at the top show how far each side's leading tank has come. The green bar on the left is the mech's health. At your base the mech is repaired and refilled; if it is destroyed it comes back after 6 seconds.
 - The radar at the top right turns with you: you are the arrow in the middle. Red = enemies, blue = yours, green = neutral towers, yellow = stations.
 - Pick weapons before the match: gun (pulse gun, spreader or arc gun), heavy (rockets or impact cannon) and special (mortar, mines or jammer pulse).
-- The camera: ▲ ▼ on the right (or two fingers up and down).
+- The camera: swipe the screen. Up and down changes the angle (further ahead or more from above), sideways looks around – the camera then glides back behind the mech. The mouse wheel also changes the angle.
 - Steering sensitivity: the slider before the match (1–10). Higher turns faster.
 - The match is saved all the time. If you close the app it continues where you were next time (paused). ❚❚ or Back pauses. If you quit, the match does not count.
 

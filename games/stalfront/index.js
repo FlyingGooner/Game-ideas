@@ -237,7 +237,7 @@ function follow(v, x, z, dt, camK, yaw = Math.PI) {
   if (v.yaw == null || !v.cam) v.yaw = yaw;
   else { const d = Math.atan2(Math.sin(yaw - v.yaw), Math.cos(yaw - v.yaw)); v.yaw += d * Math.min(1, dt * 3); }   // svänger in bakom med lite eftersläp
   // vågrätt (bredare än hög) står kameran närmare och lägre med smalare synfält, så att roboten inte blir liten
-  const near = v.wide ? 0.82 : 1, k = v.camK, up = lerp(CAM.up, k) * near, back = lerp(CAM.back, k) * near, ahead = lerp(CAM.ahead, k), fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
+  const near = v.wide ? 0.82 : 1, k = v.camK, up = lerp(CAM.up, k) * near, back = lerp(CAM.back, k) * near, ahead = lerp(CAM.ahead, k), fx = Math.sin(v.yaw + (v.look || 0)), fz = Math.cos(v.yaw + (v.look || 0));   // look: svep åt sidan (se runt)
   const tx = x + fx * ahead, tz = z + fz * ahead;
   if (!v.cam) v.cam = { tgt: [tx, 0, tz], eye: [tx, up, tz], fov: 0.95 };
   v.cam.fov = v.wide ? 0.86 : 0.95;
@@ -276,7 +276,7 @@ function start(api) {
   let endTimer = 0, s = null, v = newView(), phase = 'brief', msgT = 0, alarmT = 0, joy = null, keys = new Set(), lastShot = 0, endShown = false;
   const ov = el('canvas', { class: 'sf-ov' }), mini = el('canvas', { class: 'sf-mini', width: 64, height: 64, 'aria-hidden': 'true' });   // liten upplösning, förstoras med skarpa pixlar
   const hpFill = el('i');
-  const dpad = el('div', { class: 'sf-dpad', role: 'group', 'aria-label': 'Styrkors' }, ...[['u', '▲'], ['l', '◀'], ['r', '▶'], ['d', '▼']].map(([d, t]) => el('span', { 'data-d': d, 'data-no-tr': '', text: t })));
+  const knob = el('i', { class: 'sf-knob' }), dpad = el('div', { class: 'sf-joy', role: 'group', 'aria-label': 'Joystick' }, knob);
   const afford = G.UNITS.map((k) => el('i', { 'data-k': k, 'data-no-tr': '', text: ICON[k] }));   // tänds när du har råd
   const credits = el('b', { 'data-no-tr': '', text: '0' }), bars = [el('i'), el('i')], msg = el('div', { class: 'sf-msg', role: 'status', 'aria-live': 'polite' });
   const buyBtns = G.UNITS.map((k) => el('button', { type: 'button', class: 'sf-buy', 'data-sf': 'buy', 'data-k': k },
@@ -288,17 +288,14 @@ function start(api) {
   let mapI = Math.min(G.MAPS.length - 1, api.opt('map', 0));
   const fireBtns = [1, 2].map((slot) => el('button', { type: 'button', class: 'sf-fire', 'data-sf': 'fire', 'data-slot': slot }, el('span', { class: 'ico' }), el('b', { 'data-no-tr': '', text: '0' }), el('i', { class: 'cd' })));
   function setFireIcons() { const l = s ? s.load[0] : load; fireBtns.forEach((b, i) => { const w = G.WEAPONS[G.SLOTS[i + 1]][l[i + 1]]; b.firstChild.replaceChildren(wIcon(w.id, 26)); b.setAttribute('aria-label', WNAME[w.id]); }); }
-  // Kamerans vinkel: ▲ lägre och längre fram, ▼ högre upp och närmare. Även två fingrar upp/ner och mushjulet.
-  const camBox = el('div', { class: 'sf-cam', role: 'group', 'aria-label': 'Kamera' },
-    el('button', { type: 'button', 'data-sf': 'camup', 'aria-label': 'Se längre fram' }, '▲'), el('span', { class: 'sf-cam-ico', 'aria-hidden': 'true' }, '🎥'),
-    el('button', { type: 'button', 'data-sf': 'camdown', 'aria-label': 'Se mer uppifrån' }, '▼'));
+  // Kameran: svep på skärmen – upp/ner ändrar vinkeln (sparas), åt sidan ser du dig omkring (glider tillbaka bakom roboten). Även mushjulet.
   const setCam = (k) => { camK = Math.max(0, Math.min(1, k)); api.setOpt('cam', Math.round(camK * 9)); };
   root.replaceChildren(ov,
     el('div', { class: 'sf-top' }, el('button', { type: 'button', class: 'sf-pause', 'data-sf': 'pause', 'aria-label': 'Paus' }, '❚❚'),
       el('span', { class: 'sf-cred' }, el('span', { class: 'sf-cred-n' }, el('span', { 'data-no-tr': '', text: '◆' }), credits), el('span', { class: 'sf-aff', 'aria-hidden': 'true' }, ...afford)),
       el('div', { class: 'sf-bars' }, el('span', { class: 'sf-bar foe' }, el('small', { text: 'Fiendens anfall' }), el('span', { class: 'track' }, bars[1])), el('span', { class: 'sf-bar me' }, el('small', { text: 'Ditt anfall' }), el('span', { class: 'track' }, bars[0])))),
     el('div', { class: 'sf-hp', 'aria-hidden': 'true' }, hpFill), dpad,
-    mini, msg, camBox, ...fireBtns, morph, el('div', { class: 'sf-bottom' }, ...buyBtns), panel);
+    mini, msg, ...fireBtns, morph, el('div', { class: 'sf-bottom' }, ...buyBtns), panel);
   const say = (text, cls = '') => { msg.replaceChildren(el('span', { class: cls, text })); msg.classList.remove('show'); void msg.offsetWidth; msg.classList.add('show'); msgT = 2.6; };
 
   function briefing() {
@@ -309,7 +306,8 @@ function start(api) {
     panel.hidden = false;
     panel.replaceChildren(...[el('h2', { class: 'sf-logo', text: 'STÅLFRONT' }),
       el('details', { class: 'sf-how' }, el('summary', { text: 'Så spelar du' }), el('ul', { class: 'sf-rules' },
-        el('li', { text: 'Styrkorset till vänster: ◀ ▶ svänger, ▲ kör fram och ▼ backar. Roboten skjuter själv.' }),
+        el('li', { text: 'Joysticken till vänster: åt sidan svänger, upp kör fram och ner backar. Roboten skjuter själv.' }),
+        el('li', { text: 'Svep på skärmen: upp och ner ändrar kamerans vinkel, åt sidan ser du dig omkring.' }),
         el('li', { text: 'Du vinner när en av dina stridsvagnar kör in i fiendens bas uppe på kartan.' }),
         el('li', { text: 'Köp stridsvagnar (kör längs vägarna mot fienden) och drönare (vaktar din bas). Poäng får du genom att förstöra fiender.' }),
         el('li', { text: 'Stå bredvid ett grönt torn en stund för att ta det. Fiendens torn kan skjutas sönder.' }),
@@ -366,8 +364,6 @@ function start(api) {
     if (a === 'buy' && phase === 'play') { if (G.buy(s, 0, b.dataset.k)) api.sfx('buy'); else { api.sfx('deny'); say(s.credits[0] < G.KINDS[b.dataset.k].cost ? 'För få krediter' : 'Max antal enheter'); } }
     else if (a === 'morph' && phase === 'play') { if (G.transform(s, 0)) api.sfx('morph'); }
     else if (a === 'pause') api.pause();
-    else if (a === 'camup') setCam(camK + 1 / 9);
-    else if (a === 'camdown') setCam(camK - 1 / 9);
     else if (a === 'fire' && phase === 'play') shoot(Number(b.dataset.slot));
     else if (a === 'weapon') { const i = Number(b.dataset.i); load[i] = Number(b.dataset.v); api.setOpt('w' + i, load[i]); api.sfx('select'); briefing(); }
     else if (a === 'map') { mapI = Number(b.dataset.v); api.setOpt('map', mapI); api.sfx('select'); briefing(); }
@@ -377,19 +373,28 @@ function start(api) {
   }
   function bindQuit() { root.addEventListener('click', (e) => { if (e.target.closest('[data-sf=quit]')) api.exit(); }); }
   root.addEventListener('click', onClick);
-  // två fingrar på planen: dra upp = se längre fram, ner = mer uppifrån
-  const pts = new Map();
-  ov.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, e.offsetY); if (pts.size === 2) { pinch = { y: [...pts.values()].reduce((a, b) => a + b) / 2, k: camK }; } }, true);
-  ov.addEventListener('pointermove', (e) => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e.offsetY); if (pinch && pts.size === 2) { const y = [...pts.values()].reduce((a, b) => a + b) / 2; setCam(pinch.k + (pinch.y - y) / 250); } }, true);
-  const drop = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; };
-  ov.addEventListener('pointerup', drop, true); ov.addEventListener('pointercancel', drop, true);
+  // svep på planen (ett finger): upp = se längre fram, ner = mer uppifrån; åt sidan = se runt
+  // (vriden sida: skärmens y är sidans x och skärmens −x sidans y)
+  const page = (e) => (rotated() ? [e.clientY, -e.clientX] : [e.clientX, e.clientY]);
+  ov.addEventListener('pointerdown', (e) => { if (pinch || phase !== 'play') return; const [x, y] = page(e); pinch = { id: e.pointerId, x, y, k: camK, look: v.look || 0 }; try { ov.setPointerCapture(e.pointerId); } catch { /* syntetisk */ } });
+  ov.addEventListener('pointermove', (e) => {
+    if (!pinch || e.pointerId !== pinch.id) return;
+    const [x, y] = page(e); setCam(pinch.k + (pinch.y - y) / 220);
+    v.look = Math.max(-Math.PI, Math.min(Math.PI, pinch.look - (x - pinch.x) / 140)); v.lookHold = 1.2;
+  });
+  const drop = (e) => { if (pinch && e.pointerId === pinch.id) pinch = null; };
+  ov.addEventListener('pointerup', drop); ov.addEventListener('pointercancel', drop); ov.addEventListener('lostpointercapture', drop);
   root.addEventListener('input', (e) => { const t = e.target; if (t.dataset && t.dataset.sf === 'sens') { sens = Math.max(1, Math.min(10, Number(t.value) || 5)); api.setOpt('sens', sens - 1); t.nextSibling.textContent = String(sens); } });
   ov.addEventListener('wheel', (e) => { e.preventDefault(); setCam(camK - Math.sign(e.deltaY) / 9); }, { passive: false });
-  /* --- styrkorset (vänster tumme): ◀ ▶ svänger, ▲ ▼ kör fram och bak; diagonalt gör båda. Tummen kan glida mellan pilarna. --- */
+  /* --- joysticken (vänster tumme): åt sidan svänger, upp kör fram och ner backar – steglöst, ju längre ut desto mer --- */
   const padAt = (e) => {
     const r = dpad.getBoundingClientRect(), rot = rotated();   // vriden sida: skärmens y är sidans x och tvärtom
-    const dx = rot ? (e.clientY - r.top) / r.height * 2 - 1 : (e.clientX - r.left) / r.width * 2 - 1, dy = rot ? (r.right - e.clientX) / r.width * 2 - 1 : (e.clientY - r.top) / r.height * 2 - 1; return { dx: Math.abs(dx) > 0.3 ? Math.sign(dx) : 0, dy: Math.abs(dy) > 0.3 ? Math.sign(dy) : 0 }; };
-  const padShow = () => { for (const a of dpad.children) a.classList.toggle('on', !!joy && ((a.dataset.d === 'l' && joy.dx < 0) || (a.dataset.d === 'r' && joy.dx > 0) || (a.dataset.d === 'u' && joy.dy < 0) || (a.dataset.d === 'd' && joy.dy > 0))); };
+    let dx = rot ? (e.clientY - r.top) / r.height * 2 - 1 : (e.clientX - r.left) / r.width * 2 - 1, dy = rot ? (r.right - e.clientX) / r.width * 2 - 1 : (e.clientY - r.top) / r.height * 2 - 1;
+    const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
+    const dz = (u) => (Math.abs(u) < 0.15 ? 0 : Math.sign(u) * (Math.abs(u) - 0.15) / 0.85);   // död zon i mitten
+    return { dx: dz(dx), dy: dz(dy), kx: dx, ky: dy };
+  };
+  const padShow = () => { dpad.classList.toggle('on', !!joy); knob.style.transform = joy ? `translate(${(joy.kx * 50).toFixed(1)}%, ${(joy.ky * 50).toFixed(1)}%)` : ''; };
   dpad.addEventListener('pointerdown', (e) => { e.preventDefault(); if (phase !== 'play') return; api.unlock(); joy = { id: e.pointerId, ...padAt(e) }; try { dpad.setPointerCapture(e.pointerId); } catch { /* syntetisk */ } padShow(); });
   dpad.addEventListener('pointermove', (e) => { if (!joy || e.pointerId !== joy.id) return; Object.assign(joy, padAt(e)); padShow(); });
   const lift = (e) => { if (joy && e.pointerId === joy.id) { joy = null; padShow(); } };
@@ -458,7 +463,7 @@ function start(api) {
     morph.classList.toggle('hover', m.mode === 'hover'); morph.lastChild.textContent = m.mode === 'walk' ? 'Sväv' : 'Gå';
     // Fyrkantig radar (64 px, förstoras med skarpa pixlar) som vrids med kameran: du i mitten, framåt uppåt.
     // Röd = fiender (blinkar), blå = dina, grön = neutrala torn, gul = stationer. Det som är utanför hamnar på kanten.
-    const c = mini.getContext('2d'), W = mini.width, R0 = W / 2, sc = R0 / (G.MAP.hh * 0.95), me = m.dead > 0 ? G.HQ[0] : m, yaw = v.yaw ?? Math.PI, fs = Math.sin(yaw), fc = Math.cos(yaw);
+    const c = mini.getContext('2d'), W = mini.width, R0 = W / 2, sc = R0 / (G.MAP.hh * 0.95), me = m.dead > 0 ? G.HQ[0] : m, yaw = (v.yaw ?? Math.PI) + (v.look || 0), fs = Math.sin(yaw), fc = Math.cos(yaw);
     const blink = (performance.now() / 260 | 0) % 2;
     const P = (x, z, edge) => { const dx = x - me.x, dz = z - me.z; let rx = (dx * -fc + dz * fs) * sc, ry = -(dx * fs + dz * fc) * sc; const mx = R0 - 3; if (edge) { const k = Math.max(Math.abs(rx), Math.abs(ry)); if (k > mx) { rx *= mx / k; ry *= mx / k; } } return [Math.round(R0 + rx), Math.round(R0 + ry)]; };
     c.clearRect(0, 0, W, W); c.fillStyle = 'rgba(6,9,12,.72)'; c.fillRect(0, 0, W, W);
@@ -550,6 +555,7 @@ function start(api) {
       stepView(v, s, dt);
       if (msgT > 0 && (msgT -= dt) <= 0) msg.classList.remove('show');
       const m = s.mech[0], at = m.dead > 0 ? G.HQ[0] : m;
+      if (!pinch && v.look) { v.lookHold = (v.lookHold || 0) - dt; if (v.lookHold <= 0) { v.look *= Math.max(0, 1 - dt * 2.5); if (Math.abs(v.look) < 0.01) v.look = 0; } }   // glider tillbaka bakom roboten
       follow(v, at.x, at.z, dt, camK, m.dead > 0 ? Math.PI : m.ry);
     },
     draw(w, h, t, px) {

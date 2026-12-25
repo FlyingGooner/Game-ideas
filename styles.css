@@ -295,3 +295,10 @@ html.rot .sheet-body { max-height: 94vw; }
 .sf-fire[data-slot="2"] { bottom: calc(76px + var(--safe-b)); }
 .sf-msg { top: 20%; }
 .sf-msg span { font-size: .72rem; padding: 4px 10px; }
+
+/* 0.3.7: joystick i stället för styrkors (användaren); kameran styrs genom att svepa på skärmen */
+.sf-joy { position: absolute; left: calc(18px + var(--safe-l)); bottom: calc(16px + var(--safe-b)); width: min(124px, calc(var(--lh) * .32)); height: min(124px, calc(var(--lh) * .32)); border-radius: 50%; background: radial-gradient(circle, rgba(14,18,22,.25) 0 55%, rgba(14,18,22,.5) 56% 100%); border: 2px solid rgba(190,200,190,.4); touch-action: none; user-select: none; -webkit-user-select: none; z-index: 2; opacity: .85; }
+.sf-joy::before { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(190,200,190,.25), rgba(190,200,190,.25)) center / 2px 70% no-repeat, linear-gradient(rgba(190,200,190,.25), rgba(190,200,190,.25)) center / 70% 2px no-repeat; border-radius: 50%; pointer-events: none; }
+.sf-knob { position: absolute; left: 30%; top: 30%; width: 40%; height: 40%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #8a9890, #3c4642 70%); border: 2px solid rgba(220,230,220,.6); box-shadow: 0 2px 6px rgba(0,0,0,.5); pointer-events: none; transition: transform .12s; }
+.sf-joy.on { opacity: 1; border-color: #ff8a3d; }
+.sf-joy.on .sf-knob { transition: none; border-color: #ff8a3d; }
