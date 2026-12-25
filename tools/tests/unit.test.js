@@ -6,7 +6,6 @@ import { GAMES, SLOTS, slots } from '../../games/index.js';
 import * as BX from '../../games/blixtbana/track.js';
 import { VERTS, EDGES } from '../../render.js';
 import { stats, verdict } from '../../games/teknik/index.js';
-import { walkAt, LOOP } from '../../games/teknik/soldier.js';
 
 T.test('store: trasigt eller okänt blir standardvärden', () => {
   T.eq(validate(null), defaults()); T.eq(validate('x'), defaults()); T.eq(validate([1]), defaults());
@@ -23,12 +22,10 @@ T.test('facken: alltid minst SLOTS, tomma = null', () => {
 T.test('spelen följer gränssnittet', () => {
   for (const g of GAMES) for (const k of ['id', 'name', 'genre', 'blurb', 'preview', 'start']) T.ok(k in g, g.id + ': ' + k);
 });
-T.test('Tekniklabbet: längst till höger, statistik, soldatens varv', () => {
+T.test('Tekniklabbet: längst till höger, statistik', () => {
   T.eq(slots()[SLOTS - 1].id, 'teknik', 'sista facket'); T.eq(slots()[0].id, 'stalfront'); T.eq(slots()[1].id, 'blixtbana'); T.eq(slots()[2], null);
   const s = stats([10, 10, 10, 10, 50]); T.ok(Math.abs(s.avg - 1000 / 18) < 0.01, 'medel'); T.eq(Math.round(s.low), 20, '1 % sämsta');
   T.eq(verdict(58), '60 bilder/s'); T.eq(verdict(30), '30 bilder/s'); T.eq(verdict(12), 'För tungt'); T.eq(stats([]).avg, 0);
-  let prev = walkAt(0), maxStep = 0; for (let d = 0.5; d <= LOOP + 1; d += 0.5) { const p = walkAt(d); maxStep = Math.max(maxStep, Math.hypot(p.x - prev.x, p.z - prev.z)); prev = p; }
-  T.ok(maxStep < 0.51, 'går utan hopp'); const a = walkAt(3), b = walkAt(3 + LOOP); T.ok(Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.z - b.z) < 1e-6, 'varvet sluter sig');
 });
 T.test('ikosaedern: 12 hörn och 30 kanter', () => { T.eq(VERTS.length, 12); T.eq(EDGES.length, 30); });
 
