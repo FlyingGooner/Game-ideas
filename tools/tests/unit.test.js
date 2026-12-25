@@ -78,3 +78,18 @@ T.test('Stålfront: datorn mot datorn tar slut inom 20 minuter', () => {
   while (s.winner < 0 && s.t < 1200) { G.step(s, 1 / 20); s.events.length = 0; }
   T.ok(s.winner >= 0, 'någon vann efter ' + Math.round(s.t) + ' s');
 });
+
+T.test('Stålfront: en sparad match fortsätter likadant; trasig data avvisas', () => {
+  const a = G.create({ ai: [true, true], seed: 5 });
+  for (let i = 0; i < 600; i++) { G.step(a, 1 / 20); a.events.length = 0; }
+  const snap = JSON.parse(JSON.stringify(G.snapshot(a))), b = G.restore(snap);
+  T.ok(b, 'återställd'); b.ai = [true, true];
+  T.eq(b.ents.length, a.ents.length); T.eq(b.credits, a.credits); T.eq(b.posts.map((p) => p.owner), a.posts.map((p) => p.owner));
+  for (let i = 0; i < 200; i++) { G.step(a, 1 / 20); G.step(b, 1 / 20); a.events.length = 0; b.events.length = 0; }
+  T.eq(b.ents.map((e) => Math.round(e.x * 100)), a.ents.map((e) => Math.round(e.x * 100)), 'samma förlopp');
+  T.eq(G.restore(null), null); T.eq(G.restore({ ...snap, v: 2 }), null);
+  T.eq(G.restore({ ...snap, ents: snap.ents.filter((e) => e.kind !== 'hq') }), null, 'HQ saknas');
+  T.eq(G.restore({ ...snap, ents: [...snap.ents, { ...snap.ents[2], kind: 'nuke' }] }), null, 'okänd sort');
+  T.eq(G.restore({ ...snap, credits: ['x', 1] }), null, 'inte tal');
+  const big = G.restore({ ...snap, credits: [1e9, 5] }); T.eq(big.credits[0], 999, 'tak');
+});

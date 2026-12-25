@@ -13,6 +13,7 @@
 - Köp enheter med knapparna längst ner. De åker själva längs vägarna mot närmaste utpost som inte är din och sedan mot fiendens högkvarter. Svävare (snabba, skjuter även på flygare) slår flygare, stridsvagnar slår svävare och flygare slår stridsvagnar (som inte kan skjuta uppåt).
 - Kameran: ▲ ▼ till höger (eller två fingrar upp och ner) – lägre kamera ser längre fram, högre ser mer uppifrån.
 - Kartan uppe till höger visar utposterna och alla enheter. Står roboten vid ditt högkvarter lagas den. Förstörs den kommer den tillbaka efter 6 sekunder.
+- Matchen sparas hela tiden. Stänger du appen fortsätter den där du var nästa gång (pausad).
 - ❚❚ eller Bakåt pausar. Avslutar du räknas matchen inte. Välj Lätt, Normal eller Svår före matchen.
 
 ## Inställningar

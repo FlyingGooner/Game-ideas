@@ -24,6 +24,8 @@ export const CONFIG = {
   diff: [{ ai: 0.75, think: 2.4 }, { ai: 1, think: 1.5 }, { ai: 1.3, think: 0.9 }],   // lätt, normal, svår
 };
 
+// Slumptal i tillståndet (s.rs), så att en sparad match fortsätter likadant.
+const rand = (s) => ((s.rs = (s.rs * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 export function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32); }
 const d2 = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -82,7 +84,7 @@ export function create(opts = {}) {
     credits: [CONFIG.start, CONFIG.start], posts: POSTS.map((p) => ({ x: p.x, z: p.z, c: 0, owner: -1, cd: 0 })),
     ents: [], shots: [], events: [], winner: -1, stats: [{ built: 0, kills: 0, caps: 0, lost: 0 }, { built: 0, kills: 0, caps: 0, lost: 0 }], think: [0, 0.7],
   };
-  s.R = rng(s.seed);
+  s.rs = s.seed >>> 0 || 1;
   for (const team of [0, 1]) {
     add(s, { kind: 'hq', team, x: HQ[team].x, z: HQ[team].z });
     s.mech = s.mech || []; s.mech[team] = add(s, { kind: 'mech', team, x: HQ[team].x + (team ? -4 : 4), z: HQ[team].z + (team ? 5 : -5), mode: 'walk', aim: team ? 0 : Math.PI, mx: 0, mz: 0, dead: 0 });
@@ -100,7 +102,7 @@ export function buy(s, team, kind) {
   if (!k || !k.cost || s.winner >= 0 || s.credits[team] < k.cost) return false;
   if (s.ents.filter((e) => e.team === team && UNITS.includes(e.kind)).length >= CONFIG.maxUnits) return false;
   s.credits[team] -= k.cost;
-  const h = HQ[team], sx = (s.R() - 0.5) * 4;
+  const h = HQ[team], sx = (rand(s) - 0.5) * 4;
   add(s, { kind, team, x: h.x + sx, z: h.z + (team ? 4.5 : -4.5), node: team });
   s.stats[team].built++;
   s.events.push({ k: 'buy', team, kind, x: h.x, z: h.z });
@@ -272,11 +274,11 @@ function think(s, team, dt) {
   const m = s.mech[team], D = CONFIG.diff[s.ai[1 - team] ? 1 : s.diff];
   mechAi(s, team, m);
   s.think[team] -= dt; if (s.think[team] > 0) return;
-  s.think[team] = D.think * (0.7 + s.R() * 0.6);
+  s.think[team] = D.think * (0.7 + rand(s) * 0.6);
   // köp: motdrag mot det motståndaren har mest av, annars en blandning
   const foe = { tank: 0, hover: 0, flyer: 0 };
   for (const e of s.ents) if (e.team !== team && foe[e.kind] != null) foe[e.kind]++;
-  let want = foe.tank >= 3 ? 'flyer' : foe.flyer >= 2 ? 'hover' : foe.hover >= 3 ? 'tank' : UNITS[Math.floor(s.R() * 3)];
+  let want = foe.tank >= 3 ? 'flyer' : foe.flyer >= 2 ? 'hover' : foe.hover >= 3 ? 'tank' : UNITS[Math.floor(rand(s) * 3)];
   if (s.t < 25) want = 'hover';   // tidigt: snabba enheter som tar utposter
   if (s.credits[team] >= KINDS[want].cost) buy(s, team, want);
 }
@@ -300,4 +302,47 @@ function mechAi(s, team, m) {
   if (a !== b && d2(m, goalP) > 15 * 15) { const r = route(a, b).path; const n = NODES[d2(m, NODES[a]) > 4 ? a : (r[0] ?? b)]; tgt = n; }
   const dx = tgt.x - m.x, dz = tgt.z - m.z, l = Math.hypot(dx, dz) || 1;
   m.mx = dx / l; m.mz = dz / l;
+}
+
+/* ---------- Spara och fortsätta en match ---------- */
+// Bara vanliga värden (inga funktioner). Husen räknas fram igen ur fröet.
+const ENT_KEYS = ['id', 'kind', 'team', 'x', 'z', 'y', 'hp', 'max', 'r', 'cd', 'ry', 'aim', 'path', 'node', 'goal', 'mode', 'dead', 'morph', 'retreat', 'mx', 'mz'];
+export function snapshot(s) {
+  return { v: 1, t: s.t, id: s.id, diff: s.diff, ai: s.ai, seed: s.seed, rs: s.rs, credits: s.credits, think: s.think, winner: s.winner, stats: s.stats,
+    posts: s.posts.map((p) => ({ c: p.c, owner: p.owner, cd: p.cd })),
+    ents: s.ents.map((e) => { const o = {}; for (const k of ENT_KEYS) if (e[k] !== undefined) o[k] = e[k]; return o; }),
+    shots: s.shots.map((x) => ({ x: x.x, y: x.y, z: x.z, tid: x.tid, dmg: x.dmg, team: x.team, kind: x.kind })) };
+}
+// Läser en sparad match och kontrollerar allt (trasigt eller okänt → null).
+export function restore(o) {
+  const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  const num = (v, lo, hi) => { if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error('tal'); return clamp(v, lo, hi); };
+  const int = (v, lo, hi) => Math.round(num(v, lo, hi));
+  try {
+    if (!isObj(o) || o.v !== 1 || !Array.isArray(o.ents) || !Array.isArray(o.posts) || o.posts.length !== POSTS.length || o.ents.length > 80) return null;
+    const s = create({ diff: int(o.diff, 0, 2), ai: [false, true], seed: int(o.seed, 0, 2 ** 32 - 1) });
+    s.t = num(o.t, 0, 1e6); s.rs = int(o.rs, 1, 2 ** 32 - 1); s.winner = o.winner === 0 || o.winner === 1 ? o.winner : -1;
+    s.credits = [0, 1].map((i) => num(o.credits[i], 0, 999)); s.think = [0, 1].map((i) => num(o.think[i], -10, 10));
+    s.stats = [0, 1].map((i) => { const x = isObj(o.stats[i]) ? o.stats[i] : {}; return { built: int(x.built ?? 0, 0, 1e6), kills: int(x.kills ?? 0, 0, 1e6), caps: int(x.caps ?? 0, 0, 1e6), lost: int(x.lost ?? 0, 0, 1e6) }; });
+    s.posts.forEach((p, i) => { const q = o.posts[i]; if (!isObj(q)) throw new Error('post'); p.c = num(q.c, -1, 1); p.owner = q.owner === 0 || q.owner === 1 ? q.owner : -1; p.cd = num(q.cd, -10, 10); });
+    const ents = [];
+    for (const e of o.ents) {
+      if (!isObj(e) || !KINDS[e.kind] || e.kind === 'post' || (e.team !== 0 && e.team !== 1)) return null;
+      const k = KINDS[e.kind], x = { id: int(e.id, 1, 1e9), kind: e.kind, team: e.team, x: num(e.x, -MAP.hw, MAP.hw), z: num(e.z, -MAP.hh, MAP.hh), y: num(e.y ?? 0, 0, 10),
+        max: k.hp, hp: num(e.hp, -1e4, k.hp), r: k.r, cd: num(e.cd ?? 0, -10, 10), ry: num(e.ry ?? 0, -100, 100), hit: 0,
+        path: Array.isArray(e.path) ? e.path.slice(0, 10).map((n) => int(n, 0, NODES.length - 1)) : [] };
+      if (e.aim != null) x.aim = num(e.aim, -100, 100);
+      if (e.node != null) x.node = int(e.node, 0, NODES.length - 1);
+      if (e.goal != null) x.goal = int(e.goal, 0, NODES.length - 1);
+      if (e.kind === 'mech') Object.assign(x, { mode: e.mode === 'hover' ? 'hover' : 'walk', dead: num(e.dead ?? 0, 0, CONFIG.respawn), morph: num(e.morph ?? 0, 0, 1), retreat: !!e.retreat, mx: 0, mz: 0 });
+      ents.push(x);
+    }
+    const one = (kind, team) => ents.filter((e) => e.kind === kind && e.team === team);
+    if ([0, 1].some((t) => one('hq', t).length !== 1 || one('mech', t).length !== 1)) return null;
+    if (new Set(ents.map((e) => e.id)).size !== ents.length) return null;
+    s.ents = ents; s.mech = [one('mech', 0)[0], one('mech', 1)[0]];
+    s.id = Math.max(int(o.id, 1, 1e9), ...ents.map((e) => e.id + 1));
+    s.shots = Array.isArray(o.shots) ? o.shots.slice(0, 300).filter(isObj).map((x) => ({ x: num(x.x, -200, 200), y: num(x.y, -10, 50), z: num(x.z, -200, 200), tid: int(x.tid, 0, 1e9), dmg: num(x.dmg, 0, 100), team: x.team === 1 ? 1 : 0, kind: String(x.kind || '').slice(0, 12) })) : [];
+    return s;
+  } catch { return null; }
 }

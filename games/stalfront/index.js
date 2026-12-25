@@ -201,11 +201,20 @@ function start(api) {
       el('div', { class: 'dlg-actions' }, el('button', { type: 'button', class: 'btn', 'data-sf': 'quit', text: 'Till menyn' }), el('button', { type: 'button', class: 'btn primary', 'data-sf': 'go', text: '▶ Starta' }))].filter(Boolean));
     if (!s) { s = G.create({ diff, seed: (Math.random() * 1e9) >>> 0 }); v = newView(); }
   }
-  function go() { s = G.create({ diff, seed: (Math.random() * 1e9) >>> 0 }); v = newView(); phase = 'play'; endShown = false; panel.hidden = true; api.sfx('start'); say('Ta utposterna!'); }
+  function go() { s = G.create({ diff, seed: (Math.random() * 1e9) >>> 0 }); v = newView(); phase = 'play'; endShown = false; panel.hidden = true; api.sfx('start'); say('Ta utposterna!'); save(); }
+  // Matchen sparas (var 5:e sekund, vid paus och när appen göms) och fortsätter när appen öppnas igen.
+  let saveT = 5;
+  const save = () => { if (phase === 'play' && s && s.winner < 0) api.saveMatch(G.snapshot(s)); };
+  function resume(o) {
+    const r = G.restore(o); if (!r) { api.clearMatch(); return false; }
+    s = r; diff = s.diff; v = newView(); phase = 'play'; endShown = false; panel.hidden = true;
+    const m = s.mech[0].dead > 0 ? G.HQ[0] : s.mech[0]; v.cam = null; follow(v, m.x, m.z, 1, camK);
+    return true;
+  }
   function end() {
     endShown = true; phase = 'end';
     const win = s.winner === 0, st = s.stats[0];
-    api.record({ win, time: Math.round(s.t), diff });
+    api.record({ win, time: Math.round(s.t), diff }); api.clearMatch();
     api.sfx(win ? 'win' : 'lose');
     panel.hidden = false;
     panel.replaceChildren(el('h2', { class: 'sf-logo ' + (win ? 'good' : 'bad'), text: win ? 'SEGER' : 'FÖRLUST' }),
@@ -317,13 +326,15 @@ function start(api) {
       const l = Math.hypot(joy.dx, joy.dy), k = l > 55 ? 55 / l : 1; c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.arc(joy.x + joy.dx * k, joy.y + joy.dy * k, 22, 0, 7); c.fill();
     }
   }
-  briefing();
+  const saved = api.loadMatch();
+  if (!(saved && resume(saved))) briefing();
   let simT = 0;
   return {
     step(dt) {
       if (phase === 'play') {
         s.events.length = 0; G.step(s, dt, input()); effects(v, s); react(simT += dt);
         if (s.winner >= 0 && !endShown) setTimeout(() => { if (!endShown) end(); }, 1800);
+        if ((saveT -= dt) <= 0) { saveT = 5; save(); }
       } else if (phase === 'end') { s.events.length = 0; G.step(s, dt); effects(v, s); }
       stepView(v, s, dt);
       if (msgT > 0 && (msgT -= dt) <= 0) msg.classList.remove('show');
@@ -334,6 +345,7 @@ function start(api) {
       const vp = drawWorld(v, s, Math.max(1, Math.round(w * px)), Math.max(1, Math.round(h * px)), t);
       overlay(vp, w, h, t); hud();
     },
+    save, resumed: !!(saved && phase === 'play'),
     stop() { removeEventListener('keydown', kd); removeEventListener('keyup', ku); root.removeEventListener('click', onClick); },
     get state() { return s; }, get phase() { return phase; },
   };

@@ -60,18 +60,26 @@ function api(g) {
     root: $('game-root'), canvas: gl,
     sfx: (name, v) => { if (S.d.settings.sound && SFX[name]) SFX[name](v); },
     unlock, tr: (x) => (self.I18N && self.I18N.tr ? self.I18N.tr(x) : x),
-    pause: () => { if (!S.sheet) { S.sheet = { kind: 'pause' }; render(); } },
+    pause: () => { if (!S.sheet) { saveNow(); S.sheet = { kind: 'pause' }; render(); } },
     exit: () => { if (S.game) { S.sheet = null; S.sheet2 = null; S.game = null; render(); } },
     record: (r) => { addResult(S.d, g.id, r); save(S.d); },
     best: () => S.d.rec[g.id] || null,
+    // pågående match (gi.match): sparas av spelet, rensas när den är slut eller avslutas
+    saveMatch: (data) => { try { localStorage.setItem(MATCH, JSON.stringify({ id: g.id, data })); } catch { /* full lagring: matchen sparas inte */ } },
+    loadMatch: () => { const m = savedMatch(); return m && m.id === g.id ? m.data : null; },
+    clearMatch,
     opt: (k, d) => ((S.d.opt[g.id] || {})[k] ?? d),
     setOpt: (k, v) => { (S.d.opt[g.id] || (S.d.opt[g.id] = {}))[k] = v; save(S.d); },
   };
 }
+const MATCH = 'gi.match';
+function savedMatch() { try { const m = JSON.parse(localStorage.getItem(MATCH) || 'null'); return m && typeof m === 'object' && typeof m.id === 'string' ? m : null; } catch { return null; } }
+function clearMatch() { try { localStorage.removeItem(MATCH); } catch { /* blockerad */ } }
 function startGame(g) {
   show('game');
   try { inst = g.start(api(g)); } catch (e) { inst = null; S.game = null; show('menu'); snackbar('Spelet kunde inte starta: ' + String((e && e.message) || e).slice(0, 120), null, null, 8000); }
 }
+const saveNow = () => { if (inst && inst.save) inst.save(); };
 function stopGame() { if (inst) { try { inst.stop(); } catch { /* stängs ändå */ } inst = null; } $('game-root').replaceChildren(); show('menu'); }
 
 /* ---------- Faser: intro → titel → meny ---------- */
@@ -147,7 +155,7 @@ function look() {   // scanlines och pixlar enligt inställningarna
 function sheets() {
   for (const [id, key] of [['sheet', 'sheet'], ['sheet2', 'sheet2']]) {
     const d = $(id), k = S[key] && S[key].kind;
-    if (k) { d.replaceChildren(el('div', { class: 'sheet-body' }, ...sheetBody(k))); if (!d.open) d.showModal(); } else if (d.open) d.close();
+    if (k) { d.replaceChildren(el('div', { class: 'sheet-body' }, ...sheetBody(k, S[key]))); if (!d.open) d.showModal(); } else if (d.open) d.close();
   }
 }
 for (const id of ['sheet', 'sheet2']) {
@@ -173,7 +181,7 @@ addEventListener('popstate', (e) => {
   const target = (e.state && e.state.depth) || 0;
   if (ownNav) { ownNav = false; histDepth = target; syncHistory(); return; }
   // Bakåt mitt i en match pausar i stället för att avsluta (Avsluta finns i pausrutan).
-  if (topLayer(S) === 'game' && target < layerDepth(S)) { S.sheet = { kind: 'pause' }; histDepth = target; render(); return; }
+  if (topLayer(S) === 'game' && target < layerDepth(S)) { saveNow(); S.sheet = { kind: 'pause' }; histDepth = target; render(); return; }
   while (layerDepth(S) > target && closeTop(S));
   histDepth = layerDepth(S);
   render();
@@ -190,7 +198,7 @@ const ACTS = {
   slot: (t) => { unlock(); const i = Number(t.dataset.i); if (i === S.d.sel) play(); else select(i); },
   play: () => { unlock(); play(); },
   resume: () => back(),
-  quit: () => { S.sheet = null; S.sheet2 = null; S.game = null; render(); },
+  quit: () => { clearMatch(); S.sheet = null; S.sheet2 = null; S.game = null; render(); },
   ...MENU_ACTS, ...DATA_ACTS,
 };
 document.addEventListener('click', (e) => {
@@ -210,7 +218,11 @@ function start() {
   look();
   history.replaceState({ gi: 1, depth: 0 }, '');
   introT0 = performance.now();
-  show(S.d.settings.intro ? 'intro' : 'menu');
+  // en sparad match: rakt in i den (pausad), annars intro eller meny
+  const m = savedMatch(), g = m && all().find((x) => x && x.id === m.id);
+  if (m && !g) clearMatch();
+  show(g || !S.d.settings.intro ? 'menu' : 'intro');
+  if (g) { S.d.sel = all().indexOf(g); S.game = { id: g.id }; startGame(g); if (inst && inst.resumed) S.sheet = { kind: 'pause', resumed: true }; else if (!inst) S.game = null; render(); }
   resize();   // rutan har fått sin storlek när menyn visas
   requestAnimationFrame(frame);
   if (self.I18N && self.I18N.ask) self.I18N.ask();
@@ -220,6 +232,7 @@ function start() {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) return;
   save(S.d);
+  saveNow();
   if (topLayer(S) === 'game') { S.sheet = { kind: 'pause' }; render(); }   // dold mitt i en match: paus
 });
 // Service workern registreras via en Trusted Types-policy som bara släpper igenom sw.js (STANDARD 3).

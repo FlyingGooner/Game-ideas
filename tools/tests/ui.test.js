@@ -63,6 +63,18 @@ T.test('Stålfront: genomgång, start, köp, paus med Bakåt, avsluta', async ()
   await click('#sheet [data-act=quit]', 300);
   await T.until(() => self.GI.S.phase === 'menu', 'tillbaka i menyn'); T.ok(!self.GI.game, 'spelet stängt');
 });
+T.test('Stålfront: matchen sparas och fortsätter efter omstart', async () => {
+  await click('[data-act=play]', 300); await click('.sf-panel [data-sf=go]', 300);
+  self.GI.game.state.credits[0] = 777;
+  await click('.sf-pause', 200);
+  const m = JSON.parse(localStorage.getItem('gi.match'));
+  T.eq(m.id, 'stalfront'); T.ok(m.data.credits[0] >= 777, 'krediterna sparade');
+  // samma start som när appen öppnas igen
+  await click('#sheet [data-act=resume]', 200);
+  T.ok(self.GI.game.save, 'kan spara');
+  await click('.sf-pause', 200); await click('#sheet [data-act=quit]', 300);
+  T.eq(localStorage.getItem('gi.match'), null, 'Avsluta rensar');
+});
 T.test('Stålfront: vinst sparas som rekord', async () => {
   await click('[data-act=play]', 300); await click('.sf-panel [data-sf=go]', 300);
   const s = self.GI.game.state, hq = s.ents.find((e) => e.kind === 'hq' && e.team === 1);

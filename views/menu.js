@@ -39,12 +39,13 @@ function settings() {
     el('section', { class: 'card' }, el('h2', { text: 'Om' }), el('p', { class: 'muted', text: 'Game ideas ' + (self.APP_VERSION || '') + '. Flera egna spel på en skiva, med egen grafik som ritas i appen och ljud som skapas i koden. Ingen data lämnar enheten.' })),
     el('div', { class: 'dlg-actions' }, btn('Stäng', 'close', { class: 'btn primary' }))];
 }
-function pause() {
-  return [el('h2', { class: 'sheet-title', text: 'Paus' }),
+function pause(k) {
+  return [el('h2', { class: 'sheet-title', text: k.resumed ? 'Matchen fortsätter' : 'Paus' }),
+    el('p', { class: 'muted small', text: 'Matchen sparas hela tiden – du kan stänga appen och fortsätta senare.' }),
     el('div', { class: 'row-btns col' }, btn('▶ Fortsätt', 'resume', { class: 'btn primary' }), btn('⚙ Inställningar', 'settings2', { class: 'btn' }), btn('Avsluta matchen', 'quit', { class: 'btn danger' })),
     el('p', { class: 'muted small', text: 'Avslutar du räknas matchen inte.' })];
 }
-export function sheetBody(kind) { return kind === 'pause' ? pause() : settings(); }
+export function sheetBody(kind, k = {}) { return kind === 'pause' ? pause(k) : settings(); }
 const flip = (k) => (t, api) => { S.d.settings[k] = t.checked; save(S.d); api.render(); };
 export const ACTS = {
   sound: flip('sound'), intro: flip('intro'), crt: flip('crt'),
