@@ -105,7 +105,7 @@ function stepView(v, s, dt) {
 function drawWorld(v, s, w, h, t) {
   v.wide = w > h * 1.2;
   const k = v.camK ?? 0.4, sh = v.shake * 1.5, cam = sh ? { ...v.cam, eye: v.cam.eye.map((c) => c + (Math.random() - 0.5) * sh) } : v.cam;
-  const vp = R.frame(w, h, cam, FOG, [26 + 22 * k, 92 + 50 * k]);   // tät, mörk dimma
+  const vp = R.frame(w, h, cam, FOG, [36 + 26 * k, 125 + 60 * k]);   // tät, mörk dimma (men så att staden känns stor)
   R.draw(M.sky, model(v.cam.eye[0], 0, v.cam.eye[2]), { unlit: true, nofog: true });
   R.draw(M.ground, model());
   R.draw(M.lights, model(), { unlit: true });
@@ -205,6 +205,8 @@ function drawWorld(v, s, w, h, t) {
     else if (f.k === 'ring') R.draw(M.ring, model(f.x, 0, f.z, 0, f.size * (2.2 - a * 1.6) / 4 * 3), { tint: [...(f.col || [1, 0.75, 0.4]), 1], unlit: true, alpha: a * 0.8, add: true });
     else if (f.k === 'flash') R.sprite(M.spr, f.x, f.y, f.z, f.size * 2.4, SPR.flash, { tint: [...mix(f.col, [1, 1, 1], 0.4), 1], add: true });
   }
+  // regn runt kameran: två lager som faller med olika fart (lådan upprepas var 16:e meter i höjd)
+  if (M.rain) { const cx = Math.round(v.cam.tgt[0] / 40) * 40, cz = Math.round(v.cam.tgt[2] / 40) * 40; for (const [sp, off] of [[14, 0], [11, 8]]) for (const dx of [-40, 0, 40]) for (const dz of [-40, 0, 40]) R.draw(M.rain, model(cx + dx, 16 - ((t * sp + off) % 16) - 2, cz + dz), { unlit: true, alpha: 0.16, add: true }); }
   for (const e of s.ents) if (e.kind === 'mech' && !(e.dead > 0)) R.draw(M.pool, model(e.x, 0, e.z, 0, 2.4), { tint: [...RGB[e.team], 1], unlit: true, alpha: 0.28, add: true });
   return vp;
 }
@@ -219,10 +221,10 @@ function follow(v, x, z, dt, camK, yaw = Math.PI) {
   if (v.yaw == null || !v.cam) v.yaw = yaw;
   else { const d = Math.atan2(Math.sin(yaw - v.yaw), Math.cos(yaw - v.yaw)); v.yaw += d * Math.min(1, dt * 3); }   // svänger in bakom med lite eftersläp
   // vågrätt (bredare än hög) står kameran närmare och lägre med smalare synfält, så att roboten inte blir liten
-  const near = v.wide ? 0.7 : 1, k = v.camK, up = lerp(CAM.up, k) * near, back = lerp(CAM.back, k) * near, ahead = lerp(CAM.ahead, k), fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
+  const near = v.wide ? 0.82 : 1, k = v.camK, up = lerp(CAM.up, k) * near, back = lerp(CAM.back, k) * near, ahead = lerp(CAM.ahead, k), fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
   const tx = x + fx * ahead, tz = z + fz * ahead;
   if (!v.cam) v.cam = { tgt: [tx, 0, tz], eye: [tx, up, tz], fov: 0.95 };
-  v.cam.fov = v.wide ? 0.78 : 0.95;
+  v.cam.fov = v.wide ? 0.86 : 0.95;
   const f = Math.min(1, dt * 5), T = v.cam.tgt;
   T[0] += (tx - T[0]) * f; T[2] += (tz - T[2]) * f;
   v.cam.eye = [T[0] - fx * (back + ahead), up, T[2] - fz * (back + ahead)];   // back = avstånd bakom roboten
@@ -282,7 +284,7 @@ function start(api) {
   const say = (text, cls = '') => { msg.replaceChildren(el('span', { class: cls, text })); msg.classList.remove('show'); void msg.offsetWidth; msg.classList.add('show'); msgT = 2.6; };
 
   function briefing() {
-    follow(v, 0, 30, 1, camK);
+    follow(v, G.HQ[0].x, G.HQ[0].z - 10, 1, camK);
     phase = 'brief';
     const best = api.best() || {};
     panel.hidden = false;
@@ -411,7 +413,7 @@ function start(api) {
       else if (e.k === 'respawn') { if (e.team === 0) say('Roboten är tillbaka'); else foeSays('respawn'); }
       else if (e.k === 'pickup' && e.team === 0) { api.sfx('buy'); say(e.type === 'ammo' ? 'Ammunition påfylld' : e.type === 'repair' ? 'Roboten lagad' : 'Dubbel skada i 15 s', 'good'); }
       else if (e.k === 'buy' && e.team === 0) hqSays(e.kind === 'tank' ? 'Stridsvagn på väg' : 'Drönare vaktar basen');
-      else if (e.k === 'shot' && e.team === 1 && e.kind === 'tank' && t - alarmT > 12 && Math.hypot(e.x - G.HQ[0].x, e.z - G.HQ[0].z) < 16) { alarmT = t; api.sfx('alarm'); hqSays('Fiendens stridsvagnar vid din bas!', 'bad'); }
+      else if (e.k === 'shot' && e.team === 1 && e.kind === 'tank' && t - alarmT > 12 && Math.hypot(e.x - G.HQ[0].x, e.z - G.HQ[0].z) < 20) { alarmT = t; api.sfx('alarm'); hqSays('Fiendens stridsvagnar vid din bas!', 'bad'); }
     }
   }
   /* --- toppraden, knapparna och kartan --- */
@@ -432,7 +434,7 @@ function start(api) {
     morph.classList.toggle('hover', m.mode === 'hover'); morph.lastChild.textContent = m.mode === 'walk' ? 'Sväv' : 'Gå';
     // Fyrkantig radar (64 px, förstoras med skarpa pixlar) som vrids med kameran: du i mitten, framåt uppåt.
     // Röd = fiender (blinkar), blå = dina, grön = neutrala torn, gul = stationer. Det som är utanför hamnar på kanten.
-    const c = mini.getContext('2d'), W = mini.width, R0 = W / 2, sc = R0 / 40, me = m.dead > 0 ? G.HQ[0] : m, yaw = v.yaw ?? Math.PI, fs = Math.sin(yaw), fc = Math.cos(yaw);
+    const c = mini.getContext('2d'), W = mini.width, R0 = W / 2, sc = R0 / 50, me = m.dead > 0 ? G.HQ[0] : m, yaw = v.yaw ?? Math.PI, fs = Math.sin(yaw), fc = Math.cos(yaw);
     const blink = (performance.now() / 260 | 0) % 2;
     const P = (x, z, edge) => { const dx = x - me.x, dz = z - me.z; let rx = (dx * -fc + dz * fs) * sc, ry = -(dx * fs + dz * fc) * sc; const mx = R0 - 3; if (edge) { const k = Math.max(Math.abs(rx), Math.abs(ry)); if (k > mx) { rx *= mx / k; ry *= mx / k; } } return [Math.round(R0 + rx), Math.round(R0 + ry)]; };
     c.clearRect(0, 0, W, W); c.fillStyle = 'rgba(6,9,12,.72)'; c.fillRect(0, 0, W, W);

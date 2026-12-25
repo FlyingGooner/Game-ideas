@@ -5,25 +5,26 @@
 // Gående robot: tar sig upp på plattan i mitten via ramperna men inte över floderna (bara broarna). Svävläge: snabb, glider,
 // åker över vatten men kommer inte upp på plattan. Motståndaren är en flygande farkost som blir starkare varje gång den skjuts ner.
 
-export const MAP = { hw: 26, hh: 48 };   // x ∈ [-hw, hw], z ∈ [-hh, hh]
-export const HQ = [{ x: 0, z: 40 }, { x: 0, z: -40 }];
+// Kartan förstorades 0.3.5 (användaren: "känns större, inte så trångt") – avstånden ×1,35, farterna lite högre.
+export const MAP = { hw: 35, hh: 65 };   // x ∈ [-hw, hw], z ∈ [-hh, hh]
+export const HQ = [{ x: 0, z: 54 }, { x: 0, z: -54 }];
 // Vägnätet: 0 = din bas, 1 = fiendens bas, 2–4 västra vägen (söder → norr), 5–7 östra vägen, 8 = mitten (på plattan).
-export const NODES = [HQ[0], HQ[1], { x: -14, z: 26 }, { x: -17, z: 0 }, { x: -14, z: -26 }, { x: 14, z: 26 }, { x: 17, z: 0 }, { x: 14, z: -26 }, { x: 0, z: 0 }];
+export const NODES = [HQ[0], HQ[1], { x: -19, z: 35 }, { x: -23, z: 0 }, { x: -19, z: -35 }, { x: 19, z: 35 }, { x: 23, z: 0 }, { x: 19, z: -35 }, { x: 0, z: 0 }];
 export const ROADS = [[0, 2], [2, 3], [3, 4], [4, 1], [0, 5], [5, 6], [6, 7], [7, 1], [3, 8], [8, 6]];
 // Stridsvagnarnas två vägar (från lag 0:s håll); lag 1 kör dem baklänges.
 export const LANES = [[0, 2, 3, 4, 1], [0, 5, 6, 7, 1]];
 // Tre torn i mitten: på västra vägen, på plattan och på östra vägen.
-export const POSTS = [{ x: -17, z: 0 }, { x: 0, z: 0 }, { x: 17, z: 0 }];
+export const POSTS = [{ x: -23, z: 0 }, { x: 0, z: 0 }, { x: 23, z: 0 }];
 // Floder tvärs över kartan (broar där vägarna går) och plattan i mitten med ramper åt väster och öster.
-export const RIVERS = [{ z0: 8, z1: 12 }, { z0: -12, z1: -8 }];
+export const RIVERS = [{ z0: 11.5, z1: 15.5 }, { z0: -15.5, z1: -11.5 }];
 export const PLAT = { x: 5, z: 4, h: 1.4, ramp: 3.5, rw: 1.8 };   // plattan |x| ≤ 5, |z| ≤ 4; ramper 5 < |x| ≤ 8,5, |z| ≤ 1,8
 // Stationer (fyller på en gång, kommer tillbaka efter en stund): ammunition, reparation, dubbel skada.
-export const STATIONS = [{ x: -8, z: 17, type: 'repair' }, { x: 8, z: -17, type: 'repair' }, { x: 8, z: 17, type: 'ammo' }, { x: -8, z: -17, type: 'ammo' }, { x: -22, z: -5, type: 'power' }, { x: 22, z: 5, type: 'power' }];
+export const STATIONS = [{ x: -11, z: 23, type: 'repair' }, { x: 11, z: -23, type: 'repair' }, { x: 11, z: 23, type: 'ammo' }, { x: -11, z: -23, type: 'ammo' }, { x: -30, z: -7, type: 'power' }, { x: 30, z: 7, type: 'power' }];
 
 export const KINDS = {
-  mech: { hp: 340, r: 0.9, range: 8, air: true, walk: { spd: 4.3, dmg: 13, rate: 0.3, turn: 2.6, grip: 12 }, hover: { spd: 9, dmg: 6, rate: 0.3, turn: 3.4, grip: 2.6 }, fly: { spd: 7, dmg: 9, rate: 0.32, turn: 3, grip: 4 } },
-  tank: { hp: 240, r: 0.9, spd: 2.6, dmg: 18, rate: 1, range: 6.5, air: false, cost: 30 },
-  drone: { hp: 70, r: 0.7, spd: 6.5, dmg: 7, rate: 0.45, range: 6, air: true, cost: 20, fly: true },
+  mech: { hp: 340, r: 0.9, range: 8, air: true, walk: { spd: 4.9, dmg: 13, rate: 0.3, turn: 2.6, grip: 12 }, hover: { spd: 10.5, dmg: 6, rate: 0.3, turn: 3.4, grip: 2.6 }, fly: { spd: 8, dmg: 9, rate: 0.32, turn: 3, grip: 4 } },
+  tank: { hp: 240, r: 0.9, spd: 3.1, dmg: 18, rate: 1, range: 6.5, air: false, cost: 30 },
+  drone: { hp: 70, r: 0.7, spd: 7.5, dmg: 7, rate: 0.45, range: 6, air: true, cost: 20, fly: true },
   hq: { hp: 1, r: 3.2, range: 13, dmg: 45, rate: 0.5, air: true },   // baskanonen: en ensam stridsvagn kommer inte igenom
   tower: { hp: 320, r: 1.4, range: 9, dmg: 10, rate: 0.6, air: true },
 };
@@ -50,7 +51,7 @@ export const SLOTS = ['gun', 'heavy', 'special'];
 export const CONFIG = {
   start: 30, income: 0.6, bounty: { tank: 10, drone: 6, mech: 25, tower: 12 }, cap: 3.6, capTime: 2.5, towerDown: 8,
   respawn: 6, heal: 30, healR: 9, breach: 4.6, maxUnits: { tank: 8, drone: 6 }, hoverTaken: 1.25, shotSpd: 26,
-  lock: 0.7, station: 45, power: 15, guard: 20, maxLevel: 12,
+  lock: 0.7, station: 45, power: 15, guard: 26, maxLevel: 12,
 };
 // Hjältens styrka efter nivå (motståndaren går upp en nivå varje gång den skjuts ner, och börjar högre ju fler matcher du vunnit).
 export const levelMul = (lvl) => ({ hp: 1 + 0.15 * lvl, dmg: 1 + 0.12 * lvl });
@@ -79,9 +80,9 @@ export function heightAt(x, z) {
 // Hus: slumpas med frö, aldrig på vägar, floder, plattan, stationer eller nära baser; speglade (x, z) → (-x, -z) så att kartan är rättvis.
 export function buildings(seed = 11) {
   const R = rng(seed), out = [];
-  for (let z = -46; z <= 0; z += 5.5) for (let x = -24; x <= 24; x += 5.5) {
+  for (let z = -(MAP.hh - 2); z <= 0; z += 5.5) for (let x = -(MAP.hw - 2); x <= MAP.hw - 2; x += 5.5) {
     if (R() < 0.3) continue;
-    const w = 2 + R() * 2.6, d = 2 + R() * 2.6, h = 2 + R() * R() * 9, b = { x: x + (R() - 0.5) * 1.5, z: z + (R() - 0.5) * 1.5, w, d, h };
+    const w = 2.2 + R() * 2.8, d = 2.2 + R() * 2.8, h = 2 + R() * R() * 13, b = { x: x + (R() - 0.5) * 1.5, z: z + (R() - 0.5) * 1.5, w, d, h };
     const pad = Math.hypot(w, d) / 2 + 2.6;
     if (Math.abs(b.z) < 2 && b.x > 0) continue;   // mittraden: bara ena halvan, speglas
     if (Math.abs(b.x) + w / 2 > MAP.hw - 0.5 || Math.abs(b.z) + d / 2 > MAP.hh - 0.5) continue;
@@ -90,6 +91,7 @@ export function buildings(seed = 11) {
     if (RIVERS.some((r) => b.z + d / 2 > r.z0 - 1 && b.z - d / 2 < r.z1 + 1) || RIVERS.some((r) => -b.z + d / 2 > r.z0 - 1 && -b.z - d / 2 < r.z1 + 1)) continue;
     if (Math.abs(b.x) - w / 2 < PLAT.x + PLAT.ramp + 1.5 && Math.abs(b.z) - d / 2 < PLAT.z + 1.5) continue;
     if (STATIONS.some((st) => Math.hypot(st.x - b.x, st.z - b.z) < pad + 1.5 || Math.hypot(st.x + b.x, st.z + b.z) < pad + 1.5)) continue;
+    if (nearRoad(b, pad + 4)) b.h = Math.min(b.h, 3 + R() * 1.5);   // låga hus vid vägarna, så att de inte skymmer kameran
     out.push(b, { ...b, x: -b.x, z: -b.z });
   }
   return out;
@@ -334,7 +336,7 @@ function stepDrone(s, e, dt) {
     const d = Math.sqrt(d2(e, intr)) || 1; tx = intr.x - (intr.x - e.x) / d * 4; tz = intr.z - (intr.z - e.z) / d * 4;
     if (d < k.range && e.cd <= 0) { fire(s, e, intr, k.dmg, e.team, 'drone'); e.cd = k.rate; e.aim = Math.atan2(intr.x - e.x, intr.z - e.z); }
   } else {
-    e.orbit = (e.orbit || 0) + dt * 0.45; tx = home.x + Math.cos(e.orbit) * 10; tz = home.z + (e.team ? 9 : -9) + Math.sin(e.orbit) * 6;
+    e.orbit = (e.orbit || 0) + dt * 0.45; tx = home.x + Math.cos(e.orbit) * 12; tz = home.z + (e.team ? 12 : -12) + Math.sin(e.orbit) * 7;
     const t = findTarget(s, e, e.team, k.range, true); if (t && e.cd <= 0) { fire(s, e, t, k.dmg, e.team, 'drone'); e.cd = k.rate; }
   }
   const dx = tx - e.x, dz = tz - e.z, dist = Math.hypot(dx, dz);
@@ -481,7 +483,7 @@ function think(s, team, dt) {
   s.think[team] -= dt; if (s.think[team] > 0) return;
   s.think[team] = Math.max(0.8, 1.8 - s.lvl[team] * 0.08) * (0.7 + rand(s) * 0.6);
   // köp: drönare om fiendens stridsvagnar närmar sig basen, annars stridsvagnar
-  const home = HQ[team], threat = s.ents.filter((e) => e.team !== team && e.kind === 'tank' && Math.hypot(e.x - home.x, e.z - home.z) < 30).length;
+  const home = HQ[team], threat = s.ents.filter((e) => e.team !== team && e.kind === 'tank' && Math.hypot(e.x - home.x, e.z - home.z) < 40).length;
   const drones = s.ents.filter((e) => e.team === team && e.kind === 'drone').length;
   const want = threat > drones || (drones === 0 && s.t > 40 && rand(s) < 0.3) ? 'drone' : 'tank';
   // stridsvagnar i grupp (en ensam stoppas av baskanonen): spara tills det räcker till flera
@@ -494,7 +496,7 @@ function heroGoal(s, team, m) {
   const foe = s.mech[1 - team], home = HQ[team];
   if (m.retreat || m.hp < m.max * 0.35) { m.retreat = m.hp < m.max * 0.92; return home; }
   if (alive(foe) && d2(m, foe) < 14 * 14 && m.hp > foe.hp * 0.8 && (m.fly || !foe.fly)) return { x: foe.x, z: foe.z, stop: 5 };
-  const tank = s.ents.filter((e) => e.team !== team && e.kind === 'tank' && Math.hypot(e.x - home.x, e.z - home.z) < 34).sort((a, b) => d2(a, home) - d2(b, home))[0];
+  const tank = s.ents.filter((e) => e.team !== team && e.kind === 'tank' && Math.hypot(e.x - home.x, e.z - home.z) < 44).sort((a, b) => d2(a, home) - d2(b, home))[0];
   if (tank) return { x: tank.x, z: tank.z, stop: 5 };
   let best = null, bd = Infinity;
   for (const p of s.posts) if (p.owner !== team && !(p.down > 0) && (m.fly || Math.abs(p.y) < 0.1 || m.mode === 'walk')) { const dd = d2(m, p); if (dd < bd) { bd = dd; best = p; } }
@@ -502,7 +504,7 @@ function heroGoal(s, team, m) {
   const st = s.pickups.find((p) => p.cd <= 0 && (p.type === 'power' || (p.type === 'ammo' && s.ammo[team][0] < 3)));
   if (st) return st;
   const fwd = s.ents.filter((e) => e.team === team && e.kind === 'tank').sort((a, b) => d2(a, HQ[1 - team]) - d2(b, HQ[1 - team]))[0];
-  return fwd ? { x: fwd.x, z: fwd.z, stop: 4 } : { x: 0, z: team ? -14 : 14, stop: 2 };
+  return fwd ? { x: fwd.x, z: fwd.z, stop: 4 } : { x: 0, z: team ? -19 : 19, stop: 2 };
 }
 // Farkosten flyger rakt mot målet (över hus och vatten).
 function flyerAi(s, team, m) {
@@ -519,7 +521,13 @@ function walkerAi(s, team, m) {
   if (Math.sqrt(d2(m, g)) <= (g.stop || 1)) { m.mx = 0; m.mz = 0; return; }
   let tgt = g;
   const a = nearestNode(m), b = nearestNode(g);
-  if (a !== b && d2(m, g) > 10 * 10) { const r = route(a, b).path; tgt = NODES[d2(m, NODES[a]) > (a < 2 || POSTS.some((p) => p.x === NODES[a].x && p.z === NODES[a].z) ? 36 : 4) ? a : (r[0] ?? b)]; }
+  if (a !== b && d2(m, g) > 10 * 10) {
+    // nästa vägpunkt: först närmaste nod om roboten är långt från den – utom när roboten redan är närmare nästa nod än
+    // noden själv är (annars pendlar den fram och tillbaka vid gränsen, som vid basen före 0.3.5)
+    const r = route(a, b).path, nx = NODES[r[0] ?? b], A = NODES[a];
+    const far = d2(m, A) > (a < 2 || POSTS.some((p) => p.x === A.x && p.z === A.z) ? 36 : 4);
+    tgt = far && d2(m, nx) > d2(A, nx) ? A : nx;
+  }
   const dx = tgt.x - m.x, dz = tgt.z - m.z, l = Math.hypot(dx, dz) || 1;
   m.mx = dx / l; m.mz = dz / l;
 }

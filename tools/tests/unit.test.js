@@ -51,7 +51,7 @@ T.test('Stålfront: vägnät, terräng och hus', () => {
     const a = G.NODES[L[i]], b = G.NODES[L[i + 1]];
     for (let k = 0; k <= 40; k++) { const x = a.x + (b.x - a.x) * k / 40, z = a.z + (b.z - a.z) * k / 40; T.ok(!G.inWater(x, z), 'vatten ' + x + ',' + z); T.ok(!blds.some((h) => Math.abs(h.x - x) < h.w / 2 + 0.8 && Math.abs(h.z - z) < h.d / 2 + 0.8), 'hus'); }
   }
-  T.ok(G.inWater(0, 10) && G.inWater(0, -10) && !G.inWater(0, 20), 'floderna');
+  T.ok(G.inWater(0, 13.5) && G.inWater(0, -13.5) && !G.inWater(0, 25), 'floderna');
   T.eq(G.heightAt(0, 0), G.PLAT.h); T.ok(G.heightAt(7, 0) > 0 && G.heightAt(7, 0) < G.PLAT.h, 'ramp'); T.eq(G.heightAt(0, 6), 0);
 });
 T.test('Stålfront: köp kostar poäng och har tak per sort', () => {
@@ -78,11 +78,11 @@ T.test('Stålfront: torn tas genom att stå bredvid, skjuts sönder och blir neu
   T.ok(!(p.down > 0) && p.hp === p.max && p.owner === -1, 'tillbaka neutralt');
 });
 T.test('Stålfront: gående tar rampen men inte floden, svävare tvärtom', () => {
-  const run = (mode, x, z, ry, secs) => { const s = G.create({ ai: [false, false] }), m = s.mech[0]; m.mode = mode; m.x = x; m.z = z; m.ry = ry; s.mech[1].x = 20; s.mech[1].z = -44; for (let i = 0; i < secs * 30; i++) G.step(s, 1 / 30, { turn: 0, thrust: 1 }); return m; };
+  const run = (mode, x, z, ry, secs) => { const s = G.create({ ai: [false, false] }), m = s.mech[0]; s.blds = []; m.mode = mode; m.x = x; m.z = z; m.ry = ry; s.mech[1].x = 20; s.mech[1].z = -44; for (let i = 0; i < secs * 30; i++) G.step(s, 1 / 30, { turn: 0, thrust: 1 }); return m; };
   const w = run('walk', 11, 0, -Math.PI / 2, 4); T.ok(w.x < 4 && Math.abs(w.y - G.PLAT.h) < 0.01, 'gående uppe på plattan: ' + w.x.toFixed(1));
   const h = run('hover', 11, 0, -Math.PI / 2, 4); T.ok(h.x > G.PLAT.x + G.PLAT.ramp - 0.2, 'svävare stannar vid rampen: ' + h.x.toFixed(1));
-  const w2 = run('walk', 0, 15, Math.PI, 4); T.ok(w2.z > 11.5, 'gående stannar vid floden: ' + w2.z.toFixed(1));
-  const h2 = run('hover', 0, 15, Math.PI, 2); T.ok(h2.z < 8, 'svävare över floden: ' + h2.z.toFixed(1));
+  const w2 = run('walk', 0, 20, Math.PI, 4); T.ok(w2.z > 15, 'gående stannar vid floden: ' + w2.z.toFixed(1));
+  const h2 = run('hover', 0, 20, Math.PI, 2); T.ok(h2.z < 11, 'svävare över floden: ' + h2.z.toFixed(1));
 });
 T.test('Stålfront: drönare skjuter stridsvagnar men inte tvärtom; stridsvagn i fiendens bas vinner', () => {
   const s = G.create({ ai: [false, false] }); s.credits = [999, 999];
@@ -149,7 +149,7 @@ T.test('Stålfront: en sparad match fortsätter likadant; trasig data avvisas', 
 
 T.test('Stålfront: spelaren styr som en stridsvagn (svänga, fram, bak)', () => {
   const s = G.create({ seed: 3 }), m = s.mech[0];
-  m.x = 0; m.z = 22; m.ry = Math.PI; const x0 = m.x, z0 = m.z;
+  m.x = G.NODES[5].x; m.z = G.NODES[5].z; m.ry = Math.PI; const x0 = m.x, z0 = m.z;
   G.step(s, 0.5, { turn: 1, thrust: 0 });
   T.ok(m.ry < Math.PI - 1, 'svänger höger'); T.ok(Math.hypot(m.x - x0, m.z - z0) < 0.01, 'står still medan den svänger');
   m.ry = Math.PI; const z1 = m.z; G.step(s, 0.5, { turn: 0, thrust: 1 });

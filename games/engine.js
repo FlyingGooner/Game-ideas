@@ -220,7 +220,7 @@ export function createRenderer(canvas) {
     frame(w, h, cam, fogC = [0.1, 0.09, 0.2], fog = [30, 70]) {
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       gl.viewport(0, 0, w, h); gl.clearColor(fogC[0], fogC[1], fogC[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      const view = lookAt(cam.eye, cam.tgt); vp = mul(perspective(cam.fov || 0.9, w / h, 2, 260), view);
+      const view = lookAt(cam.eye, cam.tgt); vp = mul(perspective(cam.fov || 0.9, w / h, 2, 320), view);
       camR = [view[0], view[4], view[8]]; camU = [view[1], view[5], view[9]]; camF = [view[2], view[6], view[10]];   // kamerans axlar (för sprites)
       gl.uniformMatrix4fv(U.uVP, false, vp); gl.uniform2f(U.uSnap, w / 2, h / 2); gl.uniform3f(U.uEye, ...cam.eye);
       fogNow = fog; gl.uniform2f(U.uFog, fog[0], fog[1]); gl.uniform3f(U.uFogC, ...fogC);

@@ -89,7 +89,7 @@ T.test('Stålfront: vinst sparas som rekord', async () => {
   await click('[data-act=play]', 300); await click('.sf-panel [data-sf=go]', 300);
   const s = self.GI.game.state; s.credits[0] = 100;
   await click('.sf-buy[data-k=tank]');
-  const t = s.ents.find((e) => e.kind === 'tank' && e.team === 0); t.x = s.ents.find((e) => e.kind === 'hq' && e.team === 1).x; t.z = -37;   // stridsvagnen kör in i fiendens bas
+  const t = s.ents.find((e) => e.kind === 'tank' && e.team === 0); const hq1 = s.ents.find((e) => e.kind === 'hq' && e.team === 1); t.x = hq1.x; t.z = hq1.z + 3;   // stridsvagnen kör in i fiendens bas
   await T.until(() => self.GI.game.phase === 'end', 'slutrutan', 6000);
   T.ok(/SEGER|VICTORY/.test(q('.sf-panel').textContent), 'seger');
   T.eq(JSON.parse(localStorage.getItem('gi.data')).rec.stalfront.wins, 1);

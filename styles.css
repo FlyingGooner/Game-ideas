@@ -274,3 +274,24 @@ html.rot .sheet-body { max-height: 94vw; }
 .sf-buy .sf-ico { font-size: .9rem; }
 .sf-panel .dlg-actions { position: sticky; bottom: -12px; margin: 8px -16px -12px; padding: 8px 16px 10px; background: rgba(10,12,14,.97); border-top: 1px solid rgba(255,255,255,.1); }
 .sf-panel .sf-slot p { margin-top: 2px; }
+
+/* 0.3.5: mindre och luftigare HUD så att spelplanen syns mer (användaren: "inte så trångt") */
+.sf-top { background: linear-gradient(rgba(6,8,10,.55), rgba(6,8,10,0)); padding-bottom: 2px; }
+.sf-pause { width: 36px; height: 36px; }
+.sf-cred-n { font-size: 1.4rem; }
+.sf-bar .track { height: 6px; }
+.sf-mini { width: 76px; height: 76px; opacity: .9; }
+.sf-hp { top: calc(60px + var(--safe-t)); width: 120px; height: 9px; }
+.sf-cam { top: calc(76px + var(--safe-t)); opacity: .75; }
+.sf-cam button { width: 30px; height: 28px; font-size: .75rem; }
+.sf-cam-ico { display: none; }
+.sf-dpad { width: min(132px, calc(var(--lh) * .33)); height: min(132px, calc(var(--lh) * .33)); opacity: .85; }
+.sf-dpad span { background: rgba(14,18,22,.45); }
+.sf-bottom { width: min(240px, calc(var(--lw) * .34)); gap: 6px; }
+.sf-buy { min-height: 36px; font-size: .64rem; background: rgba(14,22,38,.45); }
+.sf-fire, .sf-morph { width: 56px; height: 56px; }
+.sf-fire { background: rgba(30,16,8,.5); } .sf-fire[data-slot="2"] { background: rgba(24,14,30,.5); } .sf-morph { background: rgba(30,24,6,.5); }
+.sf-fire[data-slot="1"] { right: calc(78px + var(--safe-r)); }
+.sf-fire[data-slot="2"] { bottom: calc(76px + var(--safe-b)); }
+.sf-msg { top: 20%; }
+.sf-msg span { font-size: .72rem; padding: 4px 10px; }
