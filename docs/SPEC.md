@@ -67,6 +67,8 @@ Eget racingspel i hög fart med svävare (inspirerat av genren, inga namn, banor
 
 - Grafiknivåer med tydliga namn (0.3.20, användaren): Retro (gen5), Klassisk (gen6), HD (gen7), Hög (gen8, Tensor G1 30 bilder/s) och Mobil max (gen9, Snapdragon 8 Gen 5 60 bilder/s: skuggkarta 4096² och ±72 m, 24 punktljus, SSR i full upplösning med 48 steg, SSAO 16 prov, glöd i halv upplösning). Bara den valda nivån beskrivs. Hög sätter 30 bilder/s, Mobil max 60. Menyns demo ritas högst i HD.
 
+- Bilder/s väljs fritt på alla grafiknivåer (0.3.23, användaren): att välja nivå ändrar inte bilder/s. Blixtbanas knappar: ◀ ▶ min(144 px, 36 % av höjden), BOOST min(184 px, 46 %).
+
 ## Ett spel
 En ES-modul i `games/` som läggs till i `GAMES` (`games/index.js`), `ASSETS` i `sw.js` och här:
 - `id`, `name`, `genre`, `blurb`, `color` (fackets färg)

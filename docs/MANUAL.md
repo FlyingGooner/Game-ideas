@@ -32,7 +32,7 @@
 - Fem banor i staden Neo-Tuna, en per stadsdel: Korpspiran, Kanalkorridoren, Kraftringen, Smedjekärnan och Skuggbasaren. Bästa varvet sparas per bana. Datorförarna blir bättre ju fler lopp du vinner.
 
 ## Inställningar
-- Grafiknivå: **Retro** (PS1-stil, lättast), **Klassisk** (PS2-stil, förval), **HD** (full upplösning), **Hög** (WebGL 2: mjuka skuggor, blöta speglande gator, kantutjämning utan oskärpa – gjord för en Tensor G1 i 30 bilder/s) och **Mobil max** (det mesta en telefon klarar: större skuggkarta, 24 ljus, speglingar i full upplösning – gjord för en Snapdragon 8 Gen 5 i 60 bilder/s). Hög väljer 30 bilder/s, Mobil max 60. Under Inställningar beskrivs bara den valda nivån.
+- Grafiknivå: **Retro** (PS1-stil, lättast), **Klassisk** (PS2-stil, förval), **HD** (full upplösning), **Hög** (WebGL 2: mjuka skuggor, blöta speglande gator, kantutjämning utan oskärpa – gjord för en Tensor G1 i 30 bilder/s) och **Mobil max** (det mesta en telefon klarar: större skuggkarta, 24 ljus, speglingar i full upplösning – gjord för en Snapdragon 8 Gen 5 i 60 bilder/s). Bilder/s (30, 60 eller Obegränsad) väljer du fritt på alla nivåer. Under Inställningar beskrivs bara den valda nivån.
 - Ljud, Musik i spelen, Intro vid start och Språk (svenska eller engelska).
 - Rekord: vinster, förluster och snabbaste seger per spel.
 

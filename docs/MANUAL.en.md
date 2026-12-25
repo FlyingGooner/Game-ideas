@@ -32,7 +32,7 @@
 - Five tracks in the city of Neo-Tuna, one per district: Raven Spire, Canal Corridor, Power Ring, Forge Core and Shadow Bazaar. Your best lap is saved per track. The computer drivers get better the more races you win.
 
 ## Settings
-- Graphics level: **Retro** (PS1 style, lightest), **Classic** (PS2 style, default), **HD** (full resolution), **High** (WebGL 2: soft shadows, wet reflective streets, anti-aliasing without blur – made for a Tensor G1 at 30 fps) and **Mobile max** (the most a phone handles: bigger shadow map, 24 lights, full-resolution reflections – made for a Snapdragon 8 Gen 5 at 60 fps). Choosing High sets 30 fps, Mobile max sets 60. Only the chosen level is described in Settings.
+- Graphics level: **Retro** (PS1 style, lightest), **Classic** (PS2 style, default), **HD** (full resolution), **High** (WebGL 2: soft shadows, wet reflective streets, anti-aliasing without blur – made for a Tensor G1 at 30 fps) and **Mobile max** (the most a phone handles: bigger shadow map, 24 lights, full-resolution reflections – made for a Snapdragon 8 Gen 5 at 60 fps). Frames per second (30, 60 or Unlimited) can be chosen freely at every level. Only the chosen level is described in Settings.
 - Sound, Music in the games, Intro at start and Language (Swedish or English).
 - Records: wins, losses and fastest win per game.
 

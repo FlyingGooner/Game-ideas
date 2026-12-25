@@ -32,7 +32,7 @@ function settings() {
       hasWebGL2() ? null : el('p', { class: 'muted small', text: 'Hög och Mobil max kräver WebGL 2, som den här webbläsaren saknar.' }),
       chips('Bilder/s', 'fps', s.fps, [[30, '30'], [60, '60'], [0, 'Obegränsad']]),
       chips('Upplösning', 'res', s.res, [['low', 'Låg (retro)'], ['mid', 'Mellan'], ['high', 'Hög']]),
-      el('p', { class: 'muted small', text: '30 bilder/s och Låg upplösning sparar mest batteri och ser ut som förr. Obegränsad = så snabbt skärmen hinner.' }),
+      el('p', { class: 'muted small', text: 'Bilder/s gäller alla grafiknivåer. 30 och Låg upplösning sparar mest batteri; Obegränsad = så snabbt telefonen och skärmen hinner (60, 90 eller 120 Hz).' }),
       sw('crt', s.crt, 'Scanlines (gammal tv, bara 5:e och 6:e)'),
       sw('meter', s.meter, 'Visa bilder/s'),
       S.game ? null : el('div', { class: 'row-btns' }, el('span', { text: 'Benchmark (48 s)' }), btn('Kör benchmark', 'bench', { class: 'btn small' })),
@@ -67,7 +67,7 @@ const flip = (k) => (t, api) => { S.d.settings[k] = t.checked; save(S.d); api.re
 export const ACTS = {
   sound: flip('sound'), music: flip('music'), intro: flip('intro'), crt: flip('crt'), meter: flip('meter'),
   fps: (t, api) => { S.d.settings.fps = Number(t.dataset.v); save(S.d); api.render(); },
-  gen: (t, api) => { S.d.settings.gen = t.dataset.v; if (t.dataset.v === 'gen8' || t.dataset.v === 'gen9') S.d.settings.fps = 30; save(S.d); api.render(); },   // Hög och Mobil max är maxade för 30 bilder/s
+  gen: (t, api) => { S.d.settings.gen = t.dataset.v; save(S.d); api.render(); },   // bilder/s väljs fritt på alla nivåer (0.3.23, användaren) – nivån ändrar den inte
   res: (t, api) => { S.d.settings.res = t.dataset.v; save(S.d); api.render(); },
   settings2: (t, api) => { S.sheet2 = { kind: 'settings' }; api.render(); },
   lang: () => { if (self.I18N && self.I18N.setLang) self.I18N.setLang(self.I18N.lang() === 'en' ? 'sv' : 'en'); },

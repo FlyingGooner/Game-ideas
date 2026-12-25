@@ -365,10 +365,11 @@ body.bench .meter { display: none; }
 /* Blixtbana: knappar – ◀ ▶ på ena sidan, BOOST på den andra (eller allt i ett hörn: BOOST ovanför ◀ ▶) */
 .bl-pad { position: absolute; bottom: calc(12px + var(--safe-b, 0px)); display: flex; gap: 12px; touch-action: none; user-select: none; -webkit-user-select: none; }
 .bl-pad.left { left: calc(14px + var(--safe-l, 0px)); } .bl-pad.right { right: calc(14px + var(--safe-r, 0px)); }
-.bl-pad.boostk.stack { bottom: calc(12px + 112px + 12px + var(--safe-b, 0px)); }
-.bl-key { width: 112px; height: 112px; display: grid; place-items: center; border: 1px solid rgba(255,61,168,.6); background: rgba(20,4,24,.55); color: #fff; font-size: 2.6rem; border-radius: 16px; }
-.bl-key.b { width: 144px; font: italic 900 1.2rem ui-monospace, monospace; letter-spacing: .18em; color: #ffd23f; border-color: rgba(255,210,63,.6); border-radius: 50%; height: 144px; }
-.bl-pad.stack .bl-key.b { width: 236px; height: 76px; border-radius: 16px; }
+.bl-pad.boostk.stack { bottom: calc(12px + var(--blk) + 12px + var(--safe-b, 0px)); }
+.bl-ov, .bl-pad { --blk: min(144px, calc(var(--lh, 100vh) * .36)); --blb: min(184px, calc(var(--lh, 100vh) * .46)); }   /* knappstorlek (0.3.23: ännu större, men får plats på låga skärmar) */
+.bl-key { width: var(--blk); height: var(--blk); display: grid; place-items: center; border: 1px solid rgba(255,61,168,.6); background: rgba(20,4,24,.55); color: #fff; font-size: 3.2rem; border-radius: 18px; }
+.bl-key.b { width: var(--blb); font: italic 900 1.45rem ui-monospace, monospace; letter-spacing: .18em; color: #ffd23f; border-color: rgba(255,210,63,.6); border-radius: 50%; height: var(--blb); }
+.bl-pad.stack .bl-key.b { width: calc(var(--blk) * 2 + 12px); height: calc(var(--blk) * .62); border-radius: 18px; }
 .bl-key.on { background: rgba(255,61,168,.45); border-color: #ff3da8; } .bl-key.b.on { background: #ffd23f; color: #201400; }
 .bl-top .bl-speed { position: static; text-align: right; margin-left: auto; margin-right: 10px; }
 .bl-top .bl-speed small { color: #9ff0ff; }
