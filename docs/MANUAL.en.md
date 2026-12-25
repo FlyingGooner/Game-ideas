@@ -27,7 +27,7 @@
 
 ## Blixtbana
 - High-speed racing through neon cities, three laps against five computer drivers. The craft accelerates by itself.
-- Controls (choose in the panel before the race): **Joystick** – drag sideways to steer, the further out the more, BOOST on the other side. **Buttons** – ◀ ▶ on one side and BOOST on the other. **One hand** – everything in one corner, your thumb can slide between the buttons. **Halves** – hold the left or right half of the screen, both at once = boost. **Flip sides** swaps them.
+- Controls (choose in the panel before the race): **Joystick** – the same as in Stålfront, on the left: drag sideways to steer, the further out the more. BOOST on the right. **Buttons** – ◀ ▶ on one side and BOOST on the other. **One hand** – everything in one corner, your thumb can slide between the buttons. **Halves** – hold the left or right half of the screen, both at once = boost. **Flip sides** swaps them.
 - Boost costs energy. Walls and crashes drain energy. The green charging strip along the left edge recharges, yellow arrows give a free boost. If your energy runs out, you are out.
 - Three tracks: Neon Ring, Glass Ravine and Freeway Knot. Your best lap is saved per track. The computer drivers get better the more races you win.
 
@@ -35,6 +35,8 @@
 - Graphics: Console generation 5th (32-bit: chunky pixels, wobbly vertices), 6th (128-bit, default: per-pixel lighting and shadows from fires, flames and lamps, gloss on metal and wet asphalt, smooth textures, glow) , 7th (HD: like 6th at the phone's full resolution) or 8th (WebGL 2: cast shadows, physically based materials and ambient occlusion in corners; only if the browser has WebGL 2). Show frames/s shows a meter at the bottom (frames/s, ms per frame, generation, resolution). Run benchmark plays the same demo match for 12 s per generation, as fast as the phone can go, and shows the average and worst 1 % under Graphics. The screen sets the ceiling (often 60 or 120). Frames/s 30 (saves battery), 60 or Unlimited. Resolution Low (retro, like the old days), Medium or High (sharpest, uses the most battery). Scanlines add stripes like an old TV (5th and 6th generation only).
 - Sound, Music in the games, Intro at start and Language (Swedish or English).
 - Records: wins, losses and fastest win per game.
+
+- 8th (Max) is the most a phone with a Tensor G1 handles at 30 fps: soft shadows, 16 lights, wet streets that reflect the neon, anti-aliasing without blur, PBR and SSAO. Choosing it sets 30 fps.
 
 ## Data
 - Records and settings are only saved on this device. Nothing is sent anywhere. The backup file under Settings → Data is encrypted with your code.

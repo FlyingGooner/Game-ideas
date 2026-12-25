@@ -173,13 +173,14 @@ function drawWorld(v, r, w, h, t) {
   const W = useWorld(r.track), T = W.T, L = W.L;
   R.setStyle(gfx.gen);
   const sh = v.shake, cam = sh ? { ...v.cam, eye: v.cam.eye.map((c) => c + (Math.random() - 0.5) * sh) } : v.cam;
+  R.setSun(0.45); R.setWet(0.9); const me0 = r.cars[0]; R.speedFx(Math.min(1, (me0.v || 0) / B.CONFIG.vmax * 0.6 + (me0.boostT > 0 ? 0.5 : 0)));   // mulen natt, blöta ytor; färgfransar i fart
   const vp = R.frame(w, h, cam, L.fog, [70, 250]);
   const poses = r.cars.map((c) => carPose(T, c));
   if (R.style !== 'gen5') {   // punktljus: farkosternas munstycken och boostplattor nära kameran
     const ls = [];
     r.cars.forEach((c, i) => { if (c.out) return; const q = poses[i], k = c.boostT > 0 ? 2.2 : 1.1, cc = hex(B.COLORS[i]); ls.push([q.x - q.fx * 1.8, q.y + 0.2, q.z - q.fz * 1.8, c.boostT > 0 ? 9 : 6, cc[0] * k, cc[1] * k, cc[2] * k]); });
     for (const [f, d] of T.tr.pads) { const p = B.at(T, f * T.L); ls.push([p.x + p.rx * d, p.y + 0.8, p.z + p.rz * d, 7, 1.4, 1.1, 0.3]); }
-    const c = cam.tgt; R.lights(ls.sort((a, b) => Math.hypot(a[0] - c[0], a[2] - c[2]) - Math.hypot(b[0] - c[0], b[2] - c[2])).slice(0, 8));
+    const c = cam.tgt; R.lights(ls.sort((a, b) => Math.hypot(a[0] - c[0], a[2] - c[2]) - Math.hypot(b[0] - c[0], b[2] - c[2])).slice(0, R.maxLights || 8));
   }
   R.draw(W.sky, model(cam.eye[0], 0, cam.eye[2]), { unlit: true, nofog: true });
   R.draw(W.skyL, model(cam.eye[0], 0, cam.eye[2]), { unlit: true, nofog: true });
@@ -257,7 +258,7 @@ function start(api) {
       el('h3', { text: 'Styrning' }),
       el('div', { class: 'chips' }, ...[[3, 'Joystick'], [0, 'Knappar'], [1, 'En hand'], [2, 'Halvorna']].map(([k, t]) => el('button', { type: 'button', class: 'chip' + (k === ctl ? ' on' : ''), 'data-bl': 'ctl', 'data-v': String(k), 'aria-pressed': String(k === ctl), text: t })),
         ctl === 2 ? null : el('button', { type: 'button', class: 'chip' + (flip ? ' on' : ''), 'data-bl': 'flip', 'aria-pressed': String(!!flip), text: '⇄ Vänd sidorna' })),
-      el('p', { class: 'muted small', text: ctl === 3 ? (flip ? 'Joystick till vänster, boost till höger.' : 'Boost till vänster, joystick till höger.') : ctl === 0 ? (flip ? '◀ ▶ till vänster, boost till höger.' : 'Boost till vänster, ◀ ▶ till höger.') : ctl === 1 ? (flip ? 'Allt i vänstra hörnet – för vänster tumme.' : 'Allt i högra hörnet – för höger tumme.') : 'Håll på vänster eller höger halva, båda samtidigt = boost.' }),
+      el('p', { class: 'muted small', text: ctl === 3 ? (flip ? 'Boost till vänster, joystick till höger.' : 'Joystick till vänster, boost till höger.') : ctl === 0 ? (flip ? '◀ ▶ till vänster, boost till höger.' : 'Boost till vänster, ◀ ▶ till höger.') : ctl === 1 ? (flip ? 'Allt i vänstra hörnet – för vänster tumme.' : 'Allt i högra hörnet – för höger tumme.') : 'Håll på vänster eller höger halva, båda samtidigt = boost.' }),
       el('h3', { text: 'Bana' }),
       el('div', { class: 'chips' }, ...B.TRACKS.map((tr, i) => el('button', { type: 'button', class: 'chip' + (i === trackI ? ' on' : ''), 'data-bl': 'track', 'data-i': String(i), 'aria-pressed': String(i === trackI), text: tr.name }))),
       el('p', { class: 'muted small', text: B.TRACKS[trackI].text }),
@@ -307,7 +308,9 @@ function start(api) {
   function setCtl(c, f) {
     // Knappar: förval ◀ ▶ till höger och BOOST till vänster (0.3.16, användaren); En hand: förval högra hörnet
     ctl = c; flip = f; const steer = f ? 'left' : 'right', boost = f ? 'right' : 'left';
-    steerPad.className = 'bl-pad steer ' + steer; joyEl.className = 'sf-joy bl-joy ' + steer + (joy ? ' on' : ''); boostPad.className = 'bl-pad boostk ' + (c === 1 ? steer + ' stack' : boost);
+    steerPad.className = 'bl-pad steer ' + steer; const js = f ? 'right' : 'left'; joyEl.className = 'sf-joy bl-joy ' + js + (joy ? ' on' : '');
+    boostPad.className = 'bl-pad boostk ' + (c === 1 ? steer + ' stack' : boost);
+    if (c === 3) boostPad.className = 'bl-pad boostk ' + (f ? 'left' : 'right');   // joysticken till vänster som i Stålfront (0.3.18), BOOST till höger
     for (const p of pads) p.hidden = c === 2; steerPad.hidden = c === 2 || c === 3; joyEl.hidden = c !== 3; zoneL.hidden = zoneR.hidden = c !== 2; boostEl.hidden = c !== 2;   // med knappar visar boostknappen själv om den är redo
   }
   setCtl(ctl, flip);

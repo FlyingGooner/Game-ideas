@@ -26,9 +26,9 @@ function settings() {
   const s = S.d.settings;
   return [el('h2', { class: 'sheet-title', text: 'Inställningar' }),
     el('section', { class: 'card' }, el('h2', { text: 'Grafik' }),
-      chips('Konsolgeneration', 'gen', s.gen, [['gen5', '5:e (32-bit)'], ['gen6', '6:e (128-bit)'], ['gen7', '7:e (HD)'], ...(hasWebGL2() ? [['gen8', '8:e (WebGL 2)']] : [])]),
+      chips('Konsolgeneration', 'gen', s.gen, [['gen5', '5:e (32-bit)'], ['gen6', '6:e (128-bit)'], ['gen7', '7:e (HD)'], ...(hasWebGL2() ? [['gen8', '8:e (Max)']] : [])]),
       el('p', { class: 'muted small', text: '5:e: kantiga pixlar och darrande hörn. 6:e: ljus och skuggor per pixel, glans, mjuka texturer och glöd. 7:e: som 6:e i full upplösning.' }),
-      hasWebGL2() ? el('p', { class: 'muted small', text: '8:e: WebGL 2 med skuggor från ljuset, fysikaliska material (PBR) och skuggning i hörn (SSAO). Tyngst.' }) : el('p', { class: 'muted small', text: '8:e kräver WebGL 2, som den här webbläsaren saknar.' }),
+      hasWebGL2() ? el('p', { class: 'muted small', text: '8:e (Max): det högsta som passar en Tensor G1 i 30 bilder/s – WebGL 2, mjuka skuggor, 16 ljus, våta speglande ytor, kantutjämning (MSAA), PBR och SSAO. Väljer 30 bilder/s.' }) : el('p', { class: 'muted small', text: '8:e kräver WebGL 2, som den här webbläsaren saknar.' }),
       chips('Bilder/s', 'fps', s.fps, [[30, '30'], [60, '60'], [0, 'Obegränsad']]),
       chips('Upplösning', 'res', s.res, [['low', 'Låg (retro)'], ['mid', 'Mellan'], ['high', 'Hög']]),
       el('p', { class: 'muted small', text: '30 bilder/s och Låg upplösning sparar mest batteri och ser ut som förr. Obegränsad = så snabbt skärmen hinner.' }),
@@ -58,7 +58,7 @@ const flip = (k) => (t, api) => { S.d.settings[k] = t.checked; save(S.d); api.re
 export const ACTS = {
   sound: flip('sound'), music: flip('music'), intro: flip('intro'), crt: flip('crt'), meter: flip('meter'),
   fps: (t, api) => { S.d.settings.fps = Number(t.dataset.v); save(S.d); api.render(); },
-  gen: (t, api) => { S.d.settings.gen = t.dataset.v; save(S.d); api.render(); },
+  gen: (t, api) => { S.d.settings.gen = t.dataset.v; if (t.dataset.v === 'gen8') S.d.settings.fps = 30; save(S.d); api.render(); },   // Max är gjord för 30 bilder/s
   res: (t, api) => { S.d.settings.res = t.dataset.v; save(S.d); api.render(); },
   settings2: (t, api) => { S.sheet2 = { kind: 'settings' }; api.render(); },
   lang: () => { if (self.I18N && self.I18N.setLang) self.I18N.setLang(self.I18N.lang() === 'en' ? 'sv' : 'en'); },

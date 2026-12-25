@@ -127,7 +127,7 @@ function pointLights(v, s, t) {
   for (const e of s.ents) if (e.kind === 'mech' && !(e.dead > 0)) L.push([e.x, 2, e.z, 6, ...RGB[e.team].map((x) => x * 0.7)]);
   for (const [x, z] of M.lampPos) L.push([x, 3.2, z, 6, LAMP[0] * 0.9, LAMP[1] * 0.9, LAMP[2] * 0.9]);
   const dd = (l) => Math.hypot(l[0] - c[0], l[2] - c[2]) - l[3] * 0.5;
-  return L.filter((l) => dd(l) < 40).sort((a, b) => dd(a) - dd(b)).slice(0, 8);
+  return L.filter((l) => dd(l) < 40).sort((a, b) => dd(a) - dd(b)).slice(0, R.maxLights || 8);
 }
 function drawWorld(v, s, w, h, t) {
   useMap(s);
@@ -135,6 +135,7 @@ function drawWorld(v, s, w, h, t) {
   const k = v.camK ?? 0.4, sh = v.shake * 1.5, cam = sh ? { ...v.cam, eye: v.cam.eye.map((c) => c + (Math.random() - 0.5) * sh) } : v.cam;
   R.setStyle(gfx.gen);
   const vp = R.frame(w, h, cam, FOG, [36 + 26 * k, 125 + 60 * k]);   // tät, mörk dimma (men så att staden känns stor)
+  R.setSun(1); R.setWet(0.45); R.speedFx(0);
   if (R.style !== 'gen5') R.lights(pointLights(v, s, t));
   R.draw(M.sky, model(v.cam.eye[0], 0, v.cam.eye[2]), { unlit: true, nofog: true });
   R.draw(M.ground, model());
