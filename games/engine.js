@@ -265,7 +265,7 @@ precision mediump float;
 varying vec3 vC; varying float vF; varying vec3 vUV; varying float vT; varying vec3 vW; varying vec3 vN; varying vec4 vTint; varying float vUnlit;
 uniform vec3 uFogC; uniform float uA; uniform float uAdd; uniform float uSpr; uniform sampler2D uTex; uniform float uQ;
 uniform vec3 uSunF; uniform vec3 uCam; uniform vec2 uFogF; uniform vec4 uLP[${NL}]; uniform vec3 uLC[${NL}]; uniform vec3 uAmb;
-uniform float uG8; uniform float uPBR; uniform float uPCF; uniform float uSSR; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uSTexel; uniform float uWet; uniform float uSunI; uniform float uGloss;
+uniform float uG8; uniform float uPBR; uniform float uPCF; uniform float uSSR; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uSTexel; uniform float uWet; uniform float uSunI; uniform float uGloss; uniform float uMat;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
 void main() {
@@ -290,6 +290,8 @@ void main() {
       vec3 n = normalize(vN), V = normalize(uCam - vW), base = c;
       if (n.y > 0.7) { float wet = smoothstep(0.38, 0.62, vnoise(vW.xz * 0.11) * 0.7 + vnoise(vW.xz * 0.5) * 0.3); rough = mix(rough, mix(0.32, 0.06, wet), uWet); shiny = max(shiny, (1.0 - rough) * uWet); }   // våta ytor: pölar 0,05–0,35 i grovhet
       if (uGloss > 0.0) { rough = mix(rough, 0.03, uGloss); metal = 0.0; shiny = max(shiny, uGloss); }   // o.gloss: vatten, svart glas
+      // o.mat (0.3.32): 1 hud, 2 tyg, 3 hår, 4 billack (klarlack), 5 öga
+      if (uMat > 0.5) { metal = 0.0; rough = uMat < 1.5 ? 0.48 : uMat < 2.5 ? 0.88 : uMat < 3.5 ? 0.42 : uMat < 4.5 ? 0.3 : 0.04; shiny = uMat > 3.5 ? 0.8 : 0.15; }
       float lit = 1.0;   // skugga från solen (HD, Hög, Mobil max): Poisson-skiva med 8–32 prov
       if (uG8 > 0.5) {
         vec4 lp = uLVP * vec4(vW + n * 0.06, 1.0); vec3 sp = lp.xyz / lp.w * 0.5 + 0.5;
@@ -308,20 +310,28 @@ void main() {
         vec3 F0 = mix(vec3(0.04), base, metal);
         refl = clamp((1.0 - rough) * (1.0 - rough) * (n.y > 0.5 ? 1.0 : 0.45) + metal * 0.15, 0.0, 1.0);
         float a2 = max(0.03, rough * rough); a2 *= a2; float NV = max(dot(n, V), 0.001), k = (rough + 1.0) * (rough + 1.0) / 8.0;
-        vec3 col = base * mix(1.0, 0.6, metal) * mix(uAmb * 1.05, uAmb * 1.4, n.y * 0.5 + 0.5) + F0 * (uFogC * 1.5 + 0.06);   // omgivning: halvklot + reflektion av diset
+        vec3 rv = reflect(-V, n), env = mix(uFogC * 0.35, mix(uFogC * 1.25, uFogC * 1.6 + vec3(0.02, 0.05, 0.12), smoothstep(0.05, 0.7, rv.y)), smoothstep(-0.25, 0.05, rv.y));   // miljön som en enkel ljuskarta (IBL): mark, horisont, himmel
+        vec3 Fe = F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(1.0 - max(dot(n, V), 0.0), 5.0);
+        vec3 col = base * mix(1.0, 0.6, metal) * mix(uAmb * 1.05, uAmb * 1.4, n.y * 0.5 + 0.5) + Fe * env * (1.0 - rough) * (uMat > 3.5 ? 1.4 : 0.9) + F0 * 0.06;
         for (int i = 0; i <= ${NL}; i++) {
           vec3 L, Lc; float att = 1.0;
           if (i == ${NL}) { L = uSunF; Lc = vec3(0.7, 0.62, 0.56) * lit * uSunI; }
           else { L = uLP[i].xyz - vW; float d = length(L), r = uLP[i].w; if (r <= 0.0 || d >= r) continue; L /= d; att = 1.0 - d / r; att *= att; Lc = uLC[i] * 1.2; }
-          float NL2 = max(dot(n, L), 0.0); if (NL2 <= 0.0) continue;
-          vec3 H = normalize(L + V); float NH = max(dot(n, H), 0.0), dd = NH * NH * (a2 - 1.0) + 1.0, D = a2 / (3.14159 * dd * dd);
+          float nl = dot(n, L), NL2 = max(nl, 0.0), wr = max((nl + 0.45) / 1.45, 0.0); if (wr <= 0.0) continue;
+          vec3 H = normalize(L + V);
+          if (uMat > 0.5 && uMat < 1.5) col += base * vec3(1.0, 0.42, 0.3) * (wr - NL2) * Lc * att * 0.9;   // hud: ljuset tränger in och sprids (SSS-approximation), varm kant vid skuggan
+          if (uMat > 1.5 && uMat < 2.5) col += sqrt(base) * pow(1.0 - max(dot(n, V), 0.0), 3.0) * wr * Lc * att * 0.35;   // tyg: lyster i kanten (sheen)
+          if (uMat > 2.5 && uMat < 3.5) { vec3 Th = normalize(vec3(0.0, 1.0, 0.0) - n * n.y + vec3(0.0001)); float th = dot(Th, H); col += (vec3(0.22) * pow(sqrt(max(0.0, 1.0 - th * th)), 90.0) + base * 0.6 * pow(sqrt(max(0.0, 1.0 - (th - 0.15) * (th - 0.15))), 24.0)) * Lc * att * NL2; }   // hår: glansband längs stråna (Kajiya-Kay)
+          if (uMat > 3.5 && uMat < 4.5) col += vec3(0.9) * pow(max(dot(n, H), 0.0), 220.0) * Lc * att * NL2;   // billackens klarlack
+          if (NL2 <= 0.0) continue; float NH = max(dot(n, H), 0.0), dd = NH * NH * (a2 - 1.0) + 1.0, D = a2 / (3.14159 * dd * dd);
           float G = NV / (NV * (1.0 - k) + k) * NL2 / (NL2 * (1.0 - k) + k); vec3 F = F0 + (1.0 - F0) * pow(1.0 - max(dot(H, V), 0.0), 5.0);
           vec3 spec = D * G * F / (4.0 * NV * NL2 + 0.001);
           col += ((1.0 - F) * mix(1.0, 0.35, metal) * base + spec) * Lc * (i == ${NL} ? NL2 : NL2 * 0.85 + 0.15) * att;
         }
         c = col;
       } else {   // Klassisk och HD: Blinn-Phong per pixel, glans och en fejkad spegling av himlen/diset på blanka ytor
-        vec3 light = uAmb + vec3(0.62, 0.56, 0.52) * max(dot(n, uSunF), 0.0) * mix(0.45, 1.0, lit) * uSunI, spec = vec3(0.0);
+        float sd = uMat > 0.5 && uMat < 1.5 ? max((dot(n, uSunF) + 0.4) / 1.4, 0.0) : max(dot(n, uSunF), 0.0);   // hud: mjukare övergång
+        vec3 light = uAmb + vec3(0.62, 0.56, 0.52) * sd * mix(0.45, 1.0, lit) * uSunI, spec = vec3(0.0);
         for (int i = 0; i < ${NL}; i++) {
           vec3 L = uLP[i].xyz - vW; float d = length(L), r = uLP[i].w;
           if (r <= 0.0 || d >= r) continue;
@@ -413,7 +423,7 @@ void main() {
   c *= texture(uAO, vQ).r;
   vec4 rf = texture(uR, vQ); c = c * (1.0 - rf.a * 0.3) + rf.rgb * rf.a * 0.85;   // speglingar (våt asfalt, glas)
   c += texture(uB, vQ).rgb * 0.6;
-  c *= 1.3; c = c * (1.0 + c * 0.2) / (1.0 + c * 0.5);   // exponering och mjuk filmkurva: ljusare mörker, högdagrar rullar av
+  c *= 1.42; c = clamp(c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0);   // exponering och ACES-filmkurva (0.3.32): starkt ljus bränner inte ut
   float L = lu(c); c = mix(vec3(L), c, 1.12);   // färgsättning (0.3.29): lite mer mättnad, varma högdagrar och kyliga skuggor, mjuk S-kurva
   c += vec3(0.025, 0.01, -0.02) * smoothstep(0.45, 1.0, L) + vec3(-0.012, 0.0, 0.02) * (1.0 - smoothstep(0.0, 0.35, L));
   c = mix(c, c * c * (3.0 - 2.0 * c), 0.18);
@@ -438,7 +448,7 @@ export function createRenderer(canvas) {
   const link = (vs, fs, bind) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); if (bind) bind.forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; };
   const prog = link(VS, FS, ['aP', 'aN', 'aC', 'aT']);
   gl.useProgram(prog);
-  const U = {}; for (const n of ['uVP', 'uM', 'uSnap', 'uSun', 'uEye', 'uFog', 'uUnlit', 'uTint', 'uFogC', 'uA', 'uTS', 'uFrame', 'uAdd', 'uSpr', 'uTex', 'uPS2', 'uQ', 'uSunF', 'uCam', 'uFogF', 'uLP', 'uLC', 'uAmb', 'uG8', 'uShadow', 'uLVP', 'uSTexel', 'uWet', 'uSunI', 'uGloss', 'uPBR', 'uPCF', 'uSSR', 'uAmbV', 'uWind']) U[n] = gl.getUniformLocation(prog, n);
+  const U = {}; for (const n of ['uVP', 'uM', 'uSnap', 'uSun', 'uEye', 'uFog', 'uUnlit', 'uTint', 'uFogC', 'uA', 'uTS', 'uFrame', 'uAdd', 'uSpr', 'uTex', 'uPS2', 'uQ', 'uSunF', 'uCam', 'uFogF', 'uLP', 'uLC', 'uAmb', 'uG8', 'uShadow', 'uLVP', 'uSTexel', 'uWet', 'uSunI', 'uGloss', 'uPBR', 'uPCF', 'uSSR', 'uAmbV', 'uWind', 'uMat']) U[n] = gl.getUniformLocation(prog, n);
   const A = ['aP', 'aN', 'aC', 'aT'].map((n) => gl.getAttribLocation(prog, n));
   const atlas = makeAtlas(), tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, atlas.w, atlas.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, atlas.data);
@@ -652,7 +662,7 @@ export function createRenderer(canvas) {
       }
       gl.uniformMatrix4fv(U.uM, false, M);
       const t = o.tint || [0, 0, 0, 0]; gl.uniform4f(U.uTint, t[0], t[1], t[2], t[3]);
-      gl.uniform1f(U.uUnlit, o.unlit ? 1 : 0); gl.uniform1f(U.uGloss, o.gloss || 0); gl.uniform1f(U.uTS, o.ts || 1 / 3); gl.uniform1f(U.uFrame, o.frame || 0); gl.uniform1f(U.uAdd, o.add ? 1 : 0); gl.uniform1f(U.uSpr, o.frame != null ? 1 : 0);
+      gl.uniform1f(U.uUnlit, o.unlit ? 1 : 0); gl.uniform1f(U.uGloss, o.gloss || 0); gl.uniform1f(U.uMat, o.mat || 0); gl.uniform1f(U.uTS, o.ts || 1 / 3); gl.uniform1f(U.uFrame, o.frame || 0); gl.uniform1f(U.uAdd, o.add ? 1 : 0); gl.uniform1f(U.uSpr, o.frame != null ? 1 : 0);
       const a = o.alpha == null ? 1 : o.alpha; gl.uniform1f(U.uA, a);
       if (a < 1 || o.add || o.frame != null) { gl.enable(gl.BLEND); gl.depthMask(false); if (o.add) gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE); }
       if (o.nofog) { gl.uniform2f(U.uFog, 1e5, 2e5); gl.uniform2f(U.uFogF, 1e5, 2e5); }

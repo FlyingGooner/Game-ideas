@@ -161,27 +161,43 @@ function vehicles(R) {
   return T.map(([kind, len, wid, hgt, col, cab]) => ({ len, wid, m: R.upload(mk(len, wid, hgt, col, kind === 'van' ? -0.8 : cab, kind)), f: R.upload(lampsF(len, wid)), b: R.upload(lampsB(len, wid)), kind }));
 }
 
-// Personen: ullrock, halsduk, jeans, vita skor, kort hår och skäggstubb, hörlurar runt halsen, kaffemugg i handen.
-// Lemmar som cylindrar (fler sidor ju högre nivå); byggs per nivå.
+// Personen (0.3.32, enligt användarens grafikspecifikation): delad i material – hud (ljuset tränger in), tyg med lyster
+// (rock, jeans, halsduk), hår av tofsar med glansband, ögon med vita, iris, pupill och blänk som blinkar och flackar,
+// händer med fingrar. Lemmar som elliptiska cylindrar med mjuka normaler (fler sidor ju högre nivå); byggs per nivå.
+const EYE = [[-0.034, 1.632, 0.083], [0.034, 1.632, 0.083]];   // ögonens mitt (huvudets koordinater)
 function hero(R, dl) {
-  const n = [6, 8, 12, 16, 20][dl], COAT = '#2a3448', SK = '#d0a080', HR = '#2a1e16', JE = '#2e3a52';
-  const thigh = new Mesh(), shin = new Mesh(), body = new Mesh(), coat = new Mesh(), arm = new Mesh(), fore = new Mesh(), head = new Mesh();
-  thigh.cyl(0, -0.46, 0, 0.075, 0.46, JE, n, 0.09);
-  shin.cyl(0, -0.44, 0, 0.06, 0.44, JE, n, 0.072); shin.box(0, -0.5, 0.04, 0.11, 0.09, 0.27, '#f0f0ec', '#f4f4f0', 0.9); shin.box(0, -0.505, 0.04, 0.115, 0.025, 0.28, '#c8c8c4');   // jeans, vita skor med sula
-  body.ell(0, 0.92, 0, 0.17, 0.12, 0.5, COAT, n, 1.25); body.ball(0, 1.4, 0, 0.215, 0.07, 0.15, COAT, n); body.cyl(0, 1.44, 0, 0.055, 0.1, SK, n);   // rock (bål med rundade axlar) och hals
-  body.cyl(0, 1.36, 0, 0.11, 0.14, '#8a8a8e', n, 0.12); if (dl >= 2) body.box(0.05, 1.1, 0.14, 0.07, 0.36, 0.03, '#8a8a8e');   // halsduk med hängande ände
-  if (dl >= 1) { body.box(0, 1.3, 0.15, 0.2, 0.18, 0.04, '#1e2636', '#1e2636', 0.6); for (let k = 0; k < 3; k++) body.box(0.06, 1.02 + k * 0.1, 0.205, 0.025, 0.025, 0.01, '#141414'); }   // slag och knappar
-  if (dl >= 2) { for (const s of [-1, 1]) body.cyl(s * 0.11, 1.5, 0.03, 0.035, 0.05, '#1a1a1a', 8); body.box(0, 1.49, -0.04, 0.24, 0.025, 0.04, '#1a1a1a'); }   // hörlurar runt halsen
-  coat.ell(0, -0.5, 0, 0.23, 0.16, 0.5, COAT, n, 0.78); if (dl >= 1) coat.box(0, -0.48, 0.2, 0.012, 0.48, 0.02, '#1e2636');   // rockens nedre del (pendlar), sprund
-  arm.cyl(0, -0.3, 0, 0.052, 0.3, COAT, n, 0.06);
-  fore.cyl(0, -0.27, 0, 0.045, 0.27, COAT, n, 0.05); fore.cyl(0, -0.33, 0, 0.042, 0.07, SK, n, 0.045);
-  head.ball(0, 1.62, 0, 0.086, 0.112, 0.098, SK, n); head.ball(0, 1.665, -0.012, 0.092, 0.085, 0.1, HR, n); head.ball(0, 1.53, 0.035, 0.065, 0.045, 0.06, SK, n);   // huvud, hår, haka
-  if (dl >= 1) { for (const s of [-1, 1]) { head.box(s * 0.035, 1.635, 0.094, 0.024, 0.012, 0.01, '#1a1410'); head.box(s * 0.035, 1.658, 0.092, 0.032, 0.008, 0.01, HR); head.ball(s * 0.088, 1.62, 0, 0.015, 0.03, 0.022, SK, 8); } head.ball(0, 1.6, 0.098, 0.014, 0.028, 0.02, '#c0906c', 8); head.box(0, 1.565, 0.088, 0.045, 0.01, 0.008, '#8a4a3a'); }   // ögon, bryn, öron, näsa, mun
-  if (dl >= 2) head.ball(0, 1.54, 0.04, 0.072, 0.05, 0.062, '#5a4436', n);   // skäggstubb
-  const cup = new Mesh(); cup.cyl(0, 0, 0, 0.038, 0.13, '#f0ece4', n, 0.044); cup.cyl(0, 0.13, 0, 0.046, 0.018, '#1a1a1a', n); cup.cyl(0, 0.04, 0, 0.042, 0.04, '#8a5a32', n, 0.044);   // kaffemugg med lock och hylsa
-  const bag = new Mesh(); bag.box(0, 0.8, -0.2, 0.3, 0.38, 0.12, '#3a2a1e', '#4a3a2a', 0.95); bag.box(0, 1.1, -0.06, 0.04, 0.4, 0.3, '#2a1e14');   // axelväska av läder och rem
-  const up = (m) => R.upload(m.smooth(dl >= 1 ? 55 : 0.1));
-  return { thigh: up(thigh), shin: up(shin), body: up(body), coat: up(coat), arm: up(arm), fore: up(fore), head: up(head), cup: up(cup), bag: up(bag) };
+  const n = [6, 8, 12, 16, 20][dl], COAT = '#2a3448', SK = '#d0a080', HR = '#2a1e16', JE = '#2e3a52', r = rng(7);
+  const M = {}; for (const k of ['thigh', 'shin', 'shoe', 'body', 'neck', 'coat', 'arm', 'fore', 'hand', 'head', 'hair', 'brow', 'eyes', 'iris', 'lid', 'cup', 'bag']) M[k] = new Mesh();
+  M.thigh.ell(0, -0.46, 0, 0.075, 0.08, 0.46, JE, n, 1.18); if (dl >= 2) M.thigh.box(0.07, -0.2, 0.02, 0.012, 0.3, 0.05, '#3a4a66');   // jeans med söm
+  M.shin.ell(0, -0.44, 0, 0.06, 0.064, 0.44, JE, n, 1.2); M.shin.cyl(0, -0.44, 0, 0.068, 0.04, '#26324a', n);   // uppvikt kant
+  M.shoe.box(0, -0.5, 0.04, 0.11, 0.09, 0.27, '#f0f0ec', '#f4f4f0', 0.9); M.shoe.box(0, -0.505, 0.04, 0.115, 0.025, 0.28, '#c8c8c4'); if (dl >= 2) M.shoe.box(0, -0.46, 0.1, 0.06, 0.012, 0.1, '#d8d8d4');   // vita skor, sula, snörning
+  M.body.ell(0, 0.92, 0, 0.17, 0.12, 0.5, COAT, n, 1.25); M.body.ball(0, 1.4, 0, 0.215, 0.07, 0.15, COAT, n);   // rock: bål och rundade axlar
+  M.body.cyl(0, 1.36, 0, 0.11, 0.14, '#8a8a8e', n, 0.12); if (dl >= 2) M.body.box(0.05, 1.1, 0.14, 0.07, 0.36, 0.03, '#8a8a8e');   // halsduk med hängande ände
+  if (dl >= 1) { M.body.box(0, 1.3, 0.15, 0.2, 0.18, 0.04, '#1e2636', '#1e2636', 0.6); for (let k = 0; k < 3; k++) M.body.box(0.06, 1.02 + k * 0.1, 0.205, 0.025, 0.025, 0.01, '#141414'); }   // slag och knappar
+  if (dl >= 2) { for (const sx of [-1, 1]) M.body.box(sx * 0.12, 0.9, 0.17, 0.12, 0.012, 0.03, '#1e2636'); }   // fickor
+  M.neck.cyl(0, 1.44, 0, 0.055, 0.12, SK, n);
+  M.coat.ell(0, -0.5, 0, 0.23, 0.16, 0.5, COAT, n, 0.78); if (dl >= 1) M.coat.box(0, -0.48, 0.2, 0.012, 0.48, 0.02, '#1e2636');   // rockens nedre del (pendlar), sprund
+  M.arm.ell(0, -0.3, 0, 0.052, 0.056, 0.3, COAT, n, 1.12);
+  M.fore.ell(0, -0.27, 0, 0.045, 0.048, 0.27, COAT, n, 1.1); M.fore.cyl(0, -0.27, 0, 0.05, 0.03, '#1e2636', n);   // ärm med mudd
+  // hand: handflata och fingrar (tumme åt sidan), lätt böjda
+  M.hand.ball(0, -0.33, 0.005, 0.035, 0.05, 0.022, SK, n);
+  if (dl >= 1) { for (let k = 0; k < 4; k++) M.hand.cyl(-0.024 + k * 0.016, -0.42, 0.012, 0.0075, 0.06, SK, Math.max(5, n >> 1), 0.0085); M.hand.cyl(0.036, -0.37, 0.02, 0.009, 0.045, SK, Math.max(5, n >> 1), 0.01); }
+  // huvud: skalle, haka, kindben, öron, näsa, läppar (hud)
+  M.head.ball(0, 1.62, 0, 0.086, 0.112, 0.098, SK, n); M.head.ball(0, 1.53, 0.035, 0.065, 0.045, 0.06, SK, n);
+  if (dl >= 1) { for (const sx of [-1, 1]) { M.head.ball(sx * 0.088, 1.62, 0, 0.015, 0.03, 0.022, SK, 8); } M.head.ball(0, 1.6, 0.096, 0.011, 0.024, 0.015, '#c89470', 8); M.head.ball(0, 1.566, 0.088, 0.026, 0.008, 0.012, '#a86a5a', 8); M.head.ball(0, 1.554, 0.086, 0.022, 0.007, 0.011, '#b87a68', 8); }
+  // ögonen: vitor (blank), iris med pupill och blänk ritas för sig så att de kan flacka; ögonlock när han blinkar
+  for (const [x, y, z] of EYE) { M.eyes.ball(x, y, z, 0.017, 0.012, 0.012, '#f0ece6', 10); M.lid.ball(x, y + 0.002, z + 0.002, 0.019, 0.015, 0.014, SK, 8); }
+  const fd = (x, y, z, rr, col, k) => { for (let i = 0; i < k; i++) { const a0 = i / k * Math.PI * 2, a1 = (i + 1) / k * Math.PI * 2; M.iris.tri([x, y, z], [x + Math.cos(a1) * rr, y - Math.sin(a1) * rr, z], [x + Math.cos(a0) * rr, y - Math.sin(a0) * rr, z], col); } };   // skiva vänd framåt
+  fd(0, 0, 0.0124, 0.0082, '#5a3e26', 12); fd(0, 0, 0.0127, 0.0038, '#0a0806', 10); fd(0.003, 0.003, 0.013, 0.0015, '#ffffff', 6);
+  for (const [x, y] of EYE) M.brow.box(x, y + 0.022, 0.09, 0.034, 0.008, 0.012, HR, HR, 0.8);
+  // håret: en kalott och tofsar (fler ju högre nivå) som ger struktur och glansband
+  M.hair.ball(0, 1.665, -0.012, 0.092, 0.085, 0.1, HR, n);
+  for (let k = 0; k < [0, 12, 30, 60, 110][dl]; k++) { const a = r() * Math.PI * 2, b = r() * 1.2, cx = Math.sin(b) * Math.cos(a), cy = Math.cos(b), cz = Math.sin(b) * Math.sin(a); if (cz > 0.45 && cy < 0.75) continue; M.hair.ball(cx * 0.088, 1.665 + cy * 0.083, -0.012 + cz * 0.096, 0.02, 0.007, 0.03, r() < 0.6 ? HR : '#241a12', 6); }
+  if (dl >= 2) M.brow.ball(0, 1.535, 0.037, 0.068, 0.047, 0.0615, '#7a5a46', n);   // skäggstubb
+  M.cup.cyl(0, 0, 0, 0.038, 0.13, '#f0ece4', n, 0.044); M.cup.cyl(0, 0.13, 0, 0.046, 0.018, '#1a1a1a', n); M.cup.cyl(0, 0.04, 0, 0.042, 0.04, '#8a5a32', n, 0.044);   // kaffemugg med lock och hylsa
+  M.bag.box(0, 0.8, -0.2, 0.3, 0.38, 0.12, '#3a2a1e', '#4a3a2a', 0.95); M.bag.box(0, 1.1, -0.06, 0.04, 0.4, 0.3, '#2a1e14');   // axelväska av läder och rem
+  const out = {}; for (const k in M) out[k] = R.upload(['iris', 'shoe', 'cup'].includes(k) ? M[k] : M[k].smooth(dl >= 1 ? 55 : 0.1));
+  return out;
 }
 // Fotgängare (färgas per person): ben, kropp med rock, huvud, hår.
 function walkers(R) {
@@ -211,14 +227,29 @@ export const ensureCity = (canvas) => SC.ensure(canvas);
 const CLOTH = ['#2a2a2e', '#5a4a3a', '#7a2a2a', '#2a3a5a', '#8a7a62', '#3a4a3a', '#c8c0b0', '#1a1a1a', '#6a5a7a', '#a86a3a'].map(hex);
 const PANTS = ['#1a1a1e', '#2a3a52', '#3a3a3a', '#5a4a3a', '#2a2a3a'].map(hex), SKIN = ['#e0b090', '#c8946e', '#8a5a3a', '#f0c8a8', '#5a3a26'].map(hex), HAIR = ['#2a1e16', '#6a4a2a', '#c8a060', '#1a1a1a', '#8a8a8a'].map(hex);
 
+// Regi (0.3.32): kameran klipper själv var 5:e sekund mellan bildutsnitt, som en filmad scen – totalbild, halvbild och
+// närbild framifrån (smal bildvinkel för porträtt), låg vinkel från sidan, över axeln och en följekamera bakom.
+// Kameran glider långsamt inom varje utsnitt. shotAt(t) = { i, u } (vilket utsnitt, hur långt in 0–1).
+const SHOTS = [0, 1, 2, 5, 3, 4], SHOT_S = 5;
+export const shotAt = (t) => { const k = Math.floor(t / SHOT_S); return { i: SHOTS[k % SHOTS.length], u: t / SHOT_S - k }; };
+function director(pos, t) {
+  const { i, u } = shotAt(t), x = pos.x, z = pos.z;
+  if (i === 0) return { eye: [x - 6 + u, 5 - u, z - 10 + u * 2], tgt: [x - 1.5, 1.6, z + 6], fov: 0.95 };   // totalbild snett ovanifrån
+  if (i === 1) return { eye: [x - 0.7 + u * 0.3, 1.55, z + 3.4 - u * 0.3], tgt: [x, 1.3, z], fov: 0.5 };   // halvbild framifrån (följer)
+  if (i === 2) return { eye: [x - 0.85, 1.63, z + 1.9], tgt: [x, 1.6 - u * 0.02, z], fov: 0.3 };   // närbild på ansiktet
+  if (i === 3) return { eye: [x - 2.8, 0.45, z + 0.8 - u * 1.6], tgt: [x, 1.15, z], fov: 0.62 };   // låg vinkel från gatan
+  if (i === 4) return { eye: [x + 0.45, 1.78, z - 1.3], tgt: [x - 0.6, 1.5, z + 8], fov: 0.75 };   // över axeln
+  return { eye: [x + 0.4, 1.45, z - 3.1], tgt: [x - 0.4, 1.25, z + 4], fov: 0.82 };   // följekamera bakom (steadicam)
+}
 export function drawCity(w, h, o) {
   const R = SC.R, M = SC.M, dl = Math.max(0, R.detail), tod = o.tod ?? (o.night ? 2 : 0), T0 = TOD[tod], night = tod === 2, t = o.t, SUN = T0.dir;
   const S = (M.seg[dl] || (M.seg[dl] = [0, 1, 2, 3].map((v) => segment(R, dl, v)))), HE = M.hero[dl] || (M.hero[dl] = hero(R, dl));
   const pos = walkAtCity(o.d), ph = o.d / STRIDE * Math.PI, bob = Math.abs(Math.cos(ph)) * 0.035 - 0.01, H = 0;
   look(R, { sun: T0.sun, wet: T0.wet, amb: T0.amb * (dl >= 3 ? 1.05 : 1), sunDir: T0.dir });
   const cm = o.cam, yaw = H + Math.PI + cm.yaw, cp = Math.cos(cm.pitch), tgt = [pos.x, 1.4, pos.z];
-  const eye = [tgt[0] + Math.sin(yaw) * cp * cm.dist, Math.max(0.3, tgt[1] + Math.sin(cm.pitch) * cm.dist), tgt[2] + Math.cos(yaw) * cp * cm.dist];
-  const fog = T0.fog, cam = { eye, tgt, fov: 0.95 };
+  let eye = [tgt[0] + Math.sin(yaw) * cp * cm.dist, Math.max(0.3, tgt[1] + Math.sin(cm.pitch) * cm.dist), tgt[2] + Math.cos(yaw) * cp * cm.dist], fov = 0.95;
+  if (o.dir) { const D = director(pos, t); eye = D.eye; tgt[0] = D.tgt[0]; tgt[1] = D.tgt[1]; tgt[2] = D.tgt[2]; fov = D.fov; }
+  const fog = T0.fog, cam = { eye, tgt, fov };
   const vp = R.frame(w, h, cam, fog, T0.fd);
   const i0 = Math.floor(pos.z / SEG), back = 2, ahead = [2, 3, 3, 4, 4][dl];
   const segs = []; for (let i = i0 - back; i <= i0 + ahead; i++) segs.push([i, S[hash(i) % 4]]);
@@ -257,7 +288,7 @@ export function drawCity(w, h, o) {
   // bilarna
   for (const [x, z, ve] of cars) {
     const Mm = model(x, 0.02, z, Math.PI);
-    R.draw(ve.m, Mm, dl >= 3 ? { gloss: 0.55 } : {}); R.draw(ve.f, Mm, { unlit: true }); R.draw(ve.b, Mm, { unlit: true });
+    R.draw(ve.m, Mm, dl >= 3 ? { mat: 4 } : {}); R.draw(ve.f, Mm, { unlit: true }); R.draw(ve.b, Mm, { unlit: true });
     if (night) { R.sprite(M.spr, x - 0.65, 0.5, z - ve.len / 2 - 0.1, 1.2, SPR.flash, { add: true, tint: [1, 0.95, 0.85, 1] }); R.sprite(M.spr, x + 0.65, 0.5, z - ve.len / 2 - 0.1, 1.2, SPR.flash, { add: true, tint: [1, 0.95, 0.85, 1] }); R.sprite(M.spr, x, 0.55, z + ve.len / 2 + 0.1, 0.9, SPR.flash, { add: true, alpha: 0.7, tint: [1, 0.15, 0.1, 1] }); }
   }
   // fotgängare på båda trottoarerna, åt båda hållen
@@ -267,28 +298,35 @@ export function drawCity(w, h, o) {
     if (sx > 0 && Math.abs(x - pos.x) < 0.8 && Math.abs(z - pos.z) < 1.2) continue;
     if (Math.hypot(x - eye[0], z - eye[2]) < 1.6) continue;   // inte rakt genom kameran
     const ry = dir > 0 ? 0 : Math.PI, pp = (k * 2.1 + sp * t) / 0.7 * Math.PI, c2 = Math.cos(ry), s3 = Math.sin(ry), cl = CLOTH[k % CLOTH.length], pa = PANTS[(k * 3) % PANTS.length];
-    for (const sd of [-1, 1]) R.draw(P.leg, model(x + 0.09 * sd * c2, 0.9, z - 0.09 * sd * s3, ry, 1, Math.sin(pp) * 0.38 * sd), { tint: [...pa, 0.9] });
+    for (const sd of [-1, 1]) R.draw(P.leg, model(x + 0.09 * sd * c2, 0.9, z - 0.09 * sd * s3, ry, 1, Math.sin(pp) * 0.38 * sd), { tint: [...pa, 0.9], mat: 2 });
     const yb = Math.abs(Math.cos(pp)) * 0.025;
-    R.draw(P.body, model(x, yb, z, ry), { tint: [...cl, 0.88] }); R.draw(P.head, model(x, yb, z, ry), { tint: [...SKIN[k % SKIN.length], 0.85] }); R.draw(P.hair, model(x, yb, z, ry), { tint: [...HAIR[(k * 7) % HAIR.length], 0.95] });
+    R.draw(P.body, model(x, yb, z, ry), { tint: [...cl, 0.88], mat: 2 }); R.draw(P.head, model(x, yb, z, ry), { tint: [...SKIN[k % SKIN.length], 0.85], mat: 1 }); R.draw(P.hair, model(x, yb, z, ry), { tint: [...HAIR[(k * 7) % HAIR.length], 0.95], mat: 3 });
     if (dl >= 1) R.draw(P.face, model(x, yb, z, ry)); if (dl >= 2 && k % 4 === 1) R.draw(P.bag, model(x, yb, z, ry));
   }
-  // personen: rock som pendlar, armar (höger håller kaffet), ben med knän, väska, huvudet vrids ibland
-  const cs = 1, sn = 0, sway = Math.sin(ph) * 0.03;
+  // personen: rock som pendlar, armar (höger håller kaffet), ben med knän, väska, andning, huvudet vrids ibland,
+  // ögonen flackar (saccader) och blinkar
+  const cs = 1, sway = Math.sin(ph) * 0.03, breath = Math.sin(t * 1.7) * 0.004, SKN = { mat: 1 }, CL = { mat: 2 };
   for (const side of [-1, 1]) {
     const sw = Math.sin(ph) * 0.4 * side, bend = 0.1 + 0.7 * Math.max(0, Math.cos(ph) * side), hip = [pos.x + 0.09 * side * cs, 0.93 + bob, pos.z];
-    R.draw(HE.thigh, model(hip[0], hip[1], hip[2], H, 1, -sw));
-    const kz = -0.46 * Math.sin(-sw), ky = -0.46 * Math.cos(-sw);
-    R.draw(HE.shin, model(hip[0], hip[1] + ky, hip[2] + kz, H, 1, -sw + bend));
-    const shp = [pos.x + 0.22 * side, 1.4 + bob, pos.z], aSw = side > 0 ? -0.25 : -sw * 0.7, ea = side > 0 ? -1.25 : -0.25 + Math.max(0, -sw) * 0.4;
-    R.draw(HE.arm, model(shp[0], shp[1], shp[2], H, 1, aSw));
-    const ez = -0.3 * Math.sin(aSw), ey = -0.3 * Math.cos(aSw), el2 = [shp[0], shp[1] + ey, shp[2] + ez];
-    R.draw(HE.fore, model(el2[0], el2[1], el2[2], H, 1, ea));
+    R.draw(HE.thigh, model(hip[0], hip[1], hip[2], H, 1, -sw), CL);
+    const kz = -0.46 * Math.sin(-sw), ky = -0.46 * Math.cos(-sw), Ms = model(hip[0], hip[1] + ky, hip[2] + kz, H, 1, -sw + bend);
+    R.draw(HE.shin, Ms, CL); R.draw(HE.shoe, Ms);
+    const shp = [pos.x + 0.22 * side, 1.4 + bob + breath, pos.z], aSw = side > 0 ? -0.25 : -sw * 0.7, ea = side > 0 ? -1.25 : -0.25 + Math.max(0, -sw) * 0.4;
+    R.draw(HE.arm, model(shp[0], shp[1], shp[2], H, 1, aSw), CL);
+    const ez = -0.3 * Math.sin(aSw), ey = -0.3 * Math.cos(aSw), el2 = [shp[0], shp[1] + ey, shp[2] + ez], Mf = model(el2[0], el2[1], el2[2], H, 1, ea);
+    R.draw(HE.fore, Mf, CL); R.draw(HE.hand, Mf, SKN);
     if (side > 0) { const hz = el2[2] - 0.33 * Math.sin(ea), hy = el2[1] - 0.33 * Math.cos(ea); R.draw(HE.cup, model(el2[0], hy - 0.02, hz + 0.02, H)); }
   }
-  R.draw(HE.body, model(pos.x, bob - 0.01, pos.z, H + sway));
-  R.draw(HE.coat, model(pos.x, 0.93 + bob, pos.z, H + sway, 1, Math.sin(ph * 2) * 0.03 - 0.04));
-  if (dl >= 1) R.draw(HE.bag, model(pos.x, bob - 0.01, pos.z, H + sway));
-  R.draw(HE.head, model(pos.x, bob - 0.01, pos.z, H + sway * 2 + Math.sin(t * 0.35) * 0.25));
+  const Mb = model(pos.x, bob - 0.01 + breath, pos.z, H + sway);
+  R.draw(HE.body, Mb, CL); R.draw(HE.neck, Mb, SKN);
+  R.draw(HE.coat, model(pos.x, 0.93 + bob, pos.z, H + sway, 1, Math.sin(ph * 2) * 0.03 - 0.04), CL);
+  if (dl >= 1) R.draw(HE.bag, Mb);
+  const hy0 = H + sway * 2 + Math.sin(t * 0.35) * 0.25, Mh = model(pos.x, bob - 0.01 + breath, pos.z, hy0);
+  R.draw(HE.head, Mh, SKN); R.draw(HE.hair, Mh, { mat: 3 }); R.draw(HE.brow, Mh, { mat: 3 }); R.draw(HE.eyes, Mh, { mat: 5 });
+  const sk = Math.floor(t / 0.9), sacc = (hash(sk) % 100 / 100 - 0.5) * 0.5, sacp = (hash(sk + 7) % 100 / 100 - 0.5) * 0.25, blink = (t % 3.7) < 0.12 || (t % 11.3) < 0.1;
+  const ch = Math.cos(hy0), shh = Math.sin(hy0);
+  for (const [ex, ey2, ez2] of EYE) R.draw(HE.iris, model(pos.x + ex * ch + ez2 * shh, ey2 + bob - 0.01 + breath, pos.z - ex * shh + ez2 * ch, hy0 + sacc, 1, sacp), { mat: 5 });
+  if (blink) R.draw(HE.lid, Mh, SKN);
   if (dl >= 1) { const bp = (t % 4) / 4; if (bp < 0.4) { const k2 = bp / 0.4; R.sprite(M.spr, pos.x + 0.06, 1.62 + k2 * 0.12, pos.z + 0.15 + k2 * 0.35, 0.08 + k2 * 0.25, SPR.smoke, { alpha: 0.25 * (1 - k2) }); } }   // ånga från kaffet
   // ånga ur brunnarna och skorstenarna (fler och tätare ju högre nivå)
   const np = [2, 3, 5, 7, 10][dl];

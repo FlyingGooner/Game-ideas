@@ -9,7 +9,7 @@ import { STALFRONT } from '../stalfront/index.js';
 import { BLIXTBANA } from '../blixtbana/index.js';
 import { el, rotated } from '../../ui.js';
 import { ensure as ensureS, drawSoldier, walkAt } from './soldier.js';
-import { ensureCity, drawCity } from './metro.js';
+import { ensureCity, drawCity, shotAt } from './metro.js';
 
 const SOLDAT = { preview: null }, STAD = { preview: null };
 const SCENES = [['Byn', SOLDAT], ['Storstaden', STAD], ['Neo-Tuna', BLIXTBANA], ['Stålfront', STALFRONT]];
@@ -40,19 +40,22 @@ function preview(ctx, w, h, t, api) {
 function start(api) {
   const root = api.root, keep = gfx.gen;
   ensureS(api.canvas);
-  let tod = api.opt('tod', api.opt('night', 0) === 1 ? 2 : 0), resK = api.opt('res', 0) / 100, d0 = 0, cam = { yaw: 0.35, pitch: 0.08, dist: 3.4 }, camH = null, lastT = 0;
+  let dir = api.opt('dir', 0) === 1, tod = api.opt('tod', api.opt('night', 0) === 1 ? 2 : 0), resK = api.opt('res', 0) / 100, d0 = 0, cam = { yaw: 0.35, pitch: 0.08, dist: 3.4 }, camH = null, lastT = 0;
   let scene = Math.min(SCENES.length - 1, api.opt('scene', 0)), gen = gens().includes(keep) ? keep : 'gen6', times = [], tPrev = 0, hudT = 0, run = null, results = null, size = [0, 0];
+  const lt = el('div', { class: 'td-lt' }, el('b', { 'data-no-tr': '', text: 'Alex Berg' }), el('span', { text: 'På väg till jobbet' })), bug = el('div', { class: 'td-bug', 'data-no-tr': '', text: 'TEKNIKLABBET' });
   const touch = el('div', { class: 'td-touch' }), hud = el('div', { class: 'td-hud', 'data-no-tr': '' }), panel = el('div', { class: 'td-bar' }), res = el('div', { class: 'bl-panel td-res' });
-  res.hidden = true; root.replaceChildren(touch, hud, panel, res);
+  res.hidden = true; root.replaceChildren(touch, lt, bug, hud, panel, res);
   const chip = (act, v, label, on) => el('button', { type: 'button', class: 'chip' + (on ? ' on' : ''), 'data-td': act, 'data-v': String(v), 'aria-pressed': String(!!on), text: label });
   // knapparna i grupper med rubrik (0.3.28, användaren: "kategoriseras så man förstår vad 50 och 100 % betyder"); kan döljas
   let barOff = false;
   const grp = (label, ...kids) => el('div', { class: 'td-grp' }, el('span', { class: 'td-lbl', text: label }), el('div', { class: 'td-chips' }, ...kids));
   function bar() {
+    root.classList.toggle('td-baron', !barOff);
     if (barOff) { panel.replaceChildren(el('button', { type: 'button', class: 'chip td-show', 'data-td': 'show', text: 'Visa inställningar' })); panel.hidden = !!run; return; }
     panel.replaceChildren(
       grp('Scen', ...SCENES.map(([n], i) => chip('scene', i, n, i === scene))),
       ...(scene <= 1 ? [grp('Tid på dygnet', ...(scene === 0 ? [[0, 'Dag'], [2, 'Natt']] : TODS).map(([k, l]) => chip('tod', k, l, scene === 0 ? (k === 2) === (tod === 2) : k === tod)))] : []),
+      ...(scene === 1 ? [grp('Kamera', chip('dir', 0, 'Följ', !dir), chip('dir', 1, 'Regi', dir))] : []),
       grp('Konsolgeneration', ...gens().map((g) => chip('gen', g, NAME[g], g === gen))),
       grp('Upplösning (andel av skärmens pixlar)', ...RES.map(([k, l]) => chip('res', k, l, k === resK))),
       grp('Mer', el('button', { type: 'button', class: 'chip td-run', 'data-td': 'bench', text: 'Kör benchmark' }), el('button', { type: 'button', class: 'chip', 'data-td': 'hide', text: 'Dölj' }), el('button', { type: 'button', class: 'chip', 'data-td': 'exit', text: 'Till menyn' })));
@@ -85,6 +88,7 @@ function start(api) {
     if (a === 'exit') api.exit();
     else if (a === 'scene') { scene = Number(b.dataset.v); api.setOpt('scene', scene); times = []; bar(); }
     else if (a === 'gen') { setGen(b.dataset.v); bar(); }
+    else if (a === 'dir') { dir = b.dataset.v === '1'; api.setOpt('dir', dir ? 1 : 0); bar(); }
     else if (a === 'tod') { tod = Number(b.dataset.v); api.setOpt('tod', tod); times = []; bar(); }
     else if (a === 'res') { resK = Number(b.dataset.v); api.setOpt('res', Math.round(resK * 100)); times = []; bar(); }
     else if (a === 'bench') { run0 = { gen, scene }; cam = { yaw: 0.35, pitch: 0.08, dist: 3.4 }; run = { i: 0, out: [], id: Date.now() % 1e6 }; res.hidden = true; api.uncap(true); benchNext(); bar(); }
@@ -119,8 +123,10 @@ function start(api) {
         camH = camH == null ? H : camH + Math.atan2(Math.sin(H - camH), Math.cos(H - camH)) * Math.min(1, dt * 2.5);
         drawSoldier(W, H0(), { d: bd, t, night: tod === 2, cam, camH });
       } else if (scene === 1) {
-        if (ensureCity(api.canvas)) drawCity(W, H0(), { d: run ? (t - run.t0) * 1.45 : d0, t, tod, cam });
+        if (ensureCity(api.canvas)) drawCity(W, H0(), { d: run ? (t - run.t0) * 1.45 : d0, t, tod, cam, dir: dir && !run });
       } else SCENES[scene][1].preview(NOCTX, W, H0(), t, { canvas: api.canvas, bench: run ? run.id * 10 + run.i : 0 });
+      const shot = scene === 1 && dir && !run ? shotAt(t) : null, onLt = !!shot && (shot.i === 1 || shot.i === 2) && shot.u > 0.12 && shot.u < 0.8;
+      if (lt.classList.contains('on') !== onLt) lt.classList.toggle('on', onLt); bug.hidden = !(scene === 1 && dir && !run);
       if (run && t - run.t0 >= WARM + SECS) { const s = stats(run.times); run.out.push({ scene: SCENES[scene][0] + (scene <= 1 ? ' · ' + (scene === 0 ? (tod === 2 ? 'natt' : 'dag') : TODS.find(([k]) => k === tod)[1].toLowerCase()) : ''), gen, avg: s.avg, low: s.low, w: W, h: Hh }); run.i++; benchNext(); }
       if (now - hudT > 250) {
         hudT = now; const s = stats(times.slice(-90));
