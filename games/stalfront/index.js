@@ -133,7 +133,7 @@ function drawWorld(v, s, w, h, t) {
   const k = v.camK ?? 0.4, sh = v.shake * 1.5, cam = sh ? { ...v.cam, eye: v.cam.eye.map((c) => c + (Math.random() - 0.5) * sh) } : v.cam;
   look(R, { sun: 1, wet: 0.45 });
   const vp = R.frame(w, h, cam, FOG, [36 + 26 * k, 125 + 60 * k]);   // tät, mörk dimma (men så att staden känns stor)
-  if (R.style !== 'gen5') R.lights(pointLights(v, s, t));
+  R.lights(pointLights(v, s, t));   // Retro: per hörn, annars per pixel
   R.draw(M.sky, model(v.cam.eye[0], 0, v.cam.eye[2]), { unlit: true, nofog: true });
   R.draw(M.ground, model());
   R.draw(M.lights, model(), { unlit: true });
@@ -337,7 +337,7 @@ function start(api) {
     panel.hidden = false;
     panel.replaceChildren(...[el('h2', { class: 'sf-logo', text: 'STÅLFRONT' }),
       el('details', { class: 'sf-how' }, el('summary', { text: 'Så spelar du' }), el('ul', { class: 'sf-rules' },
-        el('li', { text: 'Joysticken till vänster: åt sidan svänger, upp kör fram och ner backar. Roboten skjuter själv.' }),
+        el('li', { text: 'Joysticken till vänster: roboten går dit du drar – höger går åt höger, upp går uppåt på skärmen. Kameran står still. Roboten skjuter själv.' }),
         el('li', { text: 'Svep på skärmen: upp och ner ändrar kamerans vinkel, åt sidan ser du dig omkring.' }),
         el('li', { text: 'Du vinner när en av dina stridsvagnar kör in i fiendens bas uppe på kartan.' }),
         el('li', { text: 'Köp stridsvagnar (kör längs vägarna mot fienden) och drönare (vaktar din bas). Poäng får du genom att förstöra fiender.' }),
@@ -371,7 +371,7 @@ function start(api) {
   function resume(o) {
     const r = G.restore(o); if (!r) { api.clearMatch(); return false; }
     s = r; v = newView(); phase = 'play'; setFireIcons(); endShown = false; panel.hidden = true;
-    const m = s.mech[0].dead > 0 ? G.HQ[0] : s.mech[0]; v.cam = null; follow(v, m.x, m.z, 1, camK, s.mech[0].dead > 0 ? Math.PI : s.mech[0].ry);
+    const m = s.mech[0].dead > 0 ? G.HQ[0] : s.mech[0]; v.cam = null; follow(v, m.x, m.z, 1, camK, Math.PI);
     return true;
   }
   function end() {
@@ -444,7 +444,16 @@ function start(api) {
     // styrkorset och tangentbordet; styrkänsligheten avgör hur snabbt roboten svänger
     const k = sensK();
     let turn = 0, thrust = 0;
-    if (joy) { turn = joy.dx; thrust = -joy.dy; }
+    // joysticken styr dit man drar, sett från kameran (som i början): höger = roboten går åt höger på skärmen.
+    // Roboten vänder sig mot riktningen och går när den pekar ditåt; kameran vrider sig inte (0.3.22, användaren).
+    if (joy && s && !(s.mech[0].dead > 0)) {
+      const yaw = (v.yaw ?? Math.PI) + (v.look || 0), fx = Math.sin(yaw), fz = Math.cos(yaw), mag = Math.min(1, Math.hypot(joy.dx, joy.dy));
+      if (mag > 0.05) {
+        const wx = -fz * joy.dx - fx * joy.dy, wz = fx * joy.dx - fz * joy.dy, m = s.mech[0];
+        const diff = Math.atan2(Math.sin(Math.atan2(wx, wz) - m.ry), Math.cos(Math.atan2(wx, wz) - m.ry));
+        return { turn: Math.max(-1.6, Math.min(1.6, -diff * 4 * k)), thrust: mag * Math.max(0, Math.cos(diff)) ** 2 };
+      }
+    }
     if (keys.has('a') || keys.has('arrowleft')) turn -= 1; if (keys.has('d') || keys.has('arrowright')) turn += 1;
     turn = Math.max(-1, Math.min(1, turn)) * k;
     if (keys.has('w') || keys.has('arrowup')) thrust += 1; if (keys.has('s') || keys.has('arrowdown')) thrust -= 1;
@@ -587,7 +596,7 @@ function start(api) {
       if (msgT > 0 && (msgT -= dt) <= 0) msg.classList.remove('show');
       const m = s.mech[0], at = m.dead > 0 ? G.HQ[0] : m;
       if (!pinch && v.look) { v.lookHold = (v.lookHold || 0) - dt; if (v.lookHold <= 0) { v.look *= Math.max(0, 1 - dt * 2.5); if (Math.abs(v.look) < 0.01) v.look = 0; } }   // glider tillbaka bakom roboten
-      follow(v, at.x, at.z, dt, camK, m.dead > 0 ? Math.PI : m.ry);
+      follow(v, at.x, at.z, dt, camK, Math.PI);   // kameran står still i riktning mot fienden (joysticken styr i skärmens riktningar)
     },
     draw(w, h, t, px) {
       const vp = drawWorld(v, s, Math.max(1, Math.round(w * px)), Math.max(1, Math.round(h * px)), t);

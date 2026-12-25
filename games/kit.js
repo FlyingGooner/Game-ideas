@@ -28,7 +28,6 @@ export function look(R, o = {}) {
 }
 // Punktljus [[x, y, z, räckvidd, r, g, b], …]: de närmaste punkten at väljs, så många som grafiknivån orkar (8/16/24).
 export function lights(R, list, at) {
-  if (R.style === 'gen5') return;
   const d = (l) => Math.hypot(l[0] - at[0], l[2] - at[2]) - l[3] * 0.5;
   R.lights(list.slice().sort((a, b) => d(a) - d(b)).slice(0, R.maxLights || 8));
 }

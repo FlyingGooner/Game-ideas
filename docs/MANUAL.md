@@ -7,7 +7,7 @@
 
 ## Stålfront
 - Du vinner när en av dina stridsvagnar kör in i fiendens bas uppe på kartan. Fienden vinner om en av deras kör in i din.
-- Spelet spelas med telefonen vågrätt. Är skärmrotationen låst vrids appen själv – lägg bara ner telefonen. Joysticken nere till vänster: åt sidan svänger roboten, uppåt kör den framåt och nedåt backar den – ju längre ut, desto mer. Tangentbord: A/D eller ← → svänger, W/S eller ↑ ↓ kör fram och bak.
+- Spelet spelas med telefonen vågrätt. Är skärmrotationen låst vrids appen själv – lägg bara ner telefonen. Joysticken nere till vänster: roboten går dit du drar, sett på skärmen (höger = åt höger, upp = uppåt mot fienden) – ju längre ut, desto fortare. Kameran står still. Tangentbord: A/D eller ← → svänger, W/S eller ↑ ↓ kör fram och bak.
 - Roboten låser på fiender som är framför den (röd laser och gröna hörn) och skjuter själv med kanonen. Tungt vapen och special avfyras med knapparna nere till höger (Q och E). Utan mål går det tunga vapnet rakt fram.
 - Välj karta före matchen: Centrum (två floder och en platta), Hamnen (bred hamnbassäng – bra för svävaren), Raffinaderiet (gasventiler som flammar upp), Viadukten (hög viadukt och terrasser – bra för den gående) eller Gränderna (minst och tätast). Efter matchen byter du med Byt karta.
 - ⇄ växlar mellan gående och svävande. Gående tar sig upp på plattor via ramperna men inte över vatten (bara broarna). Svävande är snabb, glider och åker över vatten men kommer inte upp på plattor.

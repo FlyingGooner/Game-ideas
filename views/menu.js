@@ -27,7 +27,7 @@ function settings() {
   return [el('h2', { class: 'sheet-title', text: 'Inställningar' }),
     el('section', { class: 'card' }, el('h2', { text: 'Grafik' }),
       // Tydliga grafiknivåer (0.3.20, användaren): namn, vad den är gjord för och bara den valda beskrivs
-      chips('Grafiknivå', 'gen', s.gen, [['gen5', 'Retro (PS1)'], ['gen6', 'Klassisk (PS2)'], ['gen7', 'HD'], ...(hasWebGL2() ? [['gen8', 'Hög · 30 bilder/s'], ['gen9', 'Mobil max · 60 bilder/s']] : [])]),
+      chips('Grafiknivå', 'gen', s.gen, [['gen5', 'Retro (PS1)'], ['gen6', 'Klassisk (PS2)'], ['gen7', 'HD'], ...(hasWebGL2() ? [['gen8', 'Hög · 30 bilder/s'], ['gen9', 'Mobil max · 30 bilder/s']] : [])]),
       el('p', { class: 'muted small', text: GEN_INFO[s.gen] || GEN_INFO.gen6 }),
       hasWebGL2() ? null : el('p', { class: 'muted small', text: 'Hög och Mobil max kräver WebGL 2, som den här webbläsaren saknar.' }),
       chips('Bilder/s', 'fps', s.fps, [[30, '30'], [60, '60'], [0, 'Obegränsad']]),
@@ -55,19 +55,19 @@ function pause(k) {
     el('p', { class: 'muted small', text: 'Avslutar du räknas matchen inte.' })];
 }
 const GEN_NAME = { gen5: 'Retro', gen6: 'Klassisk', gen7: 'HD', gen8: 'Hög', gen9: 'Mobil max' };
-const GEN_INFO = {
-  gen5: 'Retro (5:e generationen, PS1-stil): kantiga pixlar, darrande hörn och 15-bitars färger. Lättast – går på alla telefoner.',
-  gen6: 'Klassisk (6:e generationen, PS2-stil): ljus per pixel från bränder och lampor, glans, mjuka texturer och glöd. Förval.',
-  gen7: 'HD (7:e generationen): som Klassisk i telefonens fulla upplösning och med längre sikt.',
-  gen8: 'Hög (8:e generationen, WebGL 2): mjuka skuggor, 16 ljus, våta speglande ytor, kantutjämning (MSAA), PBR och SSAO. Gjord för en Tensor G1 (Pixel 6) i 30 bilder/s – väljer 30.',
-  gen9: 'Mobil max (WebGL 2): det mesta en telefon klarar – skuggkarta 4096², 24 ljus, speglingar i full upplösning, fler prov för SSAO och bredare glöd. Gjord för en Snapdragon 8 Gen 5 i 60 bilder/s – väljer 60.',
+const GEN_INFO = {   // varje nivå maxad för sin tid och hårdvara i 30 bilder/s (0.3.22)
+  gen5: 'Retro (5:e generationen, PS1-stil): kantiga pixlar, darrande hörn, 15-bitars färger och färgade ljus per hörn. Lättast – går på alla telefoner.',
+  gen6: 'Klassisk (6:e generationen, PS2-stil): ljus per pixel från bränder och lampor, glans, speglande blöta ytor, mjuka texturer och glöd.',
+  gen7: 'HD (7:e generationen): telefonens fulla upplösning, skuggor från ljuset, skuggning i hörn (SSAO), kantutjämning och längre sikt.',
+  gen8: 'Hög (8:e generationen): mjuka skuggor, 16 ljus, fysikaliska material (PBR), speglingar, MSAA och SSAO. Maxad för en Tensor G1 (Pixel 6) i 30 bilder/s.',
+  gen9: 'Mobil max: skuggkarta 4096² med 32 prov, 24 ljus, speglingar i full upplösning, SSAO med 20 prov, bredare glöd och tätare städer. Maxad för en Snapdragon 8 Gen 5 i 30 bilder/s.',
 };
 export function sheetBody(kind, k = {}) { return kind === 'pause' ? pause(k) : settings(); }
 const flip = (k) => (t, api) => { S.d.settings[k] = t.checked; save(S.d); api.render(); };
 export const ACTS = {
   sound: flip('sound'), music: flip('music'), intro: flip('intro'), crt: flip('crt'), meter: flip('meter'),
   fps: (t, api) => { S.d.settings.fps = Number(t.dataset.v); save(S.d); api.render(); },
-  gen: (t, api) => { S.d.settings.gen = t.dataset.v; if (t.dataset.v === 'gen8') S.d.settings.fps = 30; if (t.dataset.v === 'gen9') S.d.settings.fps = 60; save(S.d); api.render(); },   // Hög är gjord för 30 bilder/s, Mobil max för 60
+  gen: (t, api) => { S.d.settings.gen = t.dataset.v; if (t.dataset.v === 'gen8' || t.dataset.v === 'gen9') S.d.settings.fps = 30; save(S.d); api.render(); },   // Hög och Mobil max är maxade för 30 bilder/s
   res: (t, api) => { S.d.settings.res = t.dataset.v; save(S.d); api.render(); },
   settings2: (t, api) => { S.sheet2 = { kind: 'settings' }; api.render(); },
   lang: () => { if (self.I18N && self.I18N.setLang) self.I18N.setLang(self.I18N.lang() === 'en' ? 'sv' : 'en'); },

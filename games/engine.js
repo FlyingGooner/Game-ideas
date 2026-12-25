@@ -159,9 +159,19 @@ export const gfx = { gen: 'gen6' };
 // PS2: ljus per pixel med upp till 8 punktljus (bränder, explosioner …), högdagrar på metall och våt asfalt,
 // perspektivriktiga och mjukt filtrerade texturer med finare detalj, dimma per pixel och ett glödpass (bloom) efteråt.
 // Texturkoordinaterna räknas från modellens egna koordinater (plant efter ytans riktning), så att inga uv behövs.
+// Nivåerna som använder WebGL 2-kedjan (0.3.22, användaren: "maximera alla nivåer på ett realistiskt sätt vid 30 fps"):
+// HD = 7:e generationens tricks (skuggkarta, SSAO, 2 × MSAA, Blinn-Phong), Hög = Tensor G1 i 30 bilder/s, Mobil max = Snapdragon 8 Gen 5 i 30 bilder/s.
+// shadow = skuggkartans sida, E = halva lådan (m), pcf = prov, ao = prov och upplösning (1 = halv, 2 = fjärdedel), ssr = steg (0 = av),
+// ssrRes 0 = full upplösning, msaa = prov, bloom 1 = halv upplösning, lights = punktljus.
+const TIER = {
+  gen7: { pbr: 0, shadow: 1024, E: 48, pcf: 8, ao: 8, aoRes: 2, ssr: 0, ssrG: 1, ssrRes: 1, msaa: 2, bloom: 2, lights: 12 },
+  gen8: { pbr: 1, shadow: 2048, E: 56, pcf: 16, ao: 12, aoRes: 1, ssr: 28, ssrG: 1.11, ssrRes: 1, msaa: 4, bloom: 2, lights: 16 },
+  gen9: { pbr: 1, shadow: 4096, E: 80, pcf: 32, ao: 20, aoRes: 1, ssr: 64, ssrG: 1.05, ssrRes: 0, msaa: 4, bloom: 1, lights: 24 },
+};
 const NL = 24;   // punktljus (spelen skickar högst R.maxLights: 24 i Mobil max, 16 i gen 8, annars 8)
 const VS = `attribute vec3 aP; attribute vec3 aN; attribute vec3 aC; attribute float aT;
 uniform mat4 uVP; uniform mat4 uM; uniform vec2 uSnap; uniform vec3 uSun; uniform vec3 uEye; uniform vec2 uFog; uniform float uUnlit; uniform vec4 uTint; uniform float uTS; uniform float uFrame; uniform float uPS2;
+uniform vec4 uLP[${NL}]; uniform vec3 uLC[${NL}];
 varying vec3 vC; varying float vF; varying vec3 vUV; varying float vT; varying vec3 vW; varying vec3 vN; varying vec4 vTint; varying float vUnlit;
 void main() {
   vec4 w = uM * vec4(aP, 1.0); vec4 p = uVP * w;
@@ -170,7 +180,9 @@ void main() {
   vec3 n = normalize((uM * vec4(aN, 0.0)).xyz);
   vW = w.xyz; vN = n; vTint = uTint; vUnlit = uUnlit;
   float l = mix(0.42 + 0.78 * max(dot(n, uSun), 0.0), 1.0, uUnlit);
-  vC = uPS2 > 0.5 ? aC : mix(aC * l, uTint.rgb, uTint.a);
+  vec3 pl = vec3(0.0);   // Retro: färgade punktljus per hörn, som PS1-spelen (0.3.22; de 8 närmaste)
+  if (uPS2 < 0.5 && uUnlit < 0.5) for (int i = 0; i < 8; i++) { vec3 L = uLP[i].xyz - w.xyz; float d = length(L), r = uLP[i].w; if (r <= 0.0 || d >= r) continue; float at = 1.0 - d / r; pl += uLC[i] * at * at * (max(dot(n, L / d), 0.0) * 0.8 + 0.2); }
+  vC = uPS2 > 0.5 ? aC : mix(aC * (l + pl * 1.2), uTint.rgb, uTint.a);
   vF = clamp((distance(w.xyz, uEye) - uFog.x) / (uFog.y - uFog.x), 0.0, 1.0);
   vec2 uv = vec2(0.0); vT = 0.0;
   if (aT > 99.5) { uv = vec2(aP.x + 0.5, 0.5 - aP.y); vT = uFrame + 1.0; }
@@ -188,7 +200,7 @@ precision mediump float;
 varying vec3 vC; varying float vF; varying vec3 vUV; varying float vT; varying vec3 vW; varying vec3 vN; varying vec4 vTint; varying float vUnlit;
 uniform vec3 uFogC; uniform float uA; uniform float uAdd; uniform float uSpr; uniform sampler2D uTex; uniform float uQ;
 uniform vec3 uSunF; uniform vec3 uCam; uniform vec2 uFogF; uniform vec4 uLP[${NL}]; uniform vec3 uLC[${NL}]; uniform vec3 uAmb;
-uniform float uG8; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uSTexel; uniform float uWet; uniform float uSunI; uniform float uGloss;
+uniform float uG8; uniform float uPBR; uniform float uPCF; uniform float uSSR; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uSTexel; uniform float uWet; uniform float uSunI; uniform float uGloss;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
 void main() {
@@ -209,48 +221,59 @@ void main() {
     }
   }
   if (uQ > 0.5 && uSpr < 0.5) {
-    if (vUnlit < 0.5 && uG8 > 0.5) {   // gen 8: PBR (GGX, Schlick, Smith) med skugga från solen (PCF 3×3)
-      vec3 n = normalize(vN), V = normalize(uCam - vW), base = c, F0 = mix(vec3(0.04), base, metal);
-      if (n.y > 0.7) { float wet = smoothstep(0.38, 0.62, vnoise(vW.xz * 0.11) * 0.7 + vnoise(vW.xz * 0.5) * 0.3); rough = mix(rough, mix(0.32, 0.06, wet), uWet); }
-      if (uGloss > 0.0) { rough = mix(rough, 0.03, uGloss); metal = 0.0; }   // o.gloss: vatten, svart glas   // våta ytor: pölar 0,05–0,35 i grovhet (0.3.18)
-      refl = clamp((1.0 - rough) * (1.0 - rough) * (n.y > 0.5 ? 1.0 : 0.45) + metal * 0.15, 0.0, 1.0);
-      float a2 = max(0.03, rough * rough); a2 *= a2; float NV = max(dot(n, V), 0.001), k = (rough + 1.0) * (rough + 1.0) / 8.0;
-      vec4 lp = uLVP * vec4(vW + n * 0.06, 1.0); vec3 sp = lp.xyz / lp.w * 0.5 + 0.5; float lit = 1.0;
-      if (sp.x > 0.0 && sp.x < 1.0 && sp.y > 0.0 && sp.y < 1.0 && sp.z < 1.0) {
-        float sh = 0.0;   // mjuka kanter: 16 prov i en Poisson-skiva (0.3.18, var 3 × 3)
-        vec2 PD[16]; PD[0] = vec2(-0.94, -0.40); PD[1] = vec2(0.95, -0.77); PD[2] = vec2(-0.09, -0.93); PD[3] = vec2(0.34, 0.29); PD[4] = vec2(-0.92, 0.46); PD[5] = vec2(-0.82, -0.88); PD[6] = vec2(-0.38, 0.28); PD[7] = vec2(0.97, 0.75); PD[8] = vec2(0.44, -0.28); PD[9] = vec2(0.53, 0.76); PD[10] = vec2(-0.25, -0.40); PD[11] = vec2(0.80, 0.15); PD[12] = vec2(-0.81, 0.02); PD[13] = vec2(0.20, -0.62); PD[14] = vec2(-0.26, 0.82); PD[15] = vec2(0.04, 0.02);
-        for (int i = 0; i < 16; i++) sh += sp.z - 0.0012 > texture2D(uShadow, sp.xy + PD[i] * 1.8 * uSTexel).r ? 1.0 : 0.0;
-        lit = 1.0 - sh / 16.0 * smoothstep(1.0, 0.85, max(abs(sp.x - 0.5), abs(sp.y - 0.5)) * 2.0);
-      }
-      vec3 col = base * mix(1.0, 0.6, metal) * mix(uAmb * 1.05, uAmb * 1.4, n.y * 0.5 + 0.5) + F0 * (uFogC * 1.5 + 0.06);   // omgivning: halvklot + reflektion av diset
-      for (int i = 0; i <= ${NL}; i++) {
-        vec3 L, Lc; float att = 1.0;
-        if (i == ${NL}) { L = uSunF; Lc = vec3(0.7, 0.62, 0.56) * lit * uSunI; }
-        else { L = uLP[i].xyz - vW; float d = length(L), r = uLP[i].w; if (r <= 0.0 || d >= r) continue; L /= d; att = 1.0 - d / r; att *= att; Lc = uLC[i] * 1.2; }
-        float NL2 = max(dot(n, L), 0.0); if (NL2 <= 0.0) continue;
-        vec3 H = normalize(L + V); float NH = max(dot(n, H), 0.0), dd = NH * NH * (a2 - 1.0) + 1.0, D = a2 / (3.14159 * dd * dd);
-        float G = NV / (NV * (1.0 - k) + k) * NL2 / (NL2 * (1.0 - k) + k); vec3 F = F0 + (1.0 - F0) * pow(1.0 - max(dot(H, V), 0.0), 5.0);
-        vec3 spec = D * G * F / (4.0 * NV * NL2 + 0.001);
-        col += ((1.0 - F) * mix(1.0, 0.35, metal) * base + spec) * Lc * (i == ${NL} ? NL2 : NL2 * 0.85 + 0.15) * att;
-      }
-      c = col;
-    } else if (vUnlit < 0.5) {
+    if (vUnlit < 0.5) {
       vec3 n = normalize(vN), V = normalize(uCam - vW), base = c;
-      vec3 light = uAmb + vec3(0.62, 0.56, 0.52) * max(dot(n, uSunF), 0.0), spec = vec3(0.0);
-      for (int i = 0; i < ${NL}; i++) {
-        vec3 L = uLP[i].xyz - vW; float d = length(L), r = uLP[i].w;
-        if (r <= 0.0 || d >= r) continue;
-        L /= d; float att = 1.0 - d / r; att *= att;
-        light += uLC[i] * att * (max(dot(n, L), 0.0) * 0.85 + 0.15);
-        spec += uLC[i] * att * pow(max(dot(n, normalize(L + V)), 0.0), 28.0);
+      if (n.y > 0.7) { float wet = smoothstep(0.38, 0.62, vnoise(vW.xz * 0.11) * 0.7 + vnoise(vW.xz * 0.5) * 0.3); rough = mix(rough, mix(0.32, 0.06, wet), uWet); shiny = max(shiny, (1.0 - rough) * uWet); }   // våta ytor: pölar 0,05–0,35 i grovhet
+      if (uGloss > 0.0) { rough = mix(rough, 0.03, uGloss); metal = 0.0; shiny = max(shiny, uGloss); }   // o.gloss: vatten, svart glas
+      float lit = 1.0;   // skugga från solen (HD, Hög, Mobil max): Poisson-skiva med 8–32 prov
+      if (uG8 > 0.5) {
+        vec4 lp = uLVP * vec4(vW + n * 0.06, 1.0); vec3 sp = lp.xyz / lp.w * 0.5 + 0.5;
+        if (sp.x > 0.0 && sp.x < 1.0 && sp.y > 0.0 && sp.y < 1.0 && sp.z < 1.0) {
+          vec2 PD[16]; PD[0] = vec2(-0.94, -0.40); PD[1] = vec2(0.95, -0.77); PD[2] = vec2(-0.09, -0.93); PD[3] = vec2(0.34, 0.29); PD[4] = vec2(-0.92, 0.46); PD[5] = vec2(-0.82, -0.88); PD[6] = vec2(-0.38, 0.28); PD[7] = vec2(0.97, 0.75); PD[8] = vec2(0.44, -0.28); PD[9] = vec2(0.53, 0.76); PD[10] = vec2(-0.25, -0.40); PD[11] = vec2(0.80, 0.15); PD[12] = vec2(-0.81, 0.02); PD[13] = vec2(0.20, -0.62); PD[14] = vec2(-0.26, 0.82); PD[15] = vec2(0.04, 0.02);
+          float sh = 0.0, np = 0.0;
+          for (int i = 0; i < 32; i++) {
+            if (float(i) >= uPCF) break;
+            vec2 o = i < 16 ? PD[i] : vec2(PD[i - 16].x - PD[i - 16].y, PD[i - 16].x + PD[i - 16].y) * 0.42;   // andra varvet: vriden och mindre
+            sh += sp.z - 0.0012 > texture2D(uShadow, sp.xy + o * 1.8 * uSTexel).r ? 1.0 : 0.0; np += 1.0;
+          }
+          lit = 1.0 - sh / max(np, 1.0) * smoothstep(1.0, 0.85, max(abs(sp.x - 0.5), abs(sp.y - 0.5)) * 2.0);
+        }
       }
-      spec += vec3(0.25, 0.22, 0.2) * pow(max(dot(n, normalize(uSunF + V)), 0.0), 40.0);
-      c = base * light + spec * shiny * 1.6;
+      if (uPBR > 0.5) {   // Hög och Mobil max: PBR (GGX, Schlick, Smith)
+        vec3 F0 = mix(vec3(0.04), base, metal);
+        refl = clamp((1.0 - rough) * (1.0 - rough) * (n.y > 0.5 ? 1.0 : 0.45) + metal * 0.15, 0.0, 1.0);
+        float a2 = max(0.03, rough * rough); a2 *= a2; float NV = max(dot(n, V), 0.001), k = (rough + 1.0) * (rough + 1.0) / 8.0;
+        vec3 col = base * mix(1.0, 0.6, metal) * mix(uAmb * 1.05, uAmb * 1.4, n.y * 0.5 + 0.5) + F0 * (uFogC * 1.5 + 0.06);   // omgivning: halvklot + reflektion av diset
+        for (int i = 0; i <= ${NL}; i++) {
+          vec3 L, Lc; float att = 1.0;
+          if (i == ${NL}) { L = uSunF; Lc = vec3(0.7, 0.62, 0.56) * lit * uSunI; }
+          else { L = uLP[i].xyz - vW; float d = length(L), r = uLP[i].w; if (r <= 0.0 || d >= r) continue; L /= d; att = 1.0 - d / r; att *= att; Lc = uLC[i] * 1.2; }
+          float NL2 = max(dot(n, L), 0.0); if (NL2 <= 0.0) continue;
+          vec3 H = normalize(L + V); float NH = max(dot(n, H), 0.0), dd = NH * NH * (a2 - 1.0) + 1.0, D = a2 / (3.14159 * dd * dd);
+          float G = NV / (NV * (1.0 - k) + k) * NL2 / (NL2 * (1.0 - k) + k); vec3 F = F0 + (1.0 - F0) * pow(1.0 - max(dot(H, V), 0.0), 5.0);
+          vec3 spec = D * G * F / (4.0 * NV * NL2 + 0.001);
+          col += ((1.0 - F) * mix(1.0, 0.35, metal) * base + spec) * Lc * (i == ${NL} ? NL2 : NL2 * 0.85 + 0.15) * att;
+        }
+        c = col;
+      } else {   // Klassisk och HD: Blinn-Phong per pixel, glans och en fejkad spegling av himlen/diset på blanka ytor
+        vec3 light = uAmb + vec3(0.62, 0.56, 0.52) * max(dot(n, uSunF), 0.0) * mix(0.45, 1.0, lit) * uSunI, spec = vec3(0.0);
+        for (int i = 0; i < ${NL}; i++) {
+          vec3 L = uLP[i].xyz - vW; float d = length(L), r = uLP[i].w;
+          if (r <= 0.0 || d >= r) continue;
+          L /= d; float att = 1.0 - d / r; att *= att;
+          light += uLC[i] * att * (max(dot(n, L), 0.0) * 0.85 + 0.15);
+          spec += uLC[i] * att * pow(max(dot(n, normalize(L + V)), 0.0), mix(12.0, 90.0, 1.0 - rough));
+        }
+        spec += vec3(0.25, 0.22, 0.2) * pow(max(dot(n, normalize(uSunF + V)), 0.0), 40.0) * lit * uSunI;
+        vec3 rv = reflect(-V, n); float fr = 0.2 + 0.8 * pow(1.0 - max(dot(n, V), 0.0), 3.0);
+        vec3 env = mix(uFogC * 1.3, uFogC * 2.2 + vec3(0.04, 0.05, 0.08), smoothstep(-0.1, 0.6, rv.y));   // miljöspegling (PS2-trick)
+        c = base * light + spec * shiny * 1.6 + env * shiny * fr * 0.5;
+      }
     }
     c = mix(c, vTint.rgb, vTint.a);
     float fz = clamp((distance(vW, uCam) - uFogF.x) / (uFogF.y - uFogF.x), 0.0, 1.0); fz = fz * fz * (3.0 - 2.0 * fz);
     c = uAdd > 0.5 ? c * (1.0 - fz) : mix(c, uFogC, fz);
-    gl_FragColor = vec4(c, uG8 > 0.5 && uA > 0.99 && uAdd < 0.5 ? refl * (1.0 - fz) : a);   // gen 8: alfa = hur blank ytan är (för speglingarna)
+    gl_FragColor = vec4(c, uSSR > 0.5 && uA > 0.99 && uAdd < 0.5 ? refl * (1.0 - fz) : a);   // gen 8: alfa = hur blank ytan är (för speglingarna)
     return;
   }
   float ff = uQ > 0.5 ? clamp((distance(vW, uCam) - uFogF.x) / (uFogF.y - uFogF.x), 0.0, 1.0) : vF;
@@ -346,7 +369,7 @@ export function createRenderer(canvas) {
   const link = (vs, fs, bind) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); if (bind) bind.forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; };
   const prog = link(VS, FS, ['aP', 'aN', 'aC', 'aT']);
   gl.useProgram(prog);
-  const U = {}; for (const n of ['uVP', 'uM', 'uSnap', 'uSun', 'uEye', 'uFog', 'uUnlit', 'uTint', 'uFogC', 'uA', 'uTS', 'uFrame', 'uAdd', 'uSpr', 'uTex', 'uPS2', 'uQ', 'uSunF', 'uCam', 'uFogF', 'uLP', 'uLC', 'uAmb', 'uG8', 'uShadow', 'uLVP', 'uSTexel', 'uWet', 'uSunI', 'uGloss']) U[n] = gl.getUniformLocation(prog, n);
+  const U = {}; for (const n of ['uVP', 'uM', 'uSnap', 'uSun', 'uEye', 'uFog', 'uUnlit', 'uTint', 'uFogC', 'uA', 'uTS', 'uFrame', 'uAdd', 'uSpr', 'uTex', 'uPS2', 'uQ', 'uSunF', 'uCam', 'uFogF', 'uLP', 'uLC', 'uAmb', 'uG8', 'uShadow', 'uLVP', 'uSTexel', 'uWet', 'uSunI', 'uGloss', 'uPBR', 'uPCF', 'uSSR']) U[n] = gl.getUniformLocation(prog, n);
   const A = ['aP', 'aN', 'aC', 'aT'].map((n) => gl.getAttribLocation(prog, n));
   const atlas = makeAtlas(), tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, atlas.w, atlas.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, atlas.data);
@@ -361,7 +384,7 @@ export function createRenderer(canvas) {
   gl.uniform1f(U.uWet, 0.5); gl.uniform1f(U.uSunI, 1);
   const sun = [0.45, 0.8, 0.4], sl = Math.hypot(...sun); gl.uniform3f(U.uSun, sun[0] / sl, sun[1] / sl, sun[2] / sl); gl.uniform3f(U.uSunF, sun[0] / sl, sun[1] / sl, sun[2] / sl);
   gl.uniform3f(U.uAmb, 0.36, 0.3, 0.3);
-  let vp = null, bound = null, fogNow = [30, 70], camR = [1, 0, 0], camU = [0, 1, 0], camF = [0, 0, 1], ps2 = false, hd = false, g8 = false, ultra = false, camNow = null, fovNow = 0.9;
+  let vp = null, bound = null, fogNow = [30, 70], camR = [1, 0, 0], camU = [0, 1, 0], camF = [0, 0, 1], ps2 = false, hd = false, g8 = false, q = null, camNow = null, fovNow = 0.9;
   // glödpasset: program, en fyrkant över hela skärmen och tre bildbuffertar (bilden, två små för suddet)
   let post = null, fb = null;
   const initPost = () => {
@@ -385,12 +408,12 @@ export function createRenderer(canvas) {
   };
   const freeFb = () => { if (!fb) return; for (const x of [fb.scene, fb.a, fb.b, fb.ao, fb.ao2, fb.ssr]) { if (!x) continue; gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); if (x.rb) gl.deleteRenderbuffer(x.rb); if (x.dt) gl.deleteTexture(x.dt); } if (fb.ms) { gl.deleteFramebuffer(fb.ms.f); gl.deleteRenderbuffer(fb.ms.c); gl.deleteRenderbuffer(fb.ms.d); } fb = null; };
   const ensureFb = (w, h) => {
-    if (fb && fb.w === w && fb.h === h && fb.g8 === g8 && fb.ultra === ultra) return fb.ok;
-    freeFb(); const bs = ultra ? 1 : 2, sw = Math.max(1, w >> bs), shh = Math.max(1, h >> bs);   // glöden i halv upplösning i Mobil max (mjukare, bredare)
-    fb = { w, h, g8, ultra, scene: target(w, h, true, g8), a: target(sw, shh), b: target(sw, shh) };
+    if (fb && fb.w === w && fb.h === h && fb.g8 === g8 && fb.q === q) return fb.ok;
+    freeFb(); const bs = q ? q.bloom : 2, sw = Math.max(1, w >> bs), shh = Math.max(1, h >> bs);   // glöden i halv upplösning i Mobil max (mjukare, bredare)
+    fb = { w, h, g8, q, scene: target(w, h, true, g8), a: target(sw, shh), b: target(sw, shh) };
     if (g8) {   // SSAO och speglingar i halv upplösning; scenen ritas med 4 × MSAA (skarpa kanter utan oskärpa) och löses upp i scene
-      const hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1); fb.ao = target(hw, hh); fb.ao2 = target(hw, hh); fb.ssr = ultra ? target(w, h) : target(hw, hh);   // Mobil max: speglingar i full upplösning
-      const ns = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 0);
+      const ar = q.aoRes, sr = q.ssr ? q.ssrRes : 3; fb.ao = target(Math.max(1, w >> ar), Math.max(1, h >> ar)); fb.ao2 = target(Math.max(1, w >> ar), Math.max(1, h >> ar)); fb.ssr = target(Math.max(1, w >> sr), Math.max(1, h >> sr));   // Mobil max: speglingar i full upplösning
+      const ns = Math.min(q.msaa, gl.getParameter(gl.MAX_SAMPLES) || 0);
       if (ns > 1) {
         const f = gl.createFramebuffer(), c = gl.createRenderbuffer(), d = gl.createRenderbuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
         gl.bindRenderbuffer(gl.RENDERBUFFER, c); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, ns, gl.RGBA8, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, c);
@@ -403,7 +426,7 @@ export function createRenderer(canvas) {
     gl.bindTexture(gl.TEXTURE_2D, tex);
     return fb.ok;
   };
-  let glowOn = false, caNow = 0;
+  let glowOn = false, caNow = 0, tier = 'gen5';
   // gen 8: skuggkartan (2048², djup), program för skugga, SSAO, sudd och slutbild; kastare sparas från förra bilden
   let G8 = null; const casters = [];
   const initG8 = () => {
@@ -426,7 +449,7 @@ export function createRenderer(canvas) {
   };
   // skuggpasset: solens vy i en låda (±46 m) runt kameran, med förra bildens kastare
   const shadowPass = (cam) => {
-    const t = cam.tgt, f = [cam.tgt[0] - cam.eye[0], 0, cam.tgt[2] - cam.eye[2]], fl = Math.hypot(f[0], f[2]) || 1, E = ultra ? 72 : 56;
+    const t = cam.tgt, f = [cam.tgt[0] - cam.eye[0], 0, cam.tgt[2] - cam.eye[2]], fl = Math.hypot(f[0], f[2]) || 1, E = q ? q.E : 56;
     const c = [t[0] + f[0] / fl * 18, 0, t[2] + f[2] / fl * 18], tx = 2 * E / G8.S; c[0] = Math.round(c[0] / tx) * tx; c[2] = Math.round(c[2] / tx) * tx;
     const sd = [sun[0] / sl, sun[1] / sl, sun[2] / sl], lv = lookAt([c[0] + sd[0] * 90, sd[1] * 90, c[2] + sd[2] * 90], c), lvp = mul(ortho(-E, E, -E, E, 10, 200), lv);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
@@ -446,25 +469,31 @@ export function createRenderer(canvas) {
     gl, canvas,
     // grafikgeneration: 'gen5' (32-bit, PS1-stil), 'gen6' (128-bit, PS2-stil) eller 'gen7' (HD: som gen6, ljusare skuggor; spelet ritar i högre upplösning)
     setStyle(st) {
-      const w8 = (st === 'gen8' || st === 'gen9') && initG8(), wu = w8 && st === 'gen9';
-      if (wu !== ultra) {   // Mobil max (Snapdragon 8 Gen 5, 60 bilder/s): skuggkarta 4096², fler ljus och prov
-        ultra = wu; freeFb(); const S = ultra ? 4096 : 2048; G8.S = S;
-        gl.bindTexture(gl.TEXTURE_2D, G8.st); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, S, S, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null); gl.bindTexture(gl.TEXTURE_2D, tex);
+      const want8 = TIER[st] && initG8() ? TIER[st] : null;   // HD, Hög och Mobil max: WebGL 2-kedjan (finns den inte blir HD som förut)
+      if (want8 !== q) {
+        q = want8; freeFb();
+        if (q) {
+          const S = q.shadow; if (G8.S !== S) { G8.S = S; gl.bindTexture(gl.TEXTURE_2D, G8.st); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, S, S, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null); gl.bindTexture(gl.TEXTURE_2D, tex); }
+          gl.uniform1f(U.uPBR, q.pbr); gl.uniform1f(U.uPCF, q.pcf); gl.uniform1f(U.uSSR, q.ssr ? 1 : 0);
+        } else { gl.uniform1f(U.uPBR, 0); gl.uniform1f(U.uSSR, 0); }
+        g8 = !!q; gl.uniform1f(U.uG8, g8 ? 1 : 0);
       }
-      if (w8 !== g8) { g8 = w8; gl.uniform1f(U.uG8, g8 ? 1 : 0); freeFb(); }
       hd = st === 'gen7' || st === 'gen8' || st === 'gen9'; gl.uniform3f(U.uAmb, hd ? 0.4 : 0.36, hd ? 0.33 : 0.3, hd ? 0.32 : 0.3);
+      tier = TIER[st] && !q ? 'gen7' : st;   // utan WebGL 2 blir Hög och Mobil max som HD
       const want = st === 'gen6' || hd;
       if (want === ps2) return;
       ps2 = want; texFilter(ps2 ? gl.LINEAR : gl.NEAREST); gl.uniform1f(U.uPS2, ps2 ? 1 : 0); gl.uniform1f(U.uQ, ps2 ? 1 : 0);
       if (!ps2) freeFb();
     },
-    get maxLights() { return ultra ? 24 : g8 ? 16 : 8; },
+    get maxLights() { return q ? q.lights : 8; },
+    // Detaljnivå 0–4 (Retro … Mobil max): spelen kan bygga tätare städer, mer regn och trafik på högre nivåer.
+    get detail() { return ['gen5', 'gen6', 'gen7', 'gen8', 'gen9'].indexOf(tier); },
     // Våta ytor (gen 8): 0 = torrt, 1 = blankt efter regn. Solens styrka 0–1 (Blixtbana: mulen natt, inget hårt solljus).
     setWet(x) { gl.uniform1f(U.uWet, Math.max(0, Math.min(1, x))); },
     setSun(x) { gl.uniform1f(U.uSunI, Math.max(0, Math.min(1, x))); },
     // Färgfransar ytterst i bilden (gen 8), 0–1: spelet skalar med farten och boost.
     speedFx(x) { caNow = Math.max(0, Math.min(1, x)); },
-    get style() { return ultra ? 'gen9' : g8 ? 'gen8' : hd ? 'gen7' : ps2 ? 'gen6' : 'gen5'; },
+    get style() { return tier; },
     // Punktljusen för bilden (PS2): [[x, y, z, räckvidd, r, g, b], …], högst 8 (de närmaste väljs av spelet).
     lights(list) {
       const P = new Float32Array(NL * 4), C = new Float32Array(NL * 3);
@@ -506,13 +535,13 @@ export function createRenderer(canvas) {
       if (g8) {   // SSAO från djupet (halv upplösning), sudd, sedan slutbilden med FXAA, AO och glöd
         const g = G8, quad = (q) => { gl.enableVertexAttribArray(q); gl.vertexAttribPointer(q, 2, gl.FLOAT, false, 0, 0); }, to = (dst) => { gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.f : null); gl.viewport(0, 0, dst ? dst.w : fb.w, dst ? dst.h : fb.h); };
         gl.useProgram(g.ao); quad(g.aoQ); to(fb.ao); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fb.scene.dt);
-        const ty = Math.tan(fovNow / 2); gl.uniform1i(g.aoD, 0); gl.uniform2f(g.aoPx, 1 / fb.ao.w, 1 / fb.ao.h); gl.uniform2f(g.aoNF, 0.8, 320); gl.uniform2f(g.aoTan, ty * fb.w / fb.h, ty); gl.uniform1i(g.aoN, ultra ? 16 : 12);
+        const ty = Math.tan(fovNow / 2); gl.uniform1i(g.aoD, 0); gl.uniform2f(g.aoPx, 1 / fb.ao.w, 1 / fb.ao.h); gl.uniform2f(g.aoNF, 0.8, 320); gl.uniform2f(g.aoTan, ty * fb.w / fb.h, ty); gl.uniform1i(g.aoN, q.ao);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
         gl.useProgram(g.bl); quad(g.blQ); gl.uniform1i(g.blS, 0);
         to(fb.ao2); gl.bindTexture(gl.TEXTURE_2D, fb.ao.t); gl.uniform2f(g.blDir, 1.5 / fb.ao.w, 0); gl.drawArrays(gl.TRIANGLES, 0, 6);
         to(fb.ao); gl.bindTexture(gl.TEXTURE_2D, fb.ao2.t); gl.uniform2f(g.blDir, 0, 1.5 / fb.ao.h); gl.drawArrays(gl.TRIANGLES, 0, 6);
         gl.useProgram(g.sr); quad(g.srQ); to(fb.ssr); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fb.scene.t); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fb.scene.dt);
-        gl.uniform1i(g.srD, 0); gl.uniform1i(g.srS, 1); gl.uniform2f(g.srPx, 1 / fb.ssr.w, 1 / fb.ssr.h); gl.uniform2f(g.srNF, 0.8, 320); gl.uniform2f(g.srTan, ty * fb.w / fb.h, ty); gl.uniform1i(g.srN, ultra ? 48 : 28); gl.uniform1f(g.srG, ultra ? 1.07 : 1.11); gl.drawArrays(gl.TRIANGLES, 0, 6);
+        gl.uniform1i(g.srD, 0); gl.uniform1i(g.srS, 1); gl.uniform2f(g.srPx, 1 / fb.ssr.w, 1 / fb.ssr.h); gl.uniform2f(g.srNF, 0.8, 320); gl.uniform2f(g.srTan, ty * fb.w / fb.h, ty); gl.uniform1i(g.srN, q.ssr); gl.uniform1f(g.srG, q.ssrG); if (q.ssr) gl.drawArrays(gl.TRIANGLES, 0, 6); else { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
         gl.useProgram(g.co); quad(g.coQ); to(null);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fb.scene.t); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fb.a.t); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, fb.ao.t); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, fb.ssr.t);
         gl.uniform1i(g.coS, 0); gl.uniform1i(g.coB, 1); gl.uniform1i(g.coAO, 3); gl.uniform1i(g.coR, 4); gl.uniform1f(g.coCA, caNow); gl.uniform2f(g.coPx, 1 / fb.w, 1 / fb.h);

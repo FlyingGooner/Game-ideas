@@ -78,13 +78,14 @@ function world(R, ti) {
   for (let i = 0; i < T.n; i++) { const k = key(T.X[i], T.Z[i]); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); }
   const clear = (x, z, rad) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const i of grid.get(`${Math.floor(x / cell) + a},${Math.floor(z / cell) + b}`) || []) if (Math.hypot(T.X[i] - x, T.Z[i] - z) < rad) return false; return true; };
   const blds = [];
-  for (let s = 0; s < T.L; s += 11) for (const sg of [1, -1]) {
+  for (let s = 0; s < T.L; s += R.detail >= 3 ? 9 : 11) for (const sg of [1, -1]) {
     if (r() < 0.25) continue;
     const w = 7 + r() * 9, dd = hw + 5 + w / 2 + r() * 10, p = B.at(T, s), x = p.x + p.rx * sg * dd, z = p.z + p.rz * sg * dd;
     if (blocked(dist, x, z, w) || !clear(x, z, w * 0.75 + hw + 3) || blds.some((b) => Math.abs(b.x - x) < (b.w + w) / 2 + 1 && Math.abs(b.z - z) < (b.w + w) / 2 + 1)) continue;
     blds.push({ x, z, w, h: 18 + r() * r() * 90 + p.y, face: Math.atan2(-p.rx * sg, -p.rz * sg) });
   }
-  for (let i = 0; i < 70; i++) {   // fler längre bort (stadens djup)
+  const far = 50 + 30 * Math.max(0, R.detail);   // fler hus längre bort på högre nivåer (tätare stad)
+  for (let i = 0; i < far; i++) {   // fler längre bort (stadens djup)
     const x = (r() - 0.5) * 720, z = (r() - 0.5) * 720, w = 10 + r() * 16;
     if (!blocked(dist, x, z, w) && clear(x, z, w + hw + 12) && !blds.some((b) => Math.abs(b.x - x) < (b.w + w) / 2 && Math.abs(b.z - z) < (b.w + w) / 2)) blds.push({ x, z, w, h: 30 + r() * 110 });
   }
@@ -103,7 +104,7 @@ function world(R, ti) {
   return { T, L, m, flick: up(m.flick), buoys: up(m.buoys), crowd: up(m.crowd), water: up(m.water), fogM: up(m.fogM), ground: R.upload(g), lights: R.upload(lights), wall: R.upload(wall), pads: R.upload(pads), pit: R.upload(pit), holo: R.upload(holo), sky: R.upload(sky), skyL: R.upload(skyL),
     signs: blds.filter((b) => b.face != null).slice(0, 40).map((b) => [b.x, 10, b.z]) };
 }
-function useWorld(ti) { if (!WORLD[ti]) WORLD[ti] = world(R, ti); return WORLD[ti]; }
+function useWorld(ti) { const k = ti * 8 + Math.max(0, R.detail); if (!WORLD[k]) WORLD[k] = world(R, ti); return WORLD[k]; }   // en stad per bana och detaljnivå
 
 /* ---------- Vyn: kamera, effekter, flygande trafik ---------- */
 function newView() {

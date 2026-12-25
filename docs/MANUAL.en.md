@@ -7,7 +7,7 @@
 
 ## Stålfront
 - You win when one of your tanks drives into the enemy base at the top of the map. The enemy wins if one of theirs drives into yours.
-- The game is played with the phone in landscape. If screen rotation is locked the app turns itself – just tilt the phone sideways. The joystick at the bottom left: sideways turns the mech, up drives forward and down reverses – the further out, the more. Keyboard: A/D or ← → turn, W/S or ↑ ↓ drive forward and back.
+- The game is played with the phone in landscape. If screen rotation is locked the app turns itself – just tilt the phone sideways. The joystick at the bottom left: the mech goes where you drag, as seen on screen (right = right, up = up towards the enemy) – the further out, the faster. The camera stays still. Keyboard: A/D or ← → turn, W/S or ↑ ↓ drive forward and back.
 - The mech locks on to enemies in front of it (red laser and green corners) and fires its gun by itself. Heavy and special weapons fire with the buttons at the bottom right (Q and E). Without a target the heavy weapon fires straight ahead.
 - Pick a map before the match: Centre (two rivers and a platform), Harbour (a wide harbour basin – good for hovering), Refinery (gas vents that flare up), Viaduct (a high viaduct and terraces – good for walking) or Alleys (smallest and densest). After the match, switch with Change map.
 - ⇄ switches between walking and hovering. Walking climbs onto platforms via the ramps but cannot cross water (only the bridges). Hovering is fast, drifts and crosses water but cannot climb platforms.
