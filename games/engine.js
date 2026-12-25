@@ -265,7 +265,7 @@ precision mediump float;
 varying vec3 vC; varying float vF; varying vec3 vUV; varying float vT; varying vec3 vW; varying vec3 vN; varying vec4 vTint; varying float vUnlit;
 uniform vec3 uFogC; uniform float uA; uniform float uAdd; uniform float uSpr; uniform sampler2D uTex; uniform float uQ;
 uniform vec3 uSunF; uniform vec3 uCam; uniform vec2 uFogF; uniform vec4 uLP[${NL}]; uniform vec3 uLC[${NL}]; uniform vec3 uAmb;
-uniform float uG8; uniform float uPBR; uniform float uPCF; uniform float uSSR; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uSTexel; uniform float uWet; uniform float uSunI; uniform float uGloss; uniform float uMat;
+uniform float uG8; uniform float uPBR; uniform float uPCF; uniform float uSSR; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uSTexel; uniform float uWet; uniform float uSunI; uniform float uGloss; uniform float uMat; uniform vec2 uCaus;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
 void main() {
@@ -343,6 +343,11 @@ void main() {
         vec3 rv = reflect(-V, n); float fr = 0.2 + 0.8 * pow(1.0 - max(dot(n, V), 0.0), 3.0);
         vec3 env = mix(uFogC * 1.3, uFogC * 2.2 + vec3(0.04, 0.05, 0.08), smoothstep(-0.1, 0.6, rv.y));   // miljöspegling (PS2-trick)
         c = base * light + spec * shiny * 1.6 + env * shiny * fr * 0.5;
+      }
+      if (uCaus.x > 0.0) {   // kaustik (0.3.34): ljusmönstret från vattenytan på allt som vetter uppåt under vatten
+        vec2 cp = vW.xz * 0.55 + vec2(vnoise(vW.xz * 0.35 + uCaus.y * 0.21), vnoise(vW.xz * 0.35 - uCaus.y * 0.17)) * 2.2;
+        float cv = 1.0 - abs(vnoise(cp + uCaus.y * 0.3) * 2.0 - 1.0), cw = 1.0 - abs(vnoise(cp * 1.9 - uCaus.y * 0.23) * 2.0 - 1.0);
+        c += base * vec3(0.75, 1.0, 0.95) * (pow(cv, 7.0) + pow(cw, 9.0) * 0.6) * uCaus.x * smoothstep(-0.3, 0.9, n.y) * mix(0.35, 1.0, lit);
       }
     }
     c = mix(c, vTint.rgb, vTint.a);
@@ -448,7 +453,7 @@ export function createRenderer(canvas) {
   const link = (vs, fs, bind) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); if (bind) bind.forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; };
   const prog = link(VS, FS, ['aP', 'aN', 'aC', 'aT']);
   gl.useProgram(prog);
-  const U = {}; for (const n of ['uVP', 'uM', 'uSnap', 'uSun', 'uEye', 'uFog', 'uUnlit', 'uTint', 'uFogC', 'uA', 'uTS', 'uFrame', 'uAdd', 'uSpr', 'uTex', 'uPS2', 'uQ', 'uSunF', 'uCam', 'uFogF', 'uLP', 'uLC', 'uAmb', 'uG8', 'uShadow', 'uLVP', 'uSTexel', 'uWet', 'uSunI', 'uGloss', 'uPBR', 'uPCF', 'uSSR', 'uAmbV', 'uWind', 'uMat']) U[n] = gl.getUniformLocation(prog, n);
+  const U = {}; for (const n of ['uVP', 'uM', 'uSnap', 'uSun', 'uEye', 'uFog', 'uUnlit', 'uTint', 'uFogC', 'uA', 'uTS', 'uFrame', 'uAdd', 'uSpr', 'uTex', 'uPS2', 'uQ', 'uSunF', 'uCam', 'uFogF', 'uLP', 'uLC', 'uAmb', 'uG8', 'uShadow', 'uLVP', 'uSTexel', 'uWet', 'uSunI', 'uGloss', 'uPBR', 'uPCF', 'uSSR', 'uAmbV', 'uWind', 'uMat', 'uCaus']) U[n] = gl.getUniformLocation(prog, n);
   const A = ['aP', 'aN', 'aC', 'aT'].map((n) => gl.getAttribLocation(prog, n));
   const atlas = makeAtlas(), tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, atlas.w, atlas.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, atlas.data);
@@ -515,7 +520,7 @@ export function createRenderer(canvas) {
     gl.bindTexture(gl.TEXTURE_2D, tex);
     return fb.ok;
   };
-  let glowOn = false, caNow = 0, tier = 'gen5', ambK = 1;
+  let glowOn = false, caNow = 0, tier = 'gen5', ambK = 1, sunI = 1, fogCNow = [0.1, 0.09, 0.2]; const causV = [0, 0];
   const ambSet = () => { gl.uniform3f(U.uAmb, (hd ? 0.4 : 0.36) * ambK, (hd ? 0.33 : 0.3) * ambK, (hd ? 0.32 : 0.3) * ambK); gl.uniform1f(U.uAmbV, Math.min(1.35, 0.55 + ambK * 0.45)); };
   // gen 8: skuggkartan (2048², djup), program för skugga, SSAO, sudd och slutbild; kastare sparas från förra bilden
   let G8 = null; const casters = [];
@@ -581,12 +586,13 @@ export function createRenderer(canvas) {
     get detail() { return ['gen5', 'gen6', 'gen7', 'gen8', 'gen9'].indexOf(tier); },
     // Våta ytor (gen 8): 0 = torrt, 1 = blankt efter regn. Solens styrka 0–1 (Blixtbana: mulen natt, inget hårt solljus).
     setWet(x) { gl.uniform1f(U.uWet, Math.max(0, Math.min(1, x))); },
-    setSun(x) { gl.uniform1f(U.uSunI, Math.max(0, Math.min(1, x))); },
+    setSun(x) { sunI = Math.max(0, Math.min(1, x)); gl.uniform1f(U.uSunI, sunI); },
     // Omgivningsljusets styrka (Tekniklabbet: dag ≈ 1,7, natt ≈ 0,45; spelen 1). Gäller alla nivåer, även Retro.
     // Solens riktning (mot solen, normaliseras); skuggorna följer med. Spelen: [0.45, 0.8, 0.4]. Tekniklabbet: låg höstsol.
     setSunDir(v) { if (v[0] === sun[0] && v[1] === sun[1] && v[2] === sun[2]) return; sun[0] = v[0]; sun[1] = v[1]; sun[2] = v[2]; sl = Math.hypot(...sun); gl.uniform3f(U.uSun, sun[0] / sl, sun[1] / sl, sun[2] / sl); gl.uniform3f(U.uSunF, sun[0] / sl, sun[1] / sl, sun[2] / sl); },
     // Vind för gräs och löv: tid (s) och styrka (m vid toppen). Spelen: ingen vind.
     setWind(t, k) { gl.uniform2f(U.uWind, t, k); },
+    setCaus(k, t) { causV[0] = k; causV[1] = t; gl.uniform2f(U.uCaus, k, t); },
     setAmb(k) { k = Math.max(0.1, Math.min(3, k)); if (k !== ambK) { ambK = k; ambSet(); } },
     // Färgfransar ytterst i bilden (gen 8), 0–1: spelet skalar med farten och boost.
     speedFx(x) { caNow = Math.max(0, Math.min(1, x)); },
@@ -615,7 +621,7 @@ export function createRenderer(canvas) {
       camR = [view[0], view[4], view[8]]; camU = [view[1], view[5], view[9]]; camF = [view[2], view[6], view[10]];   // kamerans axlar (för sprites)
       gl.uniformMatrix4fv(U.uVP, false, vp); gl.uniform2f(U.uSnap, w / 2, h / 2); gl.uniform3f(U.uEye, ...cam.eye); gl.uniform3f(U.uCam, ...cam.eye);
       if (hd) fog = [fog[0] * 1.5, fog[1] * 1.35];   // gen 7–8: klarare sikt
-      fogNow = fog; gl.uniform2f(U.uFog, fog[0], fog[1]); gl.uniform2f(U.uFogF, fog[0], fog[1]); gl.uniform3f(U.uFogC, ...fogC);
+      fogNow = fog; fogCNow = fogC; gl.uniform2f(U.uFog, fog[0], fog[1]); gl.uniform2f(U.uFogF, fog[0], fog[1]); gl.uniform3f(U.uFogC, ...fogC);
       return vp;
     },
     // Avsluta bilden: i PS2-stil glödpasset (ljusa delar suddas och läggs på) – annars ingenting.
@@ -652,6 +658,13 @@ export function createRenderer(canvas) {
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.useProgram(prog); for (const a of A) gl.enableVertexAttribArray(a); if (P.aQ >= 0 && !A.includes(P.aQ)) gl.disableVertexAttribArray(P.aQ);
       gl.enable(gl.DEPTH_TEST);
+    },
+    // Krok för egna ritprogram (glb.js, 0.3.34): WebGL-kontexten, länkning och bildens läge (kamera, dimma, sol, ljus).
+    // restore() återställer motorns program och tillstånd efter egna anrop (egna anrop använder VAO, så motorns attribut rörs inte).
+    ext: {
+      get gl() { return gl; }, get webgl2() { return isGL2; }, link,
+      state() { const k = ambK; return { vp, eye: camNow ? camNow.eye : [0, 0, 0], fog: fogNow, fogC: fogCNow, sun: [sun[0] / sl, sun[1] / sl, sun[2] / sl], sunI, amb: [(hd ? 0.4 : 0.36) * k, (hd ? 0.33 : 0.3) * k, (hd ? 0.32 : 0.3) * k], caus: causV, g8, hd, tier }; },
+      restore() { if (isGL2) gl.bindVertexArray(null); gl.useProgram(prog); bound = null; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); },
     },
     // Rita en uppladdad modell. o: {tint: [r,g,b,a], unlit, alpha, add (ljus som lyser upp), nofog (himlen), gloss (0–1, gen 8: blankt som vatten)}
     draw(m, M, o = {}) {

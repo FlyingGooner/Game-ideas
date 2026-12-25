@@ -27,7 +27,7 @@
 
 ## Tekniklabbet
 
-Facket längst till höger är en tech demo och benchmark: spelens scener (Neo-Tuna och Stålfront) i helskärm. Knapparna nertill är grupperade: Scen, Konsolgeneration och Upplösning (hur stor andel av skärmens pixlar som ritas – Auto följer generationen). Dölj tar bort dem. Uppe till vänster ser du bilder/s, ms per bild och 1 % sämsta. **Kör benchmark** mäter alla scener och nivåer (cirka 1 minut) och visar vad telefonen klarar i 30 eller 60 bilder/s, och vilken som är den högsta konsolgeneration den orkar i 60 bilder/s – till exempel om den klarar 8:e generationens grafik (som PS4).
+Facket längst till höger är en tech demo och benchmark: ett korallrev under vattnet (Revet) och spelens scener (Neo-Tuna och Stålfront) i helskärm. I Revet drar du med ett finger för att titta runt – titta rakt upp så ser du solen genom vattenytan. Fiskarna simmar i stim och väjer om kameran kommer för nära. Knapparna nertill är grupperade: Scen, Konsolgeneration och Upplösning (hur stor andel av skärmens pixlar som ritas – Auto följer generationen). Dölj tar bort dem. Uppe till vänster ser du bilder/s, ms per bild och 1 % sämsta. **Kör benchmark** mäter alla scener och nivåer (cirka 1 minut) och visar vad telefonen klarar i 30 eller 60 bilder/s, och vilken som är den högsta konsolgeneration den orkar i 60 bilder/s – till exempel om den klarar 8:e generationens grafik (som PS4).
 
 Bilder/s syns också i spelen: Inställningar → Grafik → Visa bilder/s.
 

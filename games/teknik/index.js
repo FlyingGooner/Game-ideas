@@ -6,9 +6,11 @@
 import { gfx, hasWebGL2 } from '../kit.js';
 import { STALFRONT } from '../stalfront/index.js';
 import { BLIXTBANA } from '../blixtbana/index.js';
-import { el } from '../../ui.js';
+import { el, rotated } from '../../ui.js';
+import { ensureReef, drawReef } from './reef.js';
 
-const SCENES = [['Neo-Tuna', BLIXTBANA], ['Stålfront', STALFRONT]];
+const REVET = { preview: null };
+const SCENES = [['Revet', REVET], ['Neo-Tuna', BLIXTBANA], ['Stålfront', STALFRONT]];
 const RES = [[0, 'Auto'], [0.5, '50 %'], [0.75, '75 %'], [1, '100 %']];
 const NAME = { gen5: '5:e gen (PS1)', gen6: '6:e gen (PS2)', gen7: '7:e gen (PS3)', gen8: '8:e gen (PS4)', gen9: '9:e gen (PS5)' };
 const WARM = 2, SECS = 6;
@@ -24,7 +26,7 @@ export function stats(times) {
 export const verdict = (low) => (low >= 55 ? '60 bilder/s' : low >= 27 ? '30 bilder/s' : 'För tungt');
 
 function preview(ctx, w, h, t, api) {
-  BLIXTBANA.preview(ctx, w, h, t, api);
+  if (ensureReef(api.canvas)) { drawReef(w, h, { t }); ctx.drawImage(api.canvas, 0, 0, w, h); } else BLIXTBANA.preview(ctx, w, h, t, api);
   ctx.fillStyle = 'rgba(5,6,26,.55)'; ctx.fillRect(0, h * 0.7, w, h * 0.3);
   ctx.fillStyle = '#36d6e7'; ctx.font = `900 ${Math.round(h * 0.09)}px ui-monospace, monospace`; ctx.fillText('TECH DEMO', w * 0.05, h * 0.84);
   ctx.fillStyle = '#ffffff'; ctx.font = `${Math.round(h * 0.05)}px ui-monospace, monospace`; ctx.fillText('BENCHMARK · FPS', w * 0.05, h * 0.93);
@@ -32,10 +34,10 @@ function preview(ctx, w, h, t, api) {
 
 function start(api) {
   const root = api.root, keep = gfx.gen;
-  let resK = api.opt('res', 0) / 100;
+  let resK = api.opt('res', 0) / 100; const lk = { yaw: 0, pitch: 0 };
   let scene = Math.min(SCENES.length - 1, api.opt('scene', 0)), gen = gens().includes(keep) ? keep : 'gen6', times = [], tPrev = 0, hudT = 0, run = null, results = null, size = [0, 0];
-  const hud = el('div', { class: 'td-hud', 'data-no-tr': '' }), panel = el('div', { class: 'td-bar' }), res = el('div', { class: 'bl-panel td-res' });
-  res.hidden = true; root.replaceChildren(hud, panel, res);
+  const touch = el('div', { class: 'td-touch' }), hud = el('div', { class: 'td-hud', 'data-no-tr': '' }), panel = el('div', { class: 'td-bar' }), res = el('div', { class: 'bl-panel td-res' });
+  res.hidden = true; root.replaceChildren(touch, hud, panel, res);
   const chip = (act, v, label, on) => el('button', { type: 'button', class: 'chip' + (on ? ' on' : ''), 'data-td': act, 'data-v': String(v), 'aria-pressed': String(!!on), text: label });
   // knapparna i grupper med rubrik (0.3.28, användaren: "kategoriseras så man förstår vad 50 och 100 % betyder"); kan döljas
   let barOff = false;
@@ -82,6 +84,13 @@ function start(api) {
     else if (a === 'hide' || a === 'show') { barOff = a === 'hide'; bar(); }
     else if (a === 'copy') { try { navigator.clipboard.writeText(res.dataset.txt || '').catch(() => {}); } catch { /* inget urklipp */ } b.textContent = api.tr('Kopierat'); }
   });
+  // Revet: dra med ett finger för att titta runt (även rakt upp mot ytan och solen)
+  let drag = null;
+  const pos = (e) => (rotated() ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY });
+  touch.addEventListener('pointerdown', (e) => { drag = { id: e.pointerId, p: pos(e), yaw: lk.yaw, pitch: lk.pitch }; try { touch.setPointerCapture(e.pointerId); } catch { /* ok */ } });
+  touch.addEventListener('pointermove', (e) => { if (!drag || drag.id !== e.pointerId) return; const p = pos(e); lk.yaw = drag.yaw - (p.x - drag.p.x) / 180; lk.pitch = Math.max(-1.6, Math.min(1.9, drag.pitch + (p.y - drag.p.y) / 160)); });
+  const up = (e) => { if (drag && drag.id === e.pointerId) drag = null; };
+  touch.addEventListener('pointerup', up); touch.addEventListener('pointercancel', up);
   setGen(gen); bar();
   return {
     step() {},
@@ -90,7 +99,8 @@ function start(api) {
       if (tPrev) { const d = now - tPrev; times.push(d); if (times.length > 300) times.shift(); if (run && run.t0 && t - run.t0 > WARM) run.times.push(d); }
       tPrev = now;
       if (run && !run.t0) run.t0 = t;
-      SCENES[scene][1].preview(NOCTX, W, H0(), t, { canvas: api.canvas, bench: run ? run.id * 10 + run.i : 0 });
+      if (scene === 0) { if (ensureReef(api.canvas)) drawReef(W, H0(), { t: run ? t - run.t0 : t, look: run ? null : lk }); }
+      else SCENES[scene][1].preview(NOCTX, W, H0(), t, { canvas: api.canvas, bench: run ? run.id * 10 + run.i : 0 });
       if (run && t - run.t0 >= WARM + SECS) { const s = stats(run.times); run.out.push({ scene: SCENES[scene][0], gen, avg: s.avg, low: s.low, w: W, h: Hh }); run.i++; benchNext(); }
       if (now - hudT > 250) {
         hudT = now; const s = stats(times.slice(-90));
@@ -104,6 +114,6 @@ function start(api) {
 
 export const TEKNIK = {
   id: 'teknik', name: 'Tekniklabbet', genre: 'Tech demo · benchmark', color: '#36d6e7', slot: 5, tool: true,
-  blurb: 'Spelens scener i helskärm. Byt konsolgeneration och upplösning direkt, se bilder/s och kör benchmark.',
+  blurb: 'Ett korallrev med fiskar under vattnet, och spelens scener. Byt konsolgeneration och upplösning direkt, se bilder/s och kör benchmark.',
   preview, start,
 };

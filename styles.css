@@ -396,3 +396,4 @@ html.rot .sheet-body, html.rot .sf-panel, html.rot .bl-panel, html.rot dialog { 
 .td-lbl { font: 700 .62rem ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: #36d6e7; text-shadow: 0 0 4px #000; padding-left: 4px; }
 .td-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .td-nocrt .crt { display: none; }
+.td-touch { position: absolute; inset: 0; touch-action: none; }

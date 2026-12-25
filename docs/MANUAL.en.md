@@ -27,7 +27,7 @@
 
 ## Tech lab
 
-The rightmost slot is a tech demo and benchmark: the games' scenes (Neo-Tuna and Stålfront) in full screen. The buttons at the bottom are grouped: Scene, Console generation and Resolution (the share of the screen's pixels that is drawn – Auto follows the generation). Hide removes them. The top left shows frames per second, ms per frame and 1 % lows. **Run benchmark** measures every scene and level (about 1 minute) and shows what the phone manages at 30 or 60 fps, and the highest console generation it handles at 60 fps – for example whether it can run 8th-generation graphics (like PS4).
+The rightmost slot is a tech demo and benchmark: a coral reef under water (The reef) and the games' scenes (Neo-Tuna and Stålfront) in full screen. In The reef, drag with one finger to look around – look straight up to see the sun through the water surface. The fish swim in schools and move away if the camera gets too close. The buttons at the bottom are grouped: Scene, Console generation and Resolution (the share of the screen's pixels that is drawn – Auto follows the generation). Hide removes them. The top left shows frames per second, ms per frame and 1 % lows. **Run benchmark** measures every scene and level (about 1 minute) and shows what the phone manages at 30 or 60 fps, and the highest console generation it handles at 60 fps – for example whether it can run 8th-generation graphics (like PS4).
 
 Frames per second can also be shown in the games: Settings → Graphics → Show fps.
 
