@@ -101,6 +101,12 @@ function stepView(v, s, dt) {
   v.scorch = v.scorch.filter((c) => c.life > 0);
   v.shake = Math.max(0, v.shake - dt);
   for (const sh of s.shots) if (sh.kind === 'raket' && Math.random() < 0.7) v.fx.push({ k: 'smoke', x: sh.x, y: sh.y, z: sh.z, vy: 0.3, life: 0.7, max: 0.9, size: 0.25 });
+  // bränder i staden: svarta rökpelare och gnistor som stiger (bara nära kameran)
+  v.fireT = (v.fireT || 0) - dt;
+  if (v.fireT <= 0 && M && M.fires && v.cam) {
+    v.fireT = 0.12; const c = v.cam.tgt, near = M.fires.filter((f) => Math.hypot(f[0] - c[0], f[2] - c[2]) < 55);
+    if (near.length) { const f = near[Math.floor(Math.random() * near.length)]; v.fx.push({ k: 'smoke', dark: 1, x: f[0] + (Math.random() - 0.5) * 0.6, y: f[1] + 0.8, z: f[2] + (Math.random() - 0.5) * 0.6, vy: 1.1 + Math.random() * 0.6, life: 3.5, max: 3.8, size: 0.7 * f[3] + Math.random() * 0.4 }); if (Math.random() < 0.5) v.parts.push({ ...spark({ x: f[0], y: f[1], z: f[2] }, 1, [1, 0.5, 0.15], 0.08, 0.6), vy: 3 + Math.random() * 2, life: 1.2 }); }
+  }
   // rök från skadade enheter och högkvarter
   v.smokeT -= dt;
   if (v.smokeT <= 0) { v.smokeT = 0.18; for (const e of [...s.ents, ...s.posts]) if (!(e.dead > 0) && !(e.down > 0) && e.owner !== -1 && e.kind !== 'hq' && e.hp < e.max * 0.45 && Math.random() < (e.hp < e.max * 0.2 ? 0.9 : 0.5)) v.fx.push(puff(e.x, (e.y || 0) + (e.kind === 'tower' ? 3 : 1.2), e.z, e.kind === 'tower' ? 1.2 : 0.7)); }
@@ -129,6 +135,14 @@ function drawWorld(v, s, w, h, t) {
     R.draw(M.cap, model(st.x, 0, st.z, 0, [2.2, 0.35, 2.2]), { tint: [0.3, 0.32, 0.36, 1] });
     R.draw(M.station[st.type], model(st.x, 1.3 + (on ? Math.sin(t * 3 + st.x) * 0.15 : -0.5), st.z, on ? t * 1.8 : 0, on ? 1 : 0.6), on ? { unlit: true } : { tint: [0.35, 0.35, 0.38, 1] });
   }
+  // bränder (ruiner och utbrända bilar): flackande lågor och ett orange sken på marken
+  for (const f of M.fires || []) {
+    if (Math.hypot(f[0] - v.cam.tgt[0], f[2] - v.cam.tgt[2]) > 70) continue;
+    R.draw(M.pool, model(f[0], 0, f[2], 0, 3 * f[3]), { tint: [1, 0.45, 0.15, 1], unlit: true, alpha: 0.16 + 0.05 * Math.sin(t * 11 + f[0]), add: true });
+    for (let k = 0; k < 3; k++) R.sprite(M.spr, f[0] + Math.sin(t * 2 + k * 2) * 0.25 * f[3], f[1] + 0.3 + k * 0.45 * f[3], f[2], (1.5 - k * 0.3) * f[3], SPR.boom + ((t * 12 + k * 3 + f[2]) | 0) % 5, { add: true });
+  }
+  // sökarljus från baserna: kalla strålar som sveper över himlen
+  for (const hq of G.HQ) for (const k of [0, 1]) R.draw(M.beam, model(hq.x + (k ? 5 : -5), 1, hq.z, t * (k ? 0.35 : -0.27) + k * 2, [1.3, 70, 1.3], 0.55 + 0.15 * Math.sin(t * 0.4 + k)), { tint: [0.85, 0.9, 1, 1], unlit: true, alpha: 0.075, add: true });
   // gasventiler: varnar (blinkar) en sekund innan de flammar upp
   for (const h of G.HAZARDS) {
     const on = G.ventOn(h, s.t), warn = !on && G.ventOn(h, s.t + 1);
@@ -214,7 +228,7 @@ function drawWorld(v, s, w, h, t) {
   for (const [x, z, r] of shadows) R.draw(M.shadow, model(x, 0, z, 0, r), { alpha: 0.35 });
   // rök (mörk, halvgenomskinlig), sedan eld, tryckvågor och mynningsflammor som ljus
   // rök: pixelsprites i 8 bilder (mörk, vanlig blandning); eld och blixtar: sprites som läggs på som ljus
-  for (const f of v.fx) if (f.k === 'smoke') { const a = f.life / f.max; R.sprite(M.spr, f.x, f.y, f.z, f.size * 2.6, SPR.smoke + Math.min(7, Math.floor((1 - a) * 8)), { tint: [0.42, 0.4, 0.4, 1], alpha: 0.85 }); }
+  for (const f of v.fx) if (f.k === 'smoke') { const a = f.life / f.max; R.sprite(M.spr, f.x, f.y, f.z, f.size * (f.dark ? 3.4 : 2.6), SPR.smoke + Math.min(7, Math.floor((1 - a) * 8)), { tint: f.dark ? [0.16, 0.14, 0.13, 1] : [0.42, 0.4, 0.4, 1], alpha: f.dark ? 0.75 : 0.85 }); }
   for (const f of v.fx) {
     const a = f.life / f.max;
     if (f.k === 'fire') R.sprite(M.spr, f.x, f.y + f.size * 0.4, f.z, f.size * 3.4, SPR.boom + Math.min(7, Math.floor((1 - a) * 8)), { add: true });
@@ -570,7 +584,7 @@ function start(api) {
 const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 
 export const STALFRONT = {
-  id: 'stalfront', name: 'Stålfront', genre: 'Strategi · robot', color: '#ff8a3d',
+  id: 'stalfront', name: 'Stålfront', genre: 'Strategi · robot', color: '#e0482c',
   blurb: 'Kör din robot, ta utposter, köp enheter och förstör fiendens högkvarter.',
   preview, start,
 };

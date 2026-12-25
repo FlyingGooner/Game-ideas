@@ -302,3 +302,17 @@ html.rot .sheet-body { max-height: 94vw; }
 .sf-knob { position: absolute; left: 30%; top: 30%; width: 40%; height: 40%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #8a9890, #3c4642 70%); border: 2px solid rgba(220,230,220,.6); box-shadow: 0 2px 6px rgba(0,0,0,.5); pointer-events: none; transition: transform .12s; }
 .sf-joy.on { opacity: 1; border-color: #ff8a3d; }
 .sf-joy.on .sf-knob { transition: none; border-color: #ff8a3d; }
+
+/* 0.3.9: dystopiskt (användaren) – rost, sot och blodrött i stället för klar orange; varningsrand och raster på panelerna */
+.sf-panel { background: radial-gradient(120% 80% at 50% 0%, rgba(70,16,10,.35), rgba(0,0,0,0) 60%), repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px), rgba(9,8,8,.95); border: 1px solid #5a1c14; box-shadow: 0 0 0 1px #000, 0 0 30px rgba(200,40,20,.22), inset 0 0 40px rgba(0,0,0,.6); }
+.sf-panel::before { content: ''; display: block; height: 6px; margin: -12px -16px 10px; background: repeating-linear-gradient(-45deg, #8a6a1a 0 10px, #141210 10px 20px); opacity: .8; }
+.sf-logo { font-family: ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace; font-style: normal; letter-spacing: .28em; background: linear-gradient(#e8e4de, #a8a29a 45%, #b0301e 56%, #4a0e08); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0 6px rgba(220,40,20,.35)); }
+.sf-panel .chip.on { background: #8a2418; border-color: #e0482c; color: #fff; }
+.sf-panel .btn.primary { background: linear-gradient(#b8341f, #7a1a10); color: #fff; border-color: #e0482c; }
+.sf-panel h3, .sf-slot-head small { color: #d8583a; text-transform: uppercase; letter-spacing: .12em; }
+.sf-top { background: linear-gradient(rgba(10,4,3,.7), rgba(10,4,3,0)); }
+.sf-cred-n { color: #e8b040; text-shadow: 0 0 6px rgba(232,120,40,.5); }
+.sf-msg span { background: rgba(14,6,5,.85); } .sf-msg span:not(.good):not(.bad):not(.foe) { border-color: #a8301e; color: #f0d8c8; }
+.sf-msg span.foe { border-color: #e0482c; color: #ff9a80; text-shadow: 0 0 6px rgba(255,60,30,.5); }
+.sf-joy.on, .sf-joy.on .sf-knob { border-color: #e0482c; }
+.sf-mini { border-color: #5a1c14; }

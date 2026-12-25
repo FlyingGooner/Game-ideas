@@ -94,7 +94,7 @@ function waterGlint() {
 }
 // Staden: marken i rutor, vägarna, utposternas fundament, hus och vatten utanför kartan. Fönstren ritas för sig (självlysande).
 function city(blds) {
-  const g = new Mesh(), lights = new Mesh(), R = rng(5), T = 4;
+  const g = new Mesh(), lights = new Mesh(), R = rng(5), T = 4, fires = [];   // fires: [x, y, z, storlek] – bränder som ritas i spelet
   g.quad([-120, -0.6, -150], [-120, -0.6, 150], [120, -0.6, 150], [120, -0.6, -150], '#0b141c');   // vattnet (mörkt, smutsigt)
   const inW = (x, z) => WATER.some((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
   const wet = (x0, z0, x1, z1) => WATER.some((r) => x1 > r.x0 && x0 < r.x1 && z1 > r.z0 && z0 < r.z1);
@@ -209,35 +209,77 @@ function city(blds) {
     }
     const [col, tx] = COLS[Math.floor(R() * COLS.length)];
     g.with(tx, () => g.box(b.x, 0, b.z, b.w, b.h, b.d, col, '#34363a'));
+    if (b.h > 3.5 && R() < 0.4) {   // ruin: sönderskjuten topp med taggiga betongbitar, armeringsjärn, sotig – brinner ibland
+      for (let k = 0; k < 5; k++) { const w = b.w * (0.2 + R() * 0.3), d = b.d * (0.2 + R() * 0.3), x = b.x + (R() - 0.5) * (b.w - w), z = b.z + (R() - 0.5) * (b.d - d); g.with(tx, () => g.box(x, b.h, z, w, 0.3 + R() * 1.8, d, col, '#2a2826')); }
+      for (let k = 0; k < 6; k++) g.box(b.x + (R() - 0.5) * b.w * 0.9, b.h, b.z + (R() - 0.5) * b.d * 0.9, 0.05, 0.6 + R() * 1.2, 0.05, '#5a3a2a');
+      g.box(b.x, b.h * 0.55, b.z + b.d / 2 + 0.02, b.w * 0.7, b.h * 0.35, 0.02, '#141210');   // sotfläck
+      if (R() < 0.45) fires.push([b.x + (R() - 0.5) * b.w * 0.5, b.h + 0.3, b.z + (R() - 0.5) * b.d * 0.5, 1 + R() * 0.6]);
+      for (let y = 1; y < b.h - 1; y += 1.3) for (const side of [0, 1, 2, 3]) {   // tomma, svarta fönster
+        if (R() < 0.4) continue; const ww = (side % 2 ? b.d : b.w) * 0.7;
+        const [x, z, w, d] = side === 0 ? [b.x, b.z + b.d / 2 + 0.03, ww, 0.04] : side === 1 ? [b.x + b.w / 2 + 0.03, b.z, 0.04, ww] : side === 2 ? [b.x, b.z - b.d / 2 - 0.03, ww, 0.04] : [b.x - b.w / 2 - 0.03, b.z, 0.04, ww];
+        if (R() < 0.12) lights.box(x, y, z, w, 0.35, d, '#c0502a'); else g.box(x, y, z, w, 0.35, d, '#0e0d0c');   // någon glöd där inne
+      }
+      continue;
+    }
     g.with(TEX.metal, () => g.box(b.x, b.h, b.z, b.w + 0.1, 0.25, b.d + 0.1, '#2a2b2e'));   // takkant
     if (b.h > 3.5) g.box(b.x + b.w * 0.15, b.h, b.z - b.d * 0.1, b.w * 0.3, 0.6, b.d * 0.3, DARK);   // takhus
     if (b.h > 7) g.with(tx, () => g.box(b.x - b.w * 0.1, b.h + 0.25, b.z + b.d * 0.05, b.w * 0.6, b.h * 0.35, b.d * 0.6, col, '#34363a'));   // indragen överdel på höga hus
     if (b.h > 4 && b.h < 8 && R() < 0.35) {   // takskylt på stolpar, svagt upplyst
       const sw = b.w * 0.8, sy = b.h + 0.25;
       for (const sx of [-sw / 2 + 0.1, sw / 2 - 0.1]) g.box(b.x + sx, sy, b.z, 0.08, 1, 0.08, DARK);
-      lights.box(b.x, sy + 1, b.z, sw, 0.9, 0.08, ['#7a3348', '#2f6a74', '#7a5a24', '#4a5a2a'][Math.floor(R() * 4)]);
+      lights.box(b.x, sy + 1, b.z, sw, 0.9, 0.08, ['#7a2a24', '#5a2a20', '#7a5a24', '#3a2a24'][Math.floor(R() * 4)]);
     }
     if (R() < 0.5) g.cyl(b.x - b.w * 0.2, b.h + 0.25, b.z + b.d * 0.2, 0.45, 0.9, '#6b5b4b', 6, 0.45, '#4d4237');   // vattentank
     if (R() < 0.6) g.box(b.x + b.w * 0.25, b.h + 0.25, b.z + b.d * 0.25, 0.6, 0.4, 0.5, '#8a8f99');   // fläkt
     if (b.h > 6 && R() < 0.6) { g.box(b.x, b.h + 0.25, b.z, 0.06, 2.2, 0.06, METAL); lights.box(b.x, b.h + 2.45, b.z, 0.18, 0.18, 0.18, '#ff3b3b'); }
-    if (R() < 0.3) {   // neonskylt på en fasad
-      const neon = ['#c0466e', '#3fa9b8', '#c08a2e', '#8a9a3a'][Math.floor(R() * 4)], y = 1.2 + R() * Math.max(0.5, b.h - 2.5);
+    if (R() < 0.12) {   // trasig skylt på en fasad (rött och bärnsten)
+      const neon = ['#a8302a', '#b0602a'][Math.floor(R() * 2)], y = 1.2 + R() * Math.max(0.5, b.h - 2.5);
       lights.box(b.x, y, b.z + b.d / 2 + 0.06, b.w * 0.55, 0.45, 0.06, neon);
     }
     // fönsterrader på fasaderna
     for (let y = 1; y < b.h - 0.6; y += 1.3) for (const side of [0, 1, 2, 3]) {
       if (R() < 0.45) continue;
-      const lit = R() < 0.75 ? '#c9a45e' : '#6a9aa8', ww = (side % 2 ? b.d : b.w) * 0.7;
+      const ww = (side % 2 ? b.d : b.w) * 0.7, r = R();
       const [x, z, w, d] = side === 0 ? [b.x, b.z + b.d / 2 + 0.03, ww, 0.04] : side === 1 ? [b.x + b.w / 2 + 0.03, b.z, 0.04, ww] : side === 2 ? [b.x, b.z - b.d / 2 - 0.03, ww, 0.04] : [b.x - b.w / 2 - 0.03, b.z, 0.04, ww];
-      lights.box(x, y, z, w, 0.35, d, lit);
+      if (r < 0.35) lights.box(x, y, z, w, 0.35, d, r < 0.27 ? '#a8844a' : '#8a3a28'); else g.box(x, y, z, w, 0.35, d, '#141416');   // de flesta mörka (strömmen borta)
     }
   }
-  return { ground: g, lights };
+  // krigszonen: utbrända bilar längs vägarna, grushögar, stridsvagnshinder och taggtrådsstängsel runt kartan
+  const free = (x, z, m) => !WATER.some((r) => x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m) && heightAt(x, z) <= 0 && !blds.some((b) => Math.abs(b.x - x) < b.w / 2 + m && Math.abs(b.z - z) < b.d / 2 + m) && !HAZARDS.some((h) => Math.hypot(h.x - x, h.z - z) < 3.5) && !POSTS.some((p) => Math.hypot(p.x - x, p.z - z) < 4.5) && !HQ.some((h) => Math.hypot(h.x - x, h.z - z) < 10);
+  const wreck = (x, z, along) => {
+    const [w, d] = along ? [1.9, 0.95] : [0.95, 1.9];
+    g.with(TEX.metal, () => { g.box(x, 0.12, z, w, 0.5, d, '#2e2420', '#3a2c24'); g.box(x + (along ? -0.15 : 0), 0.62, z + (along ? 0 : -0.15), w * (along ? 0.5 : 0.9), 0.35, d * (along ? 0.9 : 0.5), '#241c18'); });
+    for (const [ox, oz] of [[-0.6, -0.4], [0.6, -0.4], [-0.6, 0.4], [0.6, 0.4]]) g.box(x + (along ? ox : oz), 0, z + (along ? oz : ox), 0.25, 0.22, 0.25, '#151312');
+    g.box(x, 0.63, z, w * 0.3, 0.02, d * 0.3, '#5a2e1c');   // rost
+    if (R() < 0.3) fires.push([x, 0.8, z, 0.7]);
+  };
+  for (const [i, j] of ROADS) {
+    const a = NODES[i], b = NODES[j], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz), nx = -dz / l, nz = dx / l, along = Math.abs(dx) > Math.abs(dz);
+    for (let k = 6; k < l - 5; k += 8) if (R() < 0.45) { const sd = R() < 0.5 ? -3.3 : 3.3, x = a.x + dx / l * k + nx * sd, z = a.z + dz / l * k + nz * sd; if (free(x, z, 1.2)) wreck(x, z, along); }
+  }
+  for (let i = 0; i < 40; i++) {   // grushögar och skrot
+    const x = (R() - 0.5) * MAP.hw * 1.9, z = (R() - 0.5) * MAP.hh * 1.9;
+    if (!free(x, z, 1) || ROADS.some(([a, b]) => { const A = NODES[a], B = NODES[b], ddx = B.x - A.x, ddz = B.z - A.z, t = Math.max(0, Math.min(1, ((x - A.x) * ddx + (z - A.z) * ddz) / (ddx * ddx + ddz * ddz))); return Math.hypot(x - A.x - ddx * t, z - A.z - ddz * t) < 3; })) continue;
+    for (const sg of [1, -1]) for (let k = 0; k < 5; k++) g.with(TEX.concrete, () => g.box(sg * x + (R() - 0.5) * 1.6, 0, sg * z + (R() - 0.5) * 1.6, 0.3 + R() * 0.6, 0.15 + R() * 0.45, 0.3 + R() * 0.6, '#3e3a36', '#4a4540'));
+  }
+  const W2 = MAP.hw - 0.6, H2 = MAP.hh - 0.6;
+  const fence = (x0, z0, x1, z1) => {   // stolpar och två rader taggtråd
+    const l = Math.hypot(x1 - x0, z1 - z0), n = Math.round(l / 3);
+    for (let k = 0; k <= n; k++) { const x = x0 + (x1 - x0) * k / n, z = z0 + (z1 - z0) * k / n; if (!WATER.some((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1)) g.box(x, 0, z, 0.1, 1.5, 0.1, '#3a302a'); }
+    for (const y of [0.7, 1.3]) { const xs = Math.abs(x1 - x0) > 0.1; g.box((x0 + x1) / 2, y, (z0 + z1) / 2, xs ? l : 0.03, 0.03, xs ? 0.03 : l, '#5a524a'); }
+  };
+  fence(-W2, -H2, W2, -H2); fence(-W2, H2, W2, H2); fence(-W2, -H2, -W2, H2); fence(W2, -H2, W2, H2);
+  for (let i = 0; i < 26; i++) {   // stridsvagnshinder (tre korslagda balkar) innanför stängslet
+    const side = i % 4, u = R() * 2 - 1, x = side < 2 ? u * (MAP.hw - 2) : (side === 2 ? -1 : 1) * (MAP.hw - 2), z = side < 2 ? (side === 0 ? -1 : 1) * (MAP.hh - 2) : u * (MAP.hh - 2);
+    if (!free(x, z, 1)) continue;
+    for (const [w, h, d, y] of [[1.4, 0.18, 0.18, 0.5], [0.18, 0.18, 1.4, 0.5], [0.18, 1.2, 0.18, 0]]) g.box(x, y, z, w, h, d, '#4a3428', '#5a4030');
+  }
+  return { ground: g, lights, fires };
 }
 // Himlen: en cylinder (insidan) med glöd vid horisonten, stjärnor högre upp. Ritas utan dimma och följer kameran.
-export const HORIZON = [0.085, 0.09, 0.105];   // dimman: tät, mörk, blågrå
+export const HORIZON = [0.1, 0.075, 0.068];   // dimman: tät, mörk, brunröd av rök och brand (0.3.9)
 function sky() {
-  const m = new Mesh(), R = rng(9), n = 28, r = 230, bands = [[-20, '#16181b'], [0, '#16181b'], [10, '#2a2620'], [26, '#181a20'], [60, '#0b0c10'], [130, '#050608']];   // smogglöd vid horisonten
+  const m = new Mesh(), R = rng(9), n = 28, r = 230, bands = [[-20, '#1a1311'], [0, '#2c1712'], [9, '#4e2316'], [22, '#2a1715'], [55, '#0f0b0c'], [130, '#050405']];   // brandglöd vid horisonten (staden brinner), svart rök högre upp
   for (let i = 0; i < n; i++) {
     const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2;
     for (let b = 0; b < bands.length - 1; b++) {
@@ -246,13 +288,13 @@ function sky() {
       m.quad(p(a0, y0), p(a1, y0), p(a1, y1), p(a0, y1), c0, c1);   // vänd inåt
     }
   }
-  for (let i = 0; i < 140; i++) {   // stjärnor
+  for (let i = 0; i < 35; i++) {   // några få stjärnor genom röken
     const a = R() * Math.PI * 2, y = 40 + R() * 80, x = Math.cos(a) * (r - 2), z = Math.sin(a) * (r - 2), s = 0.25 + R() * 0.5, tx = -Math.sin(a) * s, tz = Math.cos(a) * s;
-    m.quad([x - tx, y - s, z - tz], [x + tx, y - s, z + tz], [x + tx, y + s, z + tz], [x - tx, y + s, z - tz], R() < 0.2 ? '#8a8270' : '#7a8090');
+    m.quad([x - tx, y - s, z - tz], [x + tx, y - s, z + tz], [x + tx, y + s, z + tz], [x - tx, y + s, z - tz], R() < 0.3 ? '#6a4a40' : '#4a4a52');
   }
   // månen
   const mx = -40, my = 42, mz = -140, mr = 6;
-  for (let i = 0; i < 16; i++) { const a0 = i / 16 * Math.PI * 2, a1 = (i + 1) / 16 * Math.PI * 2; m.tri([mx, my, mz], [mx + Math.cos(a0) * mr, my + Math.sin(a0) * mr, mz], [mx + Math.cos(a1) * mr, my + Math.sin(a1) * mr, mz], '#a89f88'); }
+  for (let i = 0; i < 16; i++) { const a0 = i / 16 * Math.PI * 2, a1 = (i + 1) / 16 * Math.PI * 2; m.tri([mx, my, mz], [mx + Math.cos(a0) * mr, my + Math.sin(a0) * mr, mz], [mx + Math.cos(a1) * mr, my + Math.sin(a1) * mr, mz], '#7a4a3a'); }   // blodröd måne bakom röken
   return m;
 }
 // Stadssiluetten på andra sidan vattnet (mörka hus med några fönster).
@@ -261,8 +303,10 @@ function skyline(m, lights) {
   for (let i = 0; i < 130; i++) {
     const a = i / 130 * Math.PI * 2 + R() * 0.03, r = 105 + R() * 45, x = Math.cos(a) * r * 0.75, z = Math.sin(a) * r, w = 5 + R() * 9, h = 8 + R() * R() * 48;
     if (Math.abs(x) < MAP.hw + 12 && Math.abs(z) < MAP.hh + 12) continue;
-    m.box(x, -0.6, z, w, h, w, R() < 0.5 ? '#16181c' : '#1b1a18', '#101113');
-    for (let k = 0; k < h / 3; k++) if (R() < 0.5) lights.box(x + (R() - 0.5) * w * 0.6, k * 3 + 1, z + (z > 0 ? -1 : 1) * (w / 2 + 0.05), 0.9, 0.5, 0.1, R() < 0.8 ? '#8c7448' : '#8a3a4a');
+    m.box(x, -0.6, z, w, h, w, R() < 0.5 ? '#16141a' : '#1b1614', '#100e0e');
+    if (R() < 0.4) for (let k = 0; k < 3; k++) m.box(x + (R() - 0.5) * w * 0.6, h - 0.6, z + (R() - 0.5) * w * 0.6, w * 0.3, R() * 5, w * 0.3, '#16141a');   // sönderskjutna toppar
+    if (R() < 0.25) lights.box(x, R() * h * 0.6, z + (z > 0 ? -1 : 1) * (w / 2 + 0.1), w * 0.8, 1.5 + R() * 3, 0.1, R() < 0.5 ? '#a8401c' : '#7a2a14');   // brinnande våningar på andra sidan vattnet
+    for (let k = 0; k < h / 3; k++) if (R() < 0.5) lights.box(x + (R() - 0.5) * w * 0.6, k * 3 + 1, z + (z > 0 ? -1 : 1) * (w / 2 + 0.05), 0.9, 0.5, 0.1, R() < 0.85 ? '#5a4430' : '#8a3020');
     if (h > 30) lights.box(x, h - 0.6, z, 0.4, 0.4, 0.4, '#ff3b3b');   // flyglampa
   }
 }
@@ -303,7 +347,7 @@ const plated = (m, t = TEX.metal) => { for (let i = 9; i < m.d.length; i += 10) 
 // Kartans egna modeller (staden, vattnet, lyktorna) för den karta som är vald i sim.js (useMap).
 export function buildCity(R, blds) {
   const c = city(blds), lampPos = lamps(c.ground, c.lights); skyline(c.ground, c.lights);
-  return { ground: R.upload(c.ground), lights: R.upload(c.lights), glint: R.upload(waterGlint()), lampPos };
+  return { ground: R.upload(c.ground), lights: R.upload(c.lights), glint: R.upload(waterGlint()), lampPos, fires: c.fires };
 }
 export function buildModels(R) {
   const per = (f) => TEAM.map((c) => R.upload(plated(f(c))));
