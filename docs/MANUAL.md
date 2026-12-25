@@ -7,8 +7,8 @@
 
 ## Stålfront
 - Du vinner när en av dina stridsvagnar kör in i fiendens bas uppe på kartan. Fienden vinner om en av deras kör in i din.
-- Tryck var som helst på planen och dra: åt sidan svänger roboten, uppåt kör den framåt och nedåt backar den. Tangentbord: A/D eller ← → svänger, W/S eller ↑ ↓ kör fram och bak.
-- Roboten låser på fiender som är framför den (röd laser och gröna hörn) och skjuter själv med kanonen. Tungt vapen och special avfyras med de runda knapparna till höger (Q och E). Utan mål går det tunga vapnet rakt fram.
+- Spelet spelas med telefonen vågrätt. Styrkorset nere till vänster: ◀ ▶ svänger roboten, ▲ kör framåt och ▼ backar (diagonalt gör båda). Tangentbord: A/D eller ← → svänger, W/S eller ↑ ↓ kör fram och bak.
+- Roboten låser på fiender som är framför den (röd laser och gröna hörn) och skjuter själv med kanonen. Tungt vapen och special avfyras med knapparna nere till höger (Q och E). Utan mål går det tunga vapnet rakt fram.
 - ⇄ växlar mellan gående och svävande. Gående tar sig upp på plattan i mitten via ramperna men inte över floderna (bara broarna). Svävande är snabb, glider och åker över vatten men kommer inte upp på plattan.
 - Köp stridsvagnar och drönare längst ner. Stridsvagnar kör längs vägarna mot fiendens bas; köper du flera tätt kör de ihop. Basens kanon stoppar en ensam stridsvagn, så skicka dem i grupp. Drönare stannar vid din bas och skjuter på fiender som kommer nära.
 - Poäng får du när du förstör fiender, deras torn och farkosten (och lite hela tiden).
@@ -19,7 +19,7 @@
 - Radarn uppe till höger vrids med dig: du är pilen i mitten. Röd = fiender, blå = dina, grön = neutrala torn, gul = stationer.
 - Välj vapen före matchen: kanon (pulskanon, spridare eller blixtkanon), tungt (raketer eller slagkanon) och special (mörsare, minor eller störpuls).
 - Kameran: ▲ ▼ till höger (eller två fingrar upp och ner).
-- Styrkänslighet: reglaget före matchen (1–10). Högre svänger snabbare och kräver kortare drag.
+- Styrkänslighet: reglaget före matchen (1–10). Högre svänger snabbare.
 - Matchen sparas hela tiden. Stänger du appen fortsätter den där du var nästa gång (pausad). ❚❚ eller Bakåt pausar. Avslutar du räknas matchen inte.
 
 ## Inställningar

@@ -7,8 +7,8 @@
 
 ## Stålfront
 - You win when one of your tanks drives into the enemy base at the top of the map. The enemy wins if one of theirs drives into yours.
-- Press anywhere on the field and drag: sideways turns the mech, up drives forward and down reverses. Keyboard: A/D or ← → turn, W/S or ↑ ↓ drive forward and back.
-- The mech locks on to enemies in front of it (red laser and green corners) and fires its gun by itself. Heavy and special weapons fire with the round buttons on the right (Q and E). Without a target the heavy weapon fires straight ahead.
+- The game is played with the phone in landscape. The d-pad at the bottom left: ◀ ▶ turn the mech, ▲ drives forward and ▼ reverses (diagonally does both). Keyboard: A/D or ← → turn, W/S or ↑ ↓ drive forward and back.
+- The mech locks on to enemies in front of it (red laser and green corners) and fires its gun by itself. Heavy and special weapons fire with the buttons at the bottom right (Q and E). Without a target the heavy weapon fires straight ahead.
 - ⇄ switches between walking and hovering. Walking climbs onto the platform in the middle via the ramps but cannot cross the rivers (only the bridges). Hovering is fast, drifts and crosses water but cannot climb the platform.
 - Buy tanks and drones at the bottom. Tanks drive along the roads towards the enemy base; buy several close together and they drive together. The base cannon stops a lone tank, so send them in groups. Drones stay at your base and fire at enemies that come close.
 - You earn points by destroying enemies, their towers and the craft (and a little all the time).
@@ -19,7 +19,7 @@
 - The radar at the top right turns with you: you are the arrow in the middle. Red = enemies, blue = yours, green = neutral towers, yellow = stations.
 - Pick weapons before the match: gun (pulse gun, spreader or arc gun), heavy (rockets or impact cannon) and special (mortar, mines or jammer pulse).
 - The camera: ▲ ▼ on the right (or two fingers up and down).
-- Steering sensitivity: the slider before the match (1–10). Higher turns faster and needs shorter drags.
+- Steering sensitivity: the slider before the match (1–10). Higher turns faster.
 - The match is saved all the time. If you close the app it continues where you were next time (paused). ❚❚ or Back pauses. If you quit, the match does not count.
 
 ## Settings

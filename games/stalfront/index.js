@@ -103,6 +103,7 @@ function stepView(v, s, dt) {
   }
 }
 function drawWorld(v, s, w, h, t) {
+  v.wide = w > h * 1.2;
   const k = v.camK ?? 0.4, sh = v.shake * 1.5, cam = sh ? { ...v.cam, eye: v.cam.eye.map((c) => c + (Math.random() - 0.5) * sh) } : v.cam;
   const vp = R.frame(w, h, cam, FOG, [26 + 22 * k, 92 + 50 * k]);   // tät, mörk dimma
   R.draw(M.sky, model(v.cam.eye[0], 0, v.cam.eye[2]), { unlit: true, nofog: true });
@@ -217,9 +218,11 @@ function follow(v, x, z, dt, camK, yaw = Math.PI) {
   v.camK = v.camK == null ? camK : v.camK + (camK - v.camK) * Math.min(1, dt * 8);
   if (v.yaw == null || !v.cam) v.yaw = yaw;
   else { const d = Math.atan2(Math.sin(yaw - v.yaw), Math.cos(yaw - v.yaw)); v.yaw += d * Math.min(1, dt * 3); }   // svänger in bakom med lite eftersläp
-  const k = v.camK, up = lerp(CAM.up, k), back = lerp(CAM.back, k), ahead = lerp(CAM.ahead, k), fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
+  // vågrätt (bredare än hög) står kameran närmare och lägre med smalare synfält, så att roboten inte blir liten
+  const near = v.wide ? 0.7 : 1, k = v.camK, up = lerp(CAM.up, k) * near, back = lerp(CAM.back, k) * near, ahead = lerp(CAM.ahead, k), fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
   const tx = x + fx * ahead, tz = z + fz * ahead;
   if (!v.cam) v.cam = { tgt: [tx, 0, tz], eye: [tx, up, tz], fov: 0.95 };
+  v.cam.fov = v.wide ? 0.78 : 0.95;
   const f = Math.min(1, dt * 5), T = v.cam.tgt;
   T[0] += (tx - T[0]) * f; T[2] += (tz - T[2]) * f;
   v.cam.eye = [T[0] - fx * (back + ahead), up, T[2] - fz * (back + ahead)];   // back = avstånd bakom roboten
@@ -247,13 +250,14 @@ function start(api) {
   const root = api.root, canvas = api.canvas;
   if (!ensure(canvas)) { root.replaceChildren(el('div', { class: 'sf-panel' }, el('h2', { text: 'Kan inte visa 3D' }), el('p', { text: 'Den här webbläsaren har inte WebGL, som spelet behöver.' }), el('button', { type: 'button', class: 'btn primary', 'data-sf': 'quit', text: 'Till menyn' }))); bindQuit(); return { step() {}, draw() {}, stop() {} }; }
   let camK = api.opt('cam', 4) / 9, pinch = null, sens = Math.max(1, Math.min(10, api.opt('sens', 4) + 1));   // sparas 0–9 (store tillåter 0–9)
-  // Styrkänslighet 1–10 (5 = normal): kortare drag för full fart och snabbare sväng ju högre.
+  // Styrkänslighet 1–10 (5 = normal): snabbare sväng ju högre.
   const sensK = () => 0.45 + sens * 0.11;
   // motståndarens nivå: börjar högre ju fler matcher du vunnit (vinster minus förluster)
   const rec = api.best() || {}, level = Math.max(0, Math.min(G.CONFIG.maxLevel, (rec.wins || 0) - (rec.losses || 0)));
   let s = null, v = newView(), phase = 'brief', msgT = 0, alarmT = 0, joy = null, keys = new Set(), lastShot = 0, endShown = false;
   const ov = el('canvas', { class: 'sf-ov' }), mini = el('canvas', { class: 'sf-mini', width: 64, height: 64, 'aria-hidden': 'true' });   // liten upplösning, förstoras med skarpa pixlar
   const hpFill = el('i');
+  const dpad = el('div', { class: 'sf-dpad', role: 'group', 'aria-label': 'Styrkors' }, ...[['u', '▲'], ['l', '◀'], ['r', '▶'], ['d', '▼']].map(([d, t]) => el('span', { 'data-d': d, 'data-no-tr': '', text: t })));
   const afford = G.UNITS.map((k) => el('i', { 'data-k': k, 'data-no-tr': '', text: ICON[k] }));   // tänds när du har råd
   const credits = el('b', { 'data-no-tr': '', text: '0' }), bars = [el('i'), el('i')], msg = el('div', { class: 'sf-msg', role: 'status', 'aria-live': 'polite' });
   const buyBtns = G.UNITS.map((k) => el('button', { type: 'button', class: 'sf-buy', 'data-sf': 'buy', 'data-k': k },
@@ -273,7 +277,7 @@ function start(api) {
     el('div', { class: 'sf-top' }, el('button', { type: 'button', class: 'sf-pause', 'data-sf': 'pause', 'aria-label': 'Paus' }, '❚❚'),
       el('span', { class: 'sf-cred' }, el('span', { class: 'sf-cred-n' }, el('span', { 'data-no-tr': '', text: '◆' }), credits), el('span', { class: 'sf-aff', 'aria-hidden': 'true' }, ...afford)),
       el('div', { class: 'sf-bars' }, el('span', { class: 'sf-bar foe' }, el('small', { text: 'Fiendens anfall' }), el('span', { class: 'track' }, bars[1])), el('span', { class: 'sf-bar me' }, el('small', { text: 'Ditt anfall' }), el('span', { class: 'track' }, bars[0])))),
-    el('div', { class: 'sf-hp', 'aria-hidden': 'true' }, hpFill),
+    el('div', { class: 'sf-hp', 'aria-hidden': 'true' }, hpFill), dpad,
     mini, msg, camBox, ...fireBtns, morph, el('div', { class: 'sf-bottom' }, ...buyBtns), panel);
   const say = (text, cls = '') => { msg.replaceChildren(el('span', { class: cls, text })); msg.classList.remove('show'); void msg.offsetWidth; msg.classList.add('show'); msgT = 2.6; };
 
@@ -284,7 +288,7 @@ function start(api) {
     panel.hidden = false;
     panel.replaceChildren(...[el('h2', { class: 'sf-logo', text: 'STÅLFRONT' }),
       el('details', { class: 'sf-how' }, el('summary', { text: 'Så spelar du' }), el('ul', { class: 'sf-rules' },
-        el('li', { text: 'Dra åt sidan för att svänga, upp för att köra fram och ner för att backa. Roboten skjuter själv.' }),
+        el('li', { text: 'Styrkorset till vänster: ◀ ▶ svänger, ▲ kör fram och ▼ backar. Roboten skjuter själv.' }),
         el('li', { text: 'Du vinner när en av dina stridsvagnar kör in i fiendens bas uppe på kartan.' }),
         el('li', { text: 'Köp stridsvagnar (kör längs vägarna mot fienden) och drönare (vaktar din bas). Poäng får du genom att förstöra fiender.' }),
         el('li', { text: 'Stå bredvid ett grönt torn en stund för att ta det. Fiendens torn kan skjutas sönder.' }),
@@ -348,19 +352,21 @@ function start(api) {
   }
   function bindQuit() { root.addEventListener('click', (e) => { if (e.target.closest('[data-sf=quit]')) api.exit(); }); }
   root.addEventListener('click', onClick);
-  /* --- styrspaken: tryck var som helst på planen; åt sidan = svänga, upp/ner = fram/bak --- */
-  // två fingrar: dra upp = se längre fram, ner = mer uppifrån
+  // två fingrar på planen: dra upp = se längre fram, ner = mer uppifrån
   const pts = new Map();
-  ov.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, e.offsetY); if (pts.size === 2) { joy = null; pinch = { y: [...pts.values()].reduce((a, b) => a + b) / 2, k: camK }; } }, true);
+  ov.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, e.offsetY); if (pts.size === 2) { pinch = { y: [...pts.values()].reduce((a, b) => a + b) / 2, k: camK }; } }, true);
   ov.addEventListener('pointermove', (e) => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e.offsetY); if (pinch && pts.size === 2) { const y = [...pts.values()].reduce((a, b) => a + b) / 2; setCam(pinch.k + (pinch.y - y) / 250); } }, true);
   const drop = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; };
   ov.addEventListener('pointerup', drop, true); ov.addEventListener('pointercancel', drop, true);
   root.addEventListener('input', (e) => { const t = e.target; if (t.dataset && t.dataset.sf === 'sens') { sens = Math.max(1, Math.min(10, Number(t.value) || 5)); api.setOpt('sens', sens - 1); t.nextSibling.textContent = String(sens); } });
   ov.addEventListener('wheel', (e) => { e.preventDefault(); setCam(camK - Math.sign(e.deltaY) / 9); }, { passive: false });
-  ov.addEventListener('pointerdown', (e) => { if (phase !== 'play' || joy || pinch) return; api.unlock(); joy = { id: e.pointerId, x: e.offsetX, y: e.offsetY, dx: 0, dy: 0 }; try { ov.setPointerCapture(e.pointerId); } catch { /* syntetisk */ } });
-  ov.addEventListener('pointermove', (e) => { if (!joy || pinch || e.pointerId !== joy.id) return; joy.dx = e.offsetX - joy.x; joy.dy = e.offsetY - joy.y; });
-  const lift = (e) => { if (joy && e.pointerId === joy.id) joy = null; };
-  ov.addEventListener('pointerup', lift); ov.addEventListener('pointercancel', lift);
+  /* --- styrkorset (vänster tumme): ◀ ▶ svänger, ▲ ▼ kör fram och bak; diagonalt gör båda. Tummen kan glida mellan pilarna. --- */
+  const padAt = (e) => { const r = dpad.getBoundingClientRect(), dx = (e.clientX - r.left) / r.width * 2 - 1, dy = (e.clientY - r.top) / r.height * 2 - 1; return { dx: Math.abs(dx) > 0.3 ? Math.sign(dx) : 0, dy: Math.abs(dy) > 0.3 ? Math.sign(dy) : 0 }; };
+  const padShow = () => { for (const a of dpad.children) a.classList.toggle('on', !!joy && ((a.dataset.d === 'l' && joy.dx < 0) || (a.dataset.d === 'r' && joy.dx > 0) || (a.dataset.d === 'u' && joy.dy < 0) || (a.dataset.d === 'd' && joy.dy > 0))); };
+  dpad.addEventListener('pointerdown', (e) => { e.preventDefault(); if (phase !== 'play') return; api.unlock(); joy = { id: e.pointerId, ...padAt(e) }; try { dpad.setPointerCapture(e.pointerId); } catch { /* syntetisk */ } padShow(); });
+  dpad.addEventListener('pointermove', (e) => { if (!joy || e.pointerId !== joy.id) return; Object.assign(joy, padAt(e)); padShow(); });
+  const lift = (e) => { if (joy && e.pointerId === joy.id) { joy = null; padShow(); } };
+  dpad.addEventListener('pointerup', lift); dpad.addEventListener('pointercancel', lift); dpad.addEventListener('lostpointercapture', lift);
   const kd = (e) => {
     if (document.querySelector('dialog[open]')) return;
     keys.add(e.key.toLowerCase());
@@ -372,10 +378,10 @@ function start(api) {
   const ku = (e) => keys.delete(e.key.toLowerCase());
   addEventListener('keydown', kd); addEventListener('keyup', ku);
   function input() {
-    // styrspaken: åt sidan = svänga, upp/ner = fram/bak (var axel har egen dödzon så att rakt fram inte svänger)
-    const k = sensK(), axis = (d) => { const a = Math.abs(d) * k / 55; return a < 0.18 ? 0 : Math.sign(d) * Math.min(1, (a - 0.18) / 0.62); };
+    // styrkorset och tangentbordet; styrkänsligheten avgör hur snabbt roboten svänger
+    const k = sensK();
     let turn = 0, thrust = 0;
-    if (joy) { turn = axis(joy.dx); thrust = -axis(joy.dy); }
+    if (joy) { turn = joy.dx; thrust = -joy.dy; }
     if (keys.has('a') || keys.has('arrowleft')) turn -= 1; if (keys.has('d') || keys.has('arrowright')) turn += 1;
     turn = Math.max(-1, Math.min(1, turn)) * k;
     if (keys.has('w') || keys.has('arrowup')) thrust += 1; if (keys.has('s') || keys.has('arrowdown')) thrust -= 1;
@@ -411,7 +417,7 @@ function start(api) {
     credits.textContent = String(Math.floor(s.credits[0]));
     for (const tm of [0, 1]) bars[tm].style.width = (G.progress(s, tm) * 100).toFixed(1) + '%';
     const me0 = s.mech[0], hpk = me0.dead > 0 ? 0 : Math.max(0, me0.hp / me0.max);
-    hpFill.style.height = (hpk * 100).toFixed(1) + '%'; hpFill.parentNode.classList.toggle('low', hpk < 0.3);
+    hpFill.style.width = (hpk * 100).toFixed(1) + '%'; hpFill.parentNode.classList.toggle('low', hpk < 0.3);
     for (const b of buyBtns) b.classList.toggle('poor', s.credits[0] < G.KINDS[b.dataset.k].cost);
     for (const a of afford) a.classList.toggle('ok', s.credits[0] >= G.KINDS[a.dataset.k].cost);
     bars[1].parentNode.parentNode.classList.toggle('crit', G.progress(s, 1) > 0.75);
@@ -487,10 +493,6 @@ function start(api) {
       }
     }
     if (me.dead > 0) { c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(0, h * 0.42, w, 44); c.fillStyle = '#fff'; c.font = '800 18px system-ui'; c.textAlign = 'center'; c.fillText(api.tr('Tillbaka om') + ' ' + Math.ceil(me.dead) + ' s', w / 2, h * 0.42 + 28); }
-    if (joy) {
-      c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.arc(joy.x, joy.y, 55 / sensK(), 0, 7); c.stroke();
-      const l = Math.hypot(joy.dx, joy.dy), jr = 55 / sensK(), k = l > jr ? jr / l : 1; c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.arc(joy.x + joy.dx * k, joy.y + joy.dy * k, 22, 0, 7); c.fill();
-    }
   }
   const saved = api.loadMatch();
   if (!(saved && resume(saved))) briefing();
