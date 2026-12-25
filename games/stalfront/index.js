@@ -43,21 +43,29 @@ function drawWorld(v, s, w, h, t) {
   R.draw(M.sky, model(v.cam.eye[0], 0, v.cam.eye[2]), { unlit: true, nofog: true });
   R.draw(M.ground, model());
   R.draw(M.lights, model(), { unlit: true });
+  R.draw(M.glint, model(0, 0, (t * 0.6) % 3 - 1.5), { unlit: true, alpha: 0.18 + 0.1 * Math.sin(t * 1.7), add: true });   // glitter på vattnet
   // ljuspölar: gatlyktor, utposter, högkvarter (läggs på marken som ljus)
   for (const [x, z] of M.lampPos) R.draw(M.pool, model(x, 0, z, 0, 2.3), { tint: [...LAMP, 1], unlit: true, alpha: 0.08, add: true });
   for (const p of s.posts) if (p.owner >= 0) R.draw(M.pool, model(p.x, 0, p.z, 0, 4.6), { tint: [...RGB[p.owner], 1], unlit: true, alpha: 0.2, add: true });
-  for (const e of s.ents) if (e.kind === 'hq') R.draw(M.pool, model(e.x, 0, e.z, 0, 9), { tint: [...RGB[e.team], 1], unlit: true, alpha: 0.12, add: true });
+  for (const e of s.ents) if (e.kind === 'hq') R.draw(M.pool, model(e.x, 0, e.z, 0, 8), { tint: [...RGB[e.team], 1], unlit: true, alpha: 0.06, add: true });
   const shadows = [];
   // utposter: lock och ring i ägarens färg, blinkar när de tas
   for (const p of s.posts) {
     const col = p.owner >= 0 ? RGB[p.owner] : p.c > 0.02 ? mix(NEUTRAL, RGB[0], p.c) : p.c < -0.02 ? mix(NEUTRAL, RGB[1], -p.c) : NEUTRAL;
     R.draw(M.cap, model(p.x, 2.3 + Math.sin(t * 2 + p.x) * 0.08, p.z, t * 0.8), { tint: [...col, 1], unlit: true });
+    R.draw(M.dish, model(p.x, 2.85, p.z, t * (p.owner >= 0 ? 1.6 : 0.4) + p.z));
     R.draw(M.ring, model(p.x, 0, p.z, t * 0.3), { tint: [...col, 1], unlit: true, alpha: p.contested ? 0.4 + 0.4 * Math.abs(Math.sin(t * 8)) : 0.55 });
   }
   for (const e of s.ents) {
     if (e.dead > 0) continue;
     const tm = e.team, hit = e.hit > 0 ? { tint: [1, 1, 1, 0.7] } : {};
-    if (e.kind === 'hq') { R.draw(M.hq[tm], model(e.x, 0, e.z, 0), hit); continue; }
+    if (e.kind === 'hq') {
+      const rot = tm ? 0 : Math.PI;   // porten mot slagfältet
+      R.draw(M.hq[tm], model(e.x, 0, e.z, rot), hit); R.draw(M.hqGlow[tm], model(e.x, 0, e.z, rot), { unlit: true });
+      R.draw(M.dish, model(e.x + 2.6, 2.7, e.z + 2.6, t * 0.9)); R.draw(M.dish, model(e.x - 2.6, 2.7, e.z - 2.6, -t * 0.7));
+      if (Math.sin(t * 4) > 0) R.draw(M.beacon, model(e.x, 6.5, e.z), { tint: [1, 0.25, 0.2, 1], unlit: true });
+      continue;
+    }
     if (e.kind === 'mech') {
       const morph = e.morph > 0 ? 1 - Math.abs(e.morph / 0.35 - 0.5) * 2 : 0, sq = [1 + morph * 0.3, 1 - morph * 0.5, 1 + morph * 0.3];
       if (e.mode === 'walk') {
@@ -65,7 +73,11 @@ function drawWorld(v, s, w, h, t) {
         const c = Math.cos(e.ry), sn = Math.sin(e.ry);
         for (const sd of [-1, 1]) R.draw(M.leg[tm], model(e.x + c * 0.45 * sd, 1.45 + bob, e.z - sn * 0.45 * sd, e.ry, sq, sw * sd), hit);
         R.draw(M.torso[tm], model(e.x, 1.4 + bob, e.z, e.aim ?? e.ry, sq), hit);
-      } else R.draw(M.hoverMech[tm], model(e.x, 0.35 + Math.sin(t * 6) * 0.08, e.z, e.ry, sq), hit);
+        R.draw(M.walkerGlow, model(e.x, 1.4 + bob, e.z, e.aim ?? e.ry, sq), { unlit: true });
+      } else {
+        const hy = 0.35 + Math.sin(t * 6) * 0.08;
+        R.draw(M.hoverMech[tm], model(e.x, hy, e.z, e.ry, sq), hit); R.draw(M.hoverGlow, model(e.x, hy, e.z, e.ry, sq), { unlit: true });
+      }
       shadows.push([e.x, e.z, 1.3]);
     } else if (e.kind === 'tank') {
       R.draw(M.tankHull[tm], model(e.x, 0, e.z, e.ry), hit);

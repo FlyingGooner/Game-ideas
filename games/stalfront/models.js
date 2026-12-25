@@ -8,14 +8,25 @@ const METAL = '#8b909e', DARK = '#33373f', GLASS = '#1b2238';
 
 function walkerTorso(c) {
   const m = new Mesh();
+  m.box(0, -0.15, 0, 1.0, 0.25, 0.9, DARK);                           // midja
   m.box(0, 0, 0, 1.5, 0.9, 1.3, c.main, c.light, 0.85);
-  m.box(0, 0.3, 0.55, 0.8, 0.35, 0.3, GLASS);                       // ruta
-  for (const x of [-0.92, 0.92]) { m.box(x, 0.15, 0, 0.42, 0.5, 0.7, c.dark); m.box(x, 0.3, 0.6, 0.18, 0.18, 1.1, DARK); }   // armar och kanoner
-  m.box(-0.45, 0.9, -0.4, 0.08, 0.7, 0.08, METAL);                    // antenn
+  m.box(0, 0.25, 0.5, 0.9, 0.42, 0.4, GLASS, GLASS, 0.8);              // hytt
+  m.box(0, 0.05, -0.75, 1.0, 0.7, 0.5, c.dark, c.dark, 0.85);          // ryggsäck
+  for (const x of [-0.25, 0.25]) m.cyl(x, 0.6, -0.95, 0.12, 0.35, METAL, 6);   // avgasrör
+  for (const x of [-0.95, 0.95]) {
+    m.box(x, 0.55, 0, 0.6, 0.3, 0.9, c.main, c.light, 0.8);            // axelskydd
+    m.box(x, 0.05, 0.05, 0.42, 0.5, 0.7, c.dark);                      // arm
+    m.box(x, 0.2, 0.65, 0.22, 0.22, 1.2, DARK); m.box(x, 0.2, 1.2, 0.3, 0.3, 0.15, METAL);   // kanon och mynning
+  }
+  m.box(-0.45, 0.9, -0.4, 0.06, 0.9, 0.06, METAL);                    // antenn
   return m;
 }
+// Lysande delar (ritas utan ljus): visir, lampor.
+function walkerGlow() { return new Mesh().box(0, 0.32, 0.71, 0.7, 0.1, 0.05, '#7ff4ff').box(-0.45, 1.78, -0.4, 0.12, 0.12, 0.12, '#ff4040'); }
+function hoverGlow() { const m = new Mesh(); for (const x of [-0.95, 0.95]) for (const z of [-0.7, 0.8]) m.box(x, 0.02, z, 0.32, 0.06, 0.6, '#9ff8ff'); return m.box(0, 0.6, 1.31, 1.1, 0.08, 0.04, '#fff3b0'); }
 function leg(c) {
-  return new Mesh().box(0, -0.75, 0, 0.42, 0.75, 0.5, c.dark).box(0, -1.3, 0.05, 0.36, 0.6, 0.42, METAL).box(0, -1.4, 0.15, 0.6, 0.18, 0.95, DARK);
+  return new Mesh().box(0, -0.75, 0, 0.42, 0.75, 0.5, c.dark).box(0, -0.95, 0.12, 0.5, 0.35, 0.4, c.main, c.light)   // lår och knäskydd
+    .box(0, -1.3, 0.05, 0.36, 0.6, 0.42, METAL).box(0, -1.4, 0.15, 0.62, 0.18, 0.95, DARK).box(0, -1.4, 0.65, 0.5, 0.12, 0.2, METAL);
 }
 function hoverMech(c) {
   const m = new Mesh();
@@ -26,8 +37,12 @@ function hoverMech(c) {
   m.box(0, 0.85, -1.15, 1.6, 0.1, 0.35, c.dark).box(-0.7, 0.85, -1.15, 0.08, 0.5, 0.35, c.dark).box(0.7, 0.85, -1.15, 0.08, 0.5, 0.35, c.dark);   // vinge bak
   return m;
 }
-function tankHull(c) { return new Mesh().box(0, 0.25, 0, 1.4, 0.55, 2.0, c.main, c.light, 0.85).box(-0.8, 0, 0, 0.42, 0.55, 2.2, DARK).box(0.8, 0, 0, 0.42, 0.55, 2.2, DARK); }
-function tankTurret(c) { return new Mesh().box(0, 0, 0, 0.95, 0.42, 1.0, c.main, c.light, 0.8).box(0, 0.15, 0.6, 0.17, 0.17, 1.3, DARK); }
+function tankHull(c) {
+  const m = new Mesh().box(0, 0.25, 0, 1.4, 0.55, 2.0, c.main, c.light, 0.85).box(0, 0.25, 1.0, 1.2, 0.3, 0.3, c.dark);
+  for (const x of [-0.8, 0.8]) { m.box(x, 0, 0, 0.42, 0.5, 2.2, DARK); m.box(x, 0.5, 0, 0.5, 0.08, 2.3, c.dark); for (let z = -0.9; z <= 0.95; z += 0.45) m.box(x * 1.04, 0.05, z, 0.44, 0.38, 0.14, '#23262c'); }   // band och kjol
+  return m.box(0, 0.8, -0.8, 0.6, 0.12, 0.4, METAL);
+}
+function tankTurret(c) { return new Mesh().box(0, 0, 0, 0.95, 0.42, 1.0, c.main, c.light, 0.8).box(0, 0.15, 0.6, 0.17, 0.17, 1.3, DARK).box(0, 0.15, 1.25, 0.26, 0.26, 0.2, METAL).box(-0.32, 0.42, -0.2, 0.05, 0.8, 0.05, METAL).box(0.25, 0.42, -0.15, 0.3, 0.15, 0.35, c.dark); }
 function hoverUnit(c) {
   return new Mesh().box(0, 0.3, 0, 1.0, 0.35, 1.6, c.main, c.light, 0.55).box(0, 0.62, -0.3, 0.45, 0.25, 0.6, GLASS).box(0, 0.6, -0.65, 0.08, 0.5, 0.35, c.dark)
     .box(-0.55, 0.1, 0, 0.25, 0.25, 1.3, c.dark).box(0.55, 0.1, 0, 0.25, 0.25, 1.3, c.dark);
@@ -39,8 +54,24 @@ function flyer(c) {
 function hq(c) {
   const m = new Mesh();
   m.box(0, 0, 0, 6.4, 1.1, 6.4, METAL, '#a3a8b5').box(0, 1.1, 0, 4.2, 2.6, 4.2, c.main, c.light, 0.75);
+  m.box(0, 0, 3.2, 2.0, 1.6, 0.6, c.dark).box(0, 0, 3.5, 1.4, 1.2, 0.1, '#15171c');   // port
   m.cyl(0, 3.7, 0, 1.3, 0.9, c.dark, 8, 0.9).box(0, 4.6, 0, 0.12, 1.8, 0.12, METAL);
-  for (const [x, z] of [[-2.6, -2.6], [2.6, -2.6], [2.6, 2.6], [-2.6, 2.6]]) m.box(x, 1.1, z, 0.7, 1.4, 0.7, c.dark, c.light);
+  for (const [x, z] of [[-2.6, -2.6], [2.6, -2.6], [2.6, 2.6], [-2.6, 2.6]]) m.box(x, 1.1, z, 0.7, 1.4, 0.7, c.dark, c.light).box(x, 2.5, z, 0.9, 0.2, 0.9, METAL);
+  return m;
+}
+function hqGlow(c) {
+  const m = new Mesh(); for (const z of [-2.13, 2.13]) m.box(0, 2.2, z, 3.2, 0.12, 0.05, c.light); for (const x of [-2.13, 2.13]) m.box(x, 2.2, 0, 0.05, 0.12, 3.2, c.light);
+  return m.box(0, 0.9, 3.56, 1.2, 0.1, 0.05, '#fff3b0');
+}
+function dish() { return new Mesh().box(0, 0, 0, 0.12, 0.4, 0.12, METAL).box(0, 0.4, 0, 1.3, 0.55, 0.12, '#c9ced8', '#c9ced8', 0.8).box(0, 0.65, 0.25, 0.08, 0.08, 0.5, DARK); }
+function beacon() { return new Mesh().box(0, 0, 0, 0.3, 0.3, 0.3, '#ffffff'); }
+function waterGlint() {
+  const m = new Mesh(), R = rng(31);
+  for (let i = 0; i < 160; i++) {
+    let x = (R() - 0.5) * 150, z = (R() - 0.5) * 190;
+    if (Math.abs(x) < MAP.hw + 2 && Math.abs(z) < MAP.hh + 2) continue;
+    const w = 1 + R() * 3; m.quad([x - w, -0.25, z], [x - w, -0.25, z + 0.15], [x + w, -0.25, z + 0.15], [x + w, -0.25, z], '#9bb8ff');
+  }
   return m;
 }
 // Staden: marken i rutor, vägarna, utposternas fundament, hus och vatten utanför kartan. Fönstren ritas för sig (självlysande).
@@ -68,7 +99,15 @@ function city(blds) {
   for (const b of blds) {
     const col = COLS[Math.floor(R() * COLS.length)];
     g.box(b.x, 0, b.z, b.w, b.h, b.d, col, '#3a3f4c');
+    g.box(b.x, b.h, b.z, b.w + 0.1, 0.25, b.d + 0.1, '#2c303b');   // takkant
     if (b.h > 3.5) g.box(b.x + b.w * 0.15, b.h, b.z - b.d * 0.1, b.w * 0.3, 0.6, b.d * 0.3, DARK);   // takhus
+    if (R() < 0.5) g.cyl(b.x - b.w * 0.2, b.h + 0.25, b.z + b.d * 0.2, 0.45, 0.9, '#6b5b4b', 6, 0.45, '#4d4237');   // vattentank
+    if (R() < 0.6) g.box(b.x + b.w * 0.25, b.h + 0.25, b.z + b.d * 0.25, 0.6, 0.4, 0.5, '#8a8f99');   // fläkt
+    if (b.h > 6 && R() < 0.6) { g.box(b.x, b.h + 0.25, b.z, 0.06, 2.2, 0.06, METAL); lights.box(b.x, b.h + 2.45, b.z, 0.18, 0.18, 0.18, '#ff3b3b'); }
+    if (R() < 0.3) {   // neonskylt på en fasad
+      const neon = ['#ff4fa3', '#45e3ff', '#b46bff', '#ffcf3d'][Math.floor(R() * 4)], y = 1.2 + R() * Math.max(0.5, b.h - 2.5);
+      lights.box(b.x, y, b.z + b.d / 2 + 0.06, b.w * 0.55, 0.45, 0.06, neon);
+    }
     // fönsterrader på fasaderna
     for (let y = 1; y < b.h - 0.6; y += 1.3) for (const side of [0, 1, 2, 3]) {
       if (R() < 0.45) continue;
@@ -119,7 +158,7 @@ function lamps(g, lights) {
     for (let k = 7; k < l - 6; k += 11) {
       const side = (Math.round(k / 11) % 2 ? 1 : -1) * 2.2, x = a.x + dx / l * k + nx * side, z = a.z + dz / l * k + nz * side;
       g.box(x, 0, z, 0.16, 3.2, 0.16, '#3b4050');
-      lights.box(x - nx * side * 0.18, 3.1, z - nz * side * 0.18, 0.5, 0.18, 0.5, '#fff1c2');
+      lights.box(x - nx * side * 0.18, 3.1, z - nz * side * 0.18, 0.32, 0.14, 0.32, '#ffe08a');
       out.push([x - nx * side * 0.5, z - nz * side * 0.5]);
     }
   }
@@ -130,7 +169,8 @@ export function buildModels(R, blds) {
   const per = (f) => TEAM.map((c) => R.upload(f(c)));
   const c = city(blds), lampPos = lamps(c.ground, c.lights); skyline(c.ground, c.lights);
   return {
-    torso: per(walkerTorso), leg: per(leg), hoverMech: per(hoverMech), tankHull: per(tankHull), tankTurret: per(tankTurret), hover: per(hoverUnit), flyer: per(flyer), hq: per(hq),
+    torso: per(walkerTorso), walkerGlow: R.upload(walkerGlow()), hoverGlow: R.upload(hoverGlow()), hqGlow: per(hqGlow),
+    dish: R.upload(dish()), beacon: R.upload(beacon()), glint: R.upload(waterGlint()), leg: per(leg), hoverMech: per(hoverMech), tankHull: per(tankHull), tankTurret: per(tankTurret), hover: per(hoverUnit), flyer: per(flyer), hq: per(hq),
     ground: R.upload(c.ground), lights: R.upload(c.lights),
     cap: R.upload(new Mesh().cyl(0, 0, 0, 0.55, 0.55, '#ffffff', 6, 0.3)),
     ring: R.upload(new Mesh().disc(0, 0.2, 0, 4, '#ffffff', 24, 3.75)),

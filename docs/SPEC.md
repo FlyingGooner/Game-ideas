@@ -28,6 +28,7 @@ Eget strategispel i samma genre som robot-/basstrategispel från slutet av 90-ta
 - Datorn: köper motdrag (mot många stridsvagnar flygare osv.), roboten tar närmaste utpost, slåss när den har övertag, drar sig hem när den är skadad. Svårighet ändrar datorns inkomst (0,75 / 1 / 1,3) och hur ofta den tänker. Dator mot dator tar 5–10 min (`tools/tests/unit.test.js`).
 - Kamera (0.2.2, användaren): ▲ ▼ till höger, två fingrar upp/ner eller mushjulet. 0 = rakt ovanifrån och nära, 9 = lågt bakom roboten och långt fram (ser hela vägen till fiendens bas); sparas i `opt.stalfront.cam` (förval 4). Dimman flyttas längre bort ju lägre kameran är.
 - Miljö (0.2.2): himmel med horisontglöd, stjärnor och måne (följer kameran, ingen dimma), stadssiluett på andra sidan vattnet, gatlyktor med ljuspölar, färgat ljus under egna utposter, högkvarter och robotar (`add` = ljus som läggs på).
+- Detaljer (0.2.3): lysande delar ritas för sig utan ljus (robotens visir och lampor, svävkuddar, ljuslister på HQ, fyr som blinkar), radarskålar som snurrar på utposter (snabbare när de ägs) och HQ, port mot slagfältet, takkanter, vattentankar, fläktar, antenner med röd lampa och neonskyltar på husen, glitter som rör sig på vattnet, band och kjolar på stridsvagnarna.
 - Demo i menyn: datorn mot datorn, kameran följer något som händer.
 - Paus: ❚❚, Bakåt eller när appen göms. Slut: Seger/Förlust med tid, utposter, köpta enheter och förstörda fiender; rekord i `rec.stalfront`.
 
