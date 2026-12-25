@@ -50,6 +50,13 @@ export class Mesh {
   }
   // Fyrhörning; c2 = färg för c och d (övergång från a–b till c–d, t.ex. himlen).
   quad(a, b, c, d, col, c2 = col) { return this.tri(a, b, c, col, col, c2).tri(a, c, d, col, c2, c2); }
+  // Grässtrå som böjer sig i vinden (R.setWind): bas a–b, topp c; färg från roten till toppen. Normalen pekar uppåt (mjukt ljus).
+  // Rita med { two: true, noshadow: true }. Hörnens aT 40–60 = hur mycket vinden får flytta dem.
+  blade(a, b, c, col, top, k = 1) {
+    a = this.p(a); b = this.p(b); c = this.p(c); col = hex(col); top = hex(top);
+    this.d.push(a[0], a[1], a[2], 0, 1, 0, col[0], col[1], col[2], 40, b[0], b[1], b[2], 0, 1, 0, col[0], col[1], col[2], 40, c[0], c[1], c[2], 0, 1, 0, top[0], top[1], top[2], 40 + 20 * k);
+    return this;
+  }
   // Låda med mitten av botten i (x, y, z). top = annan färg ovanpå. taper < 1 gör toppen smalare.
   box(x, y, z, w, h, d, col, top = col, taper = 1) {
     const a = w / 2, b = d / 2, ta = a * taper, tb = b * taper, Y = y + h;
@@ -170,11 +177,13 @@ const TIER = {
 };
 const NL = 24;   // punktljus (spelen skickar högst R.maxLights: 24 i Mobil max, 16 i gen 8, annars 8)
 const VS = `attribute vec3 aP; attribute vec3 aN; attribute vec3 aC; attribute float aT;
-uniform mat4 uVP; uniform mat4 uM; uniform vec2 uSnap; uniform vec3 uSun; uniform vec3 uEye; uniform vec2 uFog; uniform float uUnlit; uniform vec4 uTint; uniform float uTS; uniform float uFrame; uniform float uPS2; uniform float uAmbV;
+uniform mat4 uVP; uniform mat4 uM; uniform vec2 uSnap; uniform vec3 uSun; uniform vec3 uEye; uniform vec2 uFog; uniform float uUnlit; uniform vec4 uTint; uniform float uTS; uniform float uFrame; uniform float uPS2; uniform float uAmbV; uniform vec2 uWind;
 uniform vec4 uLP[${NL}]; uniform vec3 uLC[${NL}];
 varying vec3 vC; varying float vF; varying vec3 vUV; varying float vT; varying vec3 vW; varying vec3 vN; varying vec4 vTint; varying float vUnlit;
 void main() {
-  vec4 w = uM * vec4(aP, 1.0); vec4 p = uVP * w;
+  vec4 w = uM * vec4(aP, 1.0);
+  if (aT > 39.5 && aT < 60.5) { float k = (aT - 40.0) / 20.0; k *= k; w.x += (sin(uWind.x * 1.6 + w.x * 0.31 + w.z * 0.17) + 0.4 * sin(uWind.x * 3.7 + w.z * 0.9)) * uWind.y * k; w.z += cos(uWind.x * 1.3 + w.z * 0.27 + w.x * 0.11) * uWind.y * 0.6 * k; }   // gräs och löv i vinden (Mesh.blade, 0.3.28)
+  vec4 p = uVP * w;
   if (uPS2 < 0.5) p.xy = floor(p.xy / p.w * uSnap + 0.5) / uSnap * p.w;
   gl_Position = p;
   vec3 n = normalize((uM * vec4(aN, 0.0)).xyz);
@@ -186,7 +195,7 @@ void main() {
   vF = clamp((distance(w.xyz, uEye) - uFog.x) / (uFog.y - uFog.x), 0.0, 1.0);
   vec2 uv = vec2(0.0); vT = 0.0;
   if (aT > 99.5) { uv = vec2(aP.x + 0.5, 0.5 - aP.y); vT = uFrame + 1.0; }
-  else if (aT > 0.5) {
+  else if (aT > 0.5 && (aT < 39.5 || aT > 60.5)) {
     vec3 a = abs(aN); vT = aT;
     uv = (a.y > a.x && a.y > a.z ? aP.xz : a.x > a.z ? vec2(aP.z, -aP.y) : vec2(aP.x, -aP.y)) * uTS;
   }
@@ -369,7 +378,7 @@ export function createRenderer(canvas) {
   const link = (vs, fs, bind) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); if (bind) bind.forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; };
   const prog = link(VS, FS, ['aP', 'aN', 'aC', 'aT']);
   gl.useProgram(prog);
-  const U = {}; for (const n of ['uVP', 'uM', 'uSnap', 'uSun', 'uEye', 'uFog', 'uUnlit', 'uTint', 'uFogC', 'uA', 'uTS', 'uFrame', 'uAdd', 'uSpr', 'uTex', 'uPS2', 'uQ', 'uSunF', 'uCam', 'uFogF', 'uLP', 'uLC', 'uAmb', 'uG8', 'uShadow', 'uLVP', 'uSTexel', 'uWet', 'uSunI', 'uGloss', 'uPBR', 'uPCF', 'uSSR', 'uAmbV']) U[n] = gl.getUniformLocation(prog, n);
+  const U = {}; for (const n of ['uVP', 'uM', 'uSnap', 'uSun', 'uEye', 'uFog', 'uUnlit', 'uTint', 'uFogC', 'uA', 'uTS', 'uFrame', 'uAdd', 'uSpr', 'uTex', 'uPS2', 'uQ', 'uSunF', 'uCam', 'uFogF', 'uLP', 'uLC', 'uAmb', 'uG8', 'uShadow', 'uLVP', 'uSTexel', 'uWet', 'uSunI', 'uGloss', 'uPBR', 'uPCF', 'uSSR', 'uAmbV', 'uWind']) U[n] = gl.getUniformLocation(prog, n);
   const A = ['aP', 'aN', 'aC', 'aT'].map((n) => gl.getAttribLocation(prog, n));
   const atlas = makeAtlas(), tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, atlas.w, atlas.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, atlas.data);
@@ -495,6 +504,8 @@ export function createRenderer(canvas) {
     // Omgivningsljusets styrka (Tekniklabbet: dag ≈ 1,7, natt ≈ 0,45; spelen 1). Gäller alla nivåer, även Retro.
     // Solens riktning (mot solen, normaliseras); skuggorna följer med. Spelen: [0.45, 0.8, 0.4]. Tekniklabbet: låg höstsol.
     setSunDir(v) { if (v[0] === sun[0] && v[1] === sun[1] && v[2] === sun[2]) return; sun[0] = v[0]; sun[1] = v[1]; sun[2] = v[2]; sl = Math.hypot(...sun); gl.uniform3f(U.uSun, sun[0] / sl, sun[1] / sl, sun[2] / sl); gl.uniform3f(U.uSunF, sun[0] / sl, sun[1] / sl, sun[2] / sl); },
+    // Vind för gräs och löv: tid (s) och styrka (m vid toppen). Spelen: ingen vind.
+    setWind(t, k) { gl.uniform2f(U.uWind, t, k); },
     setAmb(k) { k = Math.max(0.1, Math.min(3, k)); if (k !== ambK) { ambK = k; ambSet(); } },
     // Färgfransar ytterst i bilden (gen 8), 0–1: spelet skalar med farten och boost.
     speedFx(x) { caNow = Math.max(0, Math.min(1, x)); },
@@ -563,7 +574,7 @@ export function createRenderer(canvas) {
     },
     // Rita en uppladdad modell. o: {tint: [r,g,b,a], unlit, alpha, add (ljus som lyser upp), nofog (himlen), gloss (0–1, gen 8: blankt som vatten)}
     draw(m, M, o = {}) {
-      if (g8 && !o.unlit && !o.add && o.frame == null && !o.nofog && (o.alpha == null || o.alpha >= 1) && casters.length < 4000) casters.push([m, M]);
+      if (g8 && !o.noshadow && !o.unlit && !o.add && o.frame == null && !o.nofog && (o.alpha == null || o.alpha >= 1) && casters.length < 4000) casters.push([m, M]);
       if (bound !== m.buf) {
         gl.bindBuffer(gl.ARRAY_BUFFER, m.buf); bound = m.buf;
         gl.vertexAttribPointer(A[0], 3, gl.FLOAT, false, 40, 0); gl.vertexAttribPointer(A[1], 3, gl.FLOAT, false, 40, 12); gl.vertexAttribPointer(A[2], 3, gl.FLOAT, false, 40, 24); gl.vertexAttribPointer(A[3], 1, gl.FLOAT, false, 40, 36);
@@ -574,7 +585,9 @@ export function createRenderer(canvas) {
       const a = o.alpha == null ? 1 : o.alpha; gl.uniform1f(U.uA, a);
       if (a < 1 || o.add || o.frame != null) { gl.enable(gl.BLEND); gl.depthMask(false); if (o.add) gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE); }
       if (o.nofog) { gl.uniform2f(U.uFog, 1e5, 2e5); gl.uniform2f(U.uFogF, 1e5, 2e5); }
+      if (o.two) gl.disable(gl.CULL_FACE);
       gl.drawArrays(gl.TRIANGLES, 0, m.n);
+      if (o.two) gl.enable(gl.CULL_FACE);
       if (o.nofog) { gl.uniform2f(U.uFog, fogNow[0], fogNow[1]); gl.uniform2f(U.uFogF, fogNow[0], fogNow[1]); }
       if (a < 1 || o.add || o.frame != null) { gl.disable(gl.BLEND); gl.depthMask(true); if (o.add) gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); }
     },

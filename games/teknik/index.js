@@ -43,14 +43,17 @@ function start(api) {
   const touch = el('div', { class: 'td-touch' }), hud = el('div', { class: 'td-hud', 'data-no-tr': '' }), panel = el('div', { class: 'td-bar' }), res = el('div', { class: 'bl-panel td-res' });
   res.hidden = true; root.replaceChildren(touch, hud, panel, res);
   const chip = (act, v, label, on) => el('button', { type: 'button', class: 'chip' + (on ? ' on' : ''), 'data-td': act, 'data-v': String(v), 'aria-pressed': String(!!on), text: label });
+  // knapparna i grupper med rubrik (0.3.28, användaren: "kategoriseras så man förstår vad 50 och 100 % betyder"); kan döljas
+  let barOff = false;
+  const grp = (label, ...kids) => el('div', { class: 'td-grp' }, el('span', { class: 'td-lbl', text: label }), el('div', { class: 'td-chips' }, ...kids));
   function bar() {
+    if (barOff) { panel.replaceChildren(el('button', { type: 'button', class: 'chip td-show', 'data-td': 'show', text: 'Visa inställningar' })); panel.hidden = !!run; return; }
     panel.replaceChildren(
-      el('button', { type: 'button', class: 'chip', 'data-td': 'exit', text: 'Till menyn' }),
-      ...SCENES.map(([n], i) => chip('scene', i, n, i === scene)),
-      ...(scene === 0 ? [chip('night', night ? 0 : 1, night ? 'Natt' : 'Dag', true)] : []),
-      ...gens().map((g) => chip('gen', g, NAME[g], g === gen)),
-      ...RES.map(([k, l]) => chip('res', k, l, k === resK)),
-      el('button', { type: 'button', class: 'chip td-run', 'data-td': 'bench', text: 'Kör benchmark' }));
+      grp('Scen', ...SCENES.map(([n], i) => chip('scene', i, n, i === scene))),
+      ...(scene === 0 ? [grp('Tid på dygnet', chip('night', night ? 0 : 1, night ? 'Natt' : 'Dag', true))] : []),
+      grp('Grafiknivå', ...gens().map((g) => chip('gen', g, NAME[g], g === gen))),
+      grp('Upplösning (andel av skärmens pixlar)', ...RES.map(([k, l]) => chip('res', k, l, k === resK))),
+      grp('Mer', el('button', { type: 'button', class: 'chip td-run', 'data-td': 'bench', text: 'Kör benchmark' }), el('button', { type: 'button', class: 'chip', 'data-td': 'hide', text: 'Dölj' }), el('button', { type: 'button', class: 'chip', 'data-td': 'exit', text: 'Till menyn' })));
     panel.hidden = !!run;
   }
   function showRes() {
@@ -82,6 +85,7 @@ function start(api) {
     else if (a === 'res') { resK = Number(b.dataset.v); api.setOpt('res', Math.round(resK * 100)); times = []; bar(); }
     else if (a === 'bench') { run0 = { gen, scene }; cam = { yaw: 0.35, pitch: 0.08, dist: 3.4 }; run = { i: 0, out: [], id: Date.now() % 1e6 }; res.hidden = true; api.uncap(true); benchNext(); bar(); }
     else if (a === 'close') res.hidden = true;
+    else if (a === 'hide' || a === 'show') { barOff = a === 'hide'; bar(); }
     else if (a === 'copy') { try { navigator.clipboard.writeText(res.dataset.txt || '').catch(() => {}); } catch { /* inget urklipp */ } b.textContent = api.tr('Kopierat'); }
   });
   // kameran: dra med ett finger = vrid runt soldaten, två fingrar = nyp för att zooma (och vrid med mitten); hjul zoomar

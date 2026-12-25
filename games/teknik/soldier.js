@@ -26,7 +26,13 @@ export function walkAt(d) {
   const a = (i - 6 + n) % n, b = (i + 6) % n;
   return { x: X[i] + (X[j] - X[i]) * k, z: Z[i] + (Z[j] - Z[i]) * k, h: Math.atan2(X[b] - X[a], Z[b] - Z[a]) };
 }
-const pathDist = (x, z) => { let m = 1e9; for (let i = 0; i < PATH.n; i += 8) m = Math.min(m, Math.hypot(PATH.X[i] - x, PATH.Z[i] - z)); return m; };
+const pathDist0 = (x, z) => { let m = 1e9; for (let i = 0; i < PATH.n; i += 8) m = Math.min(m, Math.hypot(PATH.X[i] - x, PATH.Z[i] - z)); return m; };
+// avståndet till vägen i ett rutnät om 1 m (för gräs, träd och stenar; räknas en gång)
+const FX = 150, FZ = 130, FW = FX * 2, FH = FZ * 2; let FIELD = null;
+const pathDist = (x, z) => {
+  if (!FIELD) { FIELD = new Float32Array(FW * FH); for (let j = 0; j < FH; j++) for (let i = 0; i < FW; i++) FIELD[j * FW + i] = pathDist0(i - FX + 0.5, j - FZ + 0.5); }
+  const i = Math.floor(x + FX), j = Math.floor(z + FZ); return i < 0 || j < 0 || i >= FW || j >= FH ? 60 + Math.hypot(Math.max(0, Math.abs(x) - FX), Math.max(0, Math.abs(z) - FZ)) : FIELD[j * FW + i];
+};
 
 const pick = (r, a) => a[Math.floor(r() * a.length)];
 // Ett korsvirkeshus i lokala koordinater (framsidan mot +z), byggt in i meshar m = { g, glow, win }
@@ -75,6 +81,54 @@ function house(m, x, z, face, w, d, r, dl, out) {
   if (r() < 0.25) out.hearth.push(wp(-w / 4 - 0.05, base + 1.4, d / 2 + 0.12));   // öppen glugg med eldsken inifrån
 }
 
+// Gran: stam och lager av kottar (fler lager och sidor ju högre nivå), mörkt grönt med ljusare skott
+function spruce(g, x, z, h, r, dl) {
+  const n = [3, 4, 6, 8, 11][dl], sides = [5, 6, 7, 8, 10][dl], top = h * 0.12;
+  g.cyl(x, 0, z, h * 0.025 + 0.08, h * 0.95, '#4a3424', 6, 0.04);
+  for (let i = 0; i < n; i++) {
+    const f = i / n, y = h * 0.14 + f * (h * 0.8), rad = (1 - f) * h * 0.25 + 0.25, th = h * 0.8 / n * 1.9, c = pick(r, ['#1c3622', '#223e28', '#28462c', '#1e3a26']);
+    g.cyl(x + (r() - 0.5) * 0.15, y, z + (r() - 0.5) * 0.15, rad, th, c, sides, rad * 0.12, i % 2 ? '#2e5232' : c);
+  }
+  g.cyl(x, h * 0.92, z, 0.25, top, '#2a4a2e', sides, 0.01);
+}
+// Tall: hög, rödbrun stam och glesa, platta kronor högst upp
+function pine(g, x, z, h, r, dl) {
+  g.cyl(x, 0, z, 0.16 + h * 0.012, h * 0.85, '#7a4a32', 7, 0.08);
+  for (let k = 0; k < [4, 5, 7, 9, 12][dl]; k++) { const a = r() * 6.3, d = 0.4 + r() * 1.8, y = h * (0.55 + r() * 0.38), w = 1.2 + r() * 1.4; g.cyl(x + Math.cos(a) * d, y, z + Math.sin(a) * d, w, 1.1 + r() * 0.6, pick(r, ['#2a4a2a', '#30522e', '#264426']), [5, 6, 7, 8, 9][dl], w * 0.5, '#3a5e34'); }
+}
+// Sten: en tillknycklad ikosaeder; grå sidor, mossa ovanpå; halvt nedsjunken
+const ICO = (() => { const t = (1 + Math.sqrt(5)) / 2, v = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map((p) => { const l = Math.hypot(...p); return p.map((q) => q / l); });
+  return { v, f: [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]] }; })();
+function rock(g, x, z, s, r, moss, flat = 0.65) {
+  const j = ICO.v.map((p) => [x + p[0] * s * (0.75 + r() * 0.5), (p[1] * s * flat * (0.75 + r() * 0.5)) + s * 0.1, z + p[2] * s * (0.75 + r() * 0.5)]), grey = pick(r, ['#6a6862', '#77756e', '#5e5c56', '#706a60']);
+  for (const [a, b, c] of ICO.f) { const ny = (ICO.v[a][1] + ICO.v[b][1] + ICO.v[c][1]) / 3; g.tri(j[a], j[c], j[b], moss && ny > 0.45 ? pick(r, ['#4e5e30', '#5a6a36']) : ny < -0.2 ? '#4a4842' : grey); }
+}
+// Lövträd i höstfärger: stam och klumpar av löv
+function leafy(g, x, z, h, r, dl) {
+  g.cyl(x, 0, z, 0.22, h * 0.6, '#4a3626', 7, 0.14);
+  for (let k = 0; k < [2, 3, 5, 7, 9][dl]; k++) { const a = r() * 6.3, d = r() * h * 0.18; const c = pick(r, ['#c8782a', '#b85a22', '#d8a03a', '#7a8a30', '#a84a1e']), cx = x + Math.cos(a) * d, cz = z + Math.sin(a) * d, cy = h * (0.55 + r() * 0.3), sz = h * (0.16 + r() * 0.1);
+    const j = ICO.v.map((p) => [cx + p[0] * sz * (0.8 + r() * 0.4), cy + p[1] * sz * 0.8, cz + p[2] * sz * (0.8 + r() * 0.4)]); for (const [a2, b, c2] of ICO.f) g.tri(j[a2], j[c2], j[b], ICO.v[a2][1] < -0.3 ? '#4a3a1e' : c); }
+}
+// Gräs i rutor om 24 m kring vägen: strån som böjer sig i vinden, torrare gult och blommor på högre nivåer
+function grass(R, dl, blocked) {
+  const dens = [0, 1, 2, 3.5, 5][dl], r = rng(55), chunks = [];
+  if (!dens) return chunks;
+  for (let cz = -FZ; cz < FZ; cz += 24) for (let cx = -FX; cx < FX; cx += 24) {
+    const m = new Mesh(); let n = 0;
+    const N = Math.round(24 * 24 * dens);
+    for (let k = 0; k < N; k++) {
+      const x = cx + r() * 24, z = cz + r() * 24, pd = pathDist(x, z);
+      if (pd < PW + 0.15 || blocked(x, z)) continue;
+      const edge = pd < PW + 1.4, far = pd > 30; if (far && r() < 0.55) continue;
+      const h = edge ? 0.12 + r() * 0.25 : 0.25 + r() * r() * 0.6, w = 0.035 + r() * 0.03, a = r() * Math.PI, lx = Math.cos(a) * w, lz = Math.sin(a) * w, lean = (r() - 0.5) * h * 0.5;
+      const tip = r() < 0.22 ? pick(r, ['#a89a50', '#b8a860', '#9a8a48']) : pick(r, ['#6a8a34', '#7a9a3c', '#5e7e30', '#86a244']);
+      m.blade([x - lx, 0, z - lz], [x + lx, 0, z + lz], [x + lean, h, z + lean * 0.5], '#2a3e1a', tip); n++;
+      if (dl >= 3 && r() < 0.015) { const fc = pick(r, ['#e8e4f0', '#b08ad8', '#e8d040', '#d84a5a']); m.blade([x - 0.05, h * 0.9, z], [x + 0.05, h * 0.9, z], [x, h * 0.9 + 0.06, z + 0.05], fc, fc, 0.8); m.blade([x, h * 0.9, z - 0.05], [x, h * 0.9, z + 0.05], [x + 0.05, h * 0.9 + 0.06, z], fc, fc, 0.8); }
+    }
+    if (n) chunks.push([cx + 12, cz + 12, R.upload(m)]);
+  }
+  return chunks;
+}
 function village(R, dl) {
   const r = rng(77), g = new Mesh(), glow = new Mesh(), win = new Mesh(), pud = new Mesh(), cloth = new Mesh(), fire = [], torch = [], out = { smoke: [], doors: [], hearth: [] }, stalls = [], blds = [], lines = [], dogs = [], hens = [];
   g.with(TEX.dirt, () => { for (let x = -420; x < 420; x += 20) for (let z = -420; z < 420; z += 20) g.quad([x, 0, z], [x, 0, z + 20], [x + 20, 0, z + 20], [x + 20, 0, z], '#4e6a34'); });   // gräs (i rutor: Retro räknar dimman per hörn)
@@ -146,7 +200,7 @@ function village(R, dl) {
     else if (kind < 0.55) { g.box(x, 0, z, 0.8, 0.7, 0.8, '#8a6a3a'); if (r() < 0.5) g.box(x + 0.1, 0.7, z, 0.6, 0.5, 0.6, '#9a7a4a'); }   // lådor
     else if (kind < 0.7 && dl >= 2) { for (let j = 0; j < 3; j++) g.box(x, j * 0.28, z, 1.6, 0.28, 0.6, '#7a5a3a'); }   // vedtrave
     else if (kind < 0.8 && dl >= 2) { g.at(x, 0, z, p.h); g.box(0, 0.6, 0, 1.4, 0.5, 2.4, '#6a4a2a'); for (const s2 of [-1, 1]) { g.at(x, 0, z, p.h); } g.at(); const cs = Math.cos(p.h), sn = Math.sin(p.h); for (const s2 of [-0.8, 0.8]) g.cyl(x + s2 * cs, 0, z - s2 * sn, 0.55, 0.12, '#3a2a1a', 10); }   // kärra
-    else if (kind < 0.9 && dl >= 1) { const tx = x + Math.cos(p.h) * side * 3, tz = z - Math.sin(p.h) * side * 3; if (free(tx, tz, 1.5)) { g.cyl(tx, 0, tz, 0.25, 2.6, '#4a3a2a', 8); for (let j = 0; j < (dl >= 3 ? 3 : 2); j++) g.box(tx, 2.2 + j * 1.2, tz, 3.2 - j * 0.8, 1.6, 3.2 - j * 0.8, pick(r, ['#3a6a2e', '#4a7a34', '#2e5a28']), '#5a8a3a', 0.7); blds.push([tx, tz, 1.6]); } }   // träd
+    else if (kind < 0.9 && dl >= 1) { const tx = x + Math.cos(p.h) * side * 3, tz = z - Math.sin(p.h) * side * 3; if (free(tx, tz, 1.5)) { leafy(g, tx, tz, 6 + r() * 4, r, dl); blds.push([tx, tz, 1.6]); } }   // lövträd i höstfärger
   }
   if (dl >= 1) for (let k = 0; k < [0, 3, 5, 8, 10][dl]; k++) {   // åkrar med höstackar och staket utanför byn
     const a = r() * Math.PI * 2, d = 125 + r() * 60, x = Math.cos(a) * d, z = Math.sin(a) * d * 0.85, w = 18 + r() * 14, ry = r() * Math.PI;
@@ -154,6 +208,26 @@ function village(R, dl) {
     if (dl >= 2) for (let j = -w / 2; j <= w / 2; j += 2.5) for (const s2 of [-1, 1]) { g.box(j, 0, s2 * w / 2, 0.12, 1.1, 0.12, '#5a4a32'); g.box(j + 1.25, 0.8, s2 * w / 2, 2.5, 0.1, 0.06, '#5a4a32'); }
     for (let j = 0; j < 3; j++) g.cyl((r() - 0.5) * w * 0.7, 0, (r() - 0.5) * w * 0.7, 1.2, 1.6, '#c8a850', 10, 0.2);
     g.at();
+  }
+  // skogen: granar och tallar utanför byn (fler, högre och mer detaljerade ju högre nivå), lövträd och döda stockar emellan
+  for (let k = 0, tries = 0; k < [30, 80, 170, 280, 420][dl] && tries < 6000; tries++) {
+    const a = r() * Math.PI * 2, d = 20 + r() * r() * 190, x = Math.cos(a) * (60 + d) * 1.15, z = Math.sin(a) * (50 + d), pd = pathDist(x, z);
+    if (pd < 16 || Math.hypot(x, z) > 245 || blds.some((b) => Math.hypot(b[0] - x, b[1] - z) < b[2] + 3)) continue;
+    const h = 9 + r() * 12 + Math.min(8, pd * 0.1), kind = r();
+    if (kind < 0.62) spruce(g, x, z, h, r, dl); else if (kind < 0.9) pine(g, x, z, h * 1.15, r, dl); else leafy(g, x, z, 6 + r() * 5, r, dl);
+    blds.push([x, z, 1.2]); k++;
+    if (dl >= 2 && r() < 0.06) g.cyl(x + 3, 0, z + 1, 0.3, 0.5, '#5a4030', 7, 0.28);   // stubbe
+    if (dl >= 2 && r() < 0.05) { g.at(x + 2, 0.3, z - 2, r() * 3); g.with(TEX.metal, () => g.box(0, 0, 0, 0.55, 0.55, 5 + r() * 3, '#5a4632')); g.at(); }   // fallen stock
+  }
+  // stenar: småsten längs vägkanten, stora stenblock i ängen och skogen (mossiga), en kvarnsten här och där
+  for (let k = 0; k < [0, 50, 130, 260, 450][dl]; k++) { const p = walkAt(r() * LOOP), side = r() < 0.5 ? 1 : -1, dd = PW + 0.2 + r() * 1.4, x = p.x + Math.cos(p.h) * side * dd, z = p.z - Math.sin(p.h) * side * dd; if (!blds.some((b) => Math.hypot(b[0] - x, b[1] - z) < b[2])) rock(g, x, z, 0.08 + r() * 0.22, r, false); }
+  for (let k = 0, tries = 0; k < [6, 20, 45, 80, 130][dl] && tries < 3000; tries++) { const x = (r() - 0.5) * 360, z = (r() - 0.5) * 300, pd = pathDist(x, z); if (pd < PW + 2 || blds.some((b) => Math.hypot(b[0] - x, b[1] - z) < b[2] + 1.5)) continue; const s2 = 0.5 + r() * r() * 2.2; rock(g, x, z, s2, r, dl >= 1); if (dl >= 3 && r() < 0.6) for (let j = 0; j < 3; j++) rock(g, x + (r() - 0.5) * s2 * 3, z + (r() - 0.5) * s2 * 3, s2 * (0.2 + r() * 0.3), r, true); blds.push([x, z, s2]); k++; }
+  // palissad av spetsade stockar på byns yttersida (HD och uppåt), med lutande stöttor
+  if (dl >= 2) for (let s = LOOP * 0.55; s < LOOP * 0.78; s += 0.48) {
+    const p = walkAt(s), side = -1, dd = 26, x = p.x + Math.cos(p.h) * side * dd, z = p.z - Math.sin(p.h) * side * dd, hh = 3.4 + r() * 0.9;
+    if (blds.some((b) => Math.hypot(b[0] - x, b[1] - z) < b[2] + 0.3)) continue;
+    g.cyl(x, 0, z, 0.2, hh, pick(r, ['#5e4630', '#6a5036', '#54402c']), dl >= 3 ? 7 : 5, 0.19); g.cyl(x, hh, z, 0.19, 0.7, '#7a6448', dl >= 3 ? 7 : 5, 0.02);
+    if (dl >= 3 && Math.round(s / 0.48) % 12 === 0) { g.at(x, 0, z, p.h); g.box(0, 0, -1.2, 0.18, 0.18, 2.6, '#4a3a28'); g.at(); }
   }
   // väderkvarn (HD och uppåt) – vingarna ritas och snurrar varje bild
   const mill = dl >= 2 ? [150, 30, -0.4] : null;
@@ -170,7 +244,9 @@ function village(R, dl) {
   { const a = -0.9, x = Math.cos(a) * 225, z = Math.sin(a) * 225; far.box(x, 10, z, 22, 14, 14, '#7a7a80'); for (const s of [-1, 1]) far.box(x + s * 12, 10, z, 6, 24, 6, '#7a7a80', '#5a5a64'); far.box(x, 10, z, 7, 30, 7, '#7a7a80', '#5a5a64', 0.8); for (let k = -5; k <= 5; k++) far.box(x + k * 2, 24, z + 7, 1, 1.2, 1, '#7a7a80'); }   // borgen
   const moon = new Mesh(); moon.disc(0, 0, 0, 7, '#e8ecf8', 20);
   const up = (m) => (m.d.length ? R.upload(m) : null);
-  return { g: R.upload(g), glow: up(glow), win: up(win), pud: up(pud), cloth: up(cloth), skyD: R.upload(skyD), skyN: R.upload(skyN), stars: R.upload(stars), far: R.upload(far), moon: R.upload(moon),
+  const blk = new Uint8Array(FW * FH); for (const [bx, bz, br] of blds) { if (br > 6) continue; for (let j = Math.floor(bz - br + FZ); j <= bz + br + FZ; j++) for (let i = Math.floor(bx - br + FX); i <= bx + br + FX; i++) if (i >= 0 && j >= 0 && i < FW && j < FH && Math.hypot(i - FX + 0.5 - bx, j - FZ + 0.5 - bz) < br * 0.85) blk[j * FW + i] = 1; }
+  const gch = grass(R, dl, (x, z) => { const i = Math.floor(x + FX), j = Math.floor(z + FZ); return i >= 0 && j >= 0 && i < FW && j < FH && blk[j * FW + i] === 1; });
+  return { gch, g: R.upload(g), glow: up(glow), win: up(win), pud: up(pud), cloth: up(cloth), skyD: R.upload(skyD), skyN: R.upload(skyN), stars: R.upload(stars), far: R.upload(far), moon: R.upload(moon),
     torch, fire, smoke: out.smoke, stalls, mill, forge, lines, dogs, hens, hearth: out.hearth };
 }
 
@@ -226,7 +302,7 @@ const SKIN = ['#e0b090', '#c8946e', '#8a5a3a', '#f0c8a8'].map(hex), HAIR = ['#2a
 export function drawSoldier(w, h, o) {
   const R = SC.R, M = SC.M, dl = Math.max(0, R.detail), C = M.v[dl] || (M.v[dl] = village(R, dl)), night = !!o.night, t = o.t;
   const pos = walkAt(o.d), ph = o.d / STRIDE * Math.PI, bob = Math.abs(Math.cos(ph)) * 0.05 - 0.02, H = pos.h;   // tunga steg; stövlarna sjunker lite i leran
-  look(R, { sun: night ? 0.05 : 1, wet: 0.6, amb: night ? 0.42 : dl >= 3 ? 1.3 : 1.2, sunDir: night ? MOONDIR : SUNDIR });
+  look(R, { sun: night ? 0.05 : 1, wet: 0.6, amb: night ? 0.42 : dl >= 3 ? 1.3 : 1.2, sunDir: night ? MOONDIR : SUNDIR, wind: [t, night ? 0.06 : 0.11] });
   const cm = o.cam, yaw = (o.camH ?? H) + Math.PI + cm.yaw, cp = Math.cos(cm.pitch), tgt = [pos.x, 1.35, pos.z];
   const eye = [tgt[0] + Math.sin(yaw) * cp * cm.dist, Math.max(0.3, tgt[1] + Math.sin(cm.pitch) * cm.dist), tgt[2] + Math.cos(yaw) * cp * cm.dist];
   const fog = night ? [0.04, 0.05, 0.09] : [0.74, 0.7, 0.62], cam = { eye, tgt, fov: 0.9 };
@@ -244,6 +320,7 @@ export function drawSoldier(w, h, o) {
   R.draw(C.far, model(eye[0], 0, eye[2]), { unlit: true, nofog: true, ...(night ? { tint: [0.03, 0.04, 0.07, 0.9] } : { tint: [0.7, 0.78, 0.84, 0.45] }) });
   const gl = dl >= 4 ? 0.5 : dl >= 3 ? 0.35 : 0;
   R.draw(C.g, model());
+  const gr = [0, 34, 48, 62, 80][dl]; for (const [x, z, m] of C.gch) if (Math.hypot(x - eye[0], z - eye[2]) < gr + 17) R.draw(m, model(), { two: true, noshadow: true });   // gräset nära kameran
   if (C.win) R.draw(C.win, model(), gl ? { gloss: gl } : {});
   if (C.cloth) R.draw(C.cloth, model());
   if (C.pud) R.draw(C.pud, model(), { gloss: 0.9 });
@@ -296,7 +373,7 @@ export function drawSoldier(w, h, o) {
   const glint = (n, px, src, k0) => {
     const v = [eye[0] - px[0], eye[1] - px[1], eye[2] - px[2]], vl = Math.hypot(...v), hv = [src[0] + v[0] / vl, src[1] + v[1] / vl, src[2] + v[2] / vl], hl = Math.hypot(...hv);
     const gp = Math.max(0, (n[0] * hv[0] + n[1] * hv[1] + n[2] * hv[2] + 0.35) / hl), g = Math.pow(Math.min(1, gp * 1.25), [1, 6, 10, 16, 24][dl]) * k0;
-    if (g > 0.02) { R.sprite(M.spr, px[0], px[1], px[2], 0.22 + g * 1.2, SPR.flash, { add: true, alpha: Math.min(1, g), tint: [1, 0.96, 0.86, 1] }); if (dl >= 3) R.sprite(M.spr, px[0], px[1] + 0.05, px[2], 0.1 + g * 0.35, SPR.spark, { add: true, alpha: g }); }
+    if (g > 0.02) { R.sprite(M.spr, px[0], px[1], px[2], 0.1 + g * 0.5, SPR.flash, { add: true, alpha: Math.min(0.85, g), tint: [1, 0.96, 0.86, 1] }); if (dl >= 3) R.sprite(M.spr, px[0], px[1] + 0.05, px[2], 0.1 + g * 0.35, SPR.spark, { add: true, alpha: g }); }
   };
   const k = [0, 0.5, 0.75, 1, 1.3][dl];
   if (dl >= 1) for (const s of [1, -1]) {
