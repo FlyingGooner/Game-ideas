@@ -1,0 +1,196 @@
+// app.js – Game ideas: introt, titelskärmen, huvudmenyn med facken, arken, Bakåt och start.
+// Huvudmenyn är som en egen demoskiva: välj ett fack, se en demo i rutan och tryck Spela. Spelen finns i games/.
+import { save } from './store.js';
+import { S, el, btn, snackbar } from './ui.js';
+import { topLayer, layerDepth, closeTop } from './nav.js';
+import { SFX, unlock } from './sound.js';
+import { slots } from './games/index.js';
+import { drawBg, drawIntro, drawTitle, drawStatic } from './render.js';
+import { sheetBody, ACTS as MENU_ACTS } from './views/menu.js';
+
+const CONFIG = {
+  fps: 30,            // som gamla konsoler; sparar batteri
+  pixel: 0.5,         // retropixlar: bakgrunden ritas i halv upplösning och skalas upp
+  swipe: 40,          // px i sidled för att byta fack med ett svep
+  colors: ['#36d6e7', '#ff5fa2', '#ffd23f', '#7cf29a', '#9d7bff', '#ff8a3d'],   // tomma fack får färgerna i tur och ordning
+};
+
+const $ = (id) => document.getElementById(id);
+const bg = $('bg'), bctx = bg.getContext('2d'), pv = $('preview'), pctx = pv.getContext('2d');
+let t0 = performance.now(), introT0 = 0;
+
+/* ---------- Facken ---------- */
+const all = () => slots();
+const colorOf = (i) => { const g = all()[i]; return (g && g.color) || CONFIG.colors[i % CONFIG.colors.length]; };
+function select(i, sound = true) {
+  const n = all().length, j = ((i % n) + n) % n;
+  if (j !== S.d.sel && sound && S.d.settings.sound) SFX.move();
+  S.d.sel = j; save(S.d); menu();
+}
+function menu() {
+  const list = all(), i = Math.min(S.d.sel, list.length - 1), g = list[i], c = colorOf(i);
+  document.documentElement.style.setProperty('--accent', c);
+  $('soon').hidden = !!g; $('demo-tag').hidden = !g;
+  $('info').replaceChildren(g
+    ? el('div', {}, el('p', { class: 'genre', text: g.genre }), el('h2', { 'data-no-tr': '', text: g.name }), el('p', { text: g.blurb }))
+    : el('div', {}, el('p', { class: 'genre', 'data-no-tr': '', text: 'Fack ' + String(i + 1).padStart(2, '0') }), el('h2', { text: 'Tomt fack' }), el('p', { text: 'Här kommer ett nytt spel.' })));
+  $('slots').replaceChildren(...list.map((s, k) => el('button', { type: 'button', role: 'option', class: 'slot' + (s ? '' : ' empty') + (k === i ? ' on' : ''), 'data-act': 'slot', 'data-i': k,
+    'aria-selected': String(k === i), 'aria-label': s ? s.name : 'Tomt fack ' + (k + 1), 'data-c': colorOf(k) },
+  el('b', { 'data-no-tr': '', text: String(k + 1).padStart(2, '0') }), el('span', { text: s ? s.genre : '—' }))));
+  for (const b of $('slots').children) b.style.setProperty('--c', b.dataset.c);
+  $('play').setAttribute('aria-disabled', String(!g));
+}
+function play() {
+  const g = all()[S.d.sel];
+  if (!g) {
+    if (S.d.settings.sound) SFX.deny();
+    const s = $('screen'); s.classList.remove('deny'); void s.offsetWidth; s.classList.add('deny');
+    snackbar('Det här facket är tomt än så länge');
+    return;
+  }
+  if (S.d.settings.sound) SFX.select();
+  // Spelen startas här när de finns (se docs/SPEC.md "Ett spel").
+}
+
+/* ---------- Faser: intro → titel → meny ---------- */
+function show(phase) {
+  S.phase = phase;
+  $('title').hidden = phase !== 'title';
+  $('menu').hidden = phase !== 'menu';
+  if (phase === 'menu') menu();
+}
+function toMenu(fromTap) {
+  if (S.phase === 'menu') return;
+  if (fromTap) { unlock(); if (S.d.settings.sound) SFX.start(); }
+  show('menu');
+}
+// Tryck under introt eller på titelskärmen startar menyn.
+addEventListener('pointerdown', (e) => { if ((S.phase === 'intro' || S.phase === 'title') && !document.querySelector('dialog[open]') && !e.target.closest('.lang-dialog')) toMenu(true); });
+addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog[open]')) return;
+  if (S.phase !== 'menu') { if (e.key === 'Enter' || e.key === ' ') toMenu(true); return; }
+  if (e.key === 'ArrowLeft') select(S.d.sel - 1); else if (e.key === 'ArrowRight') select(S.d.sel + 1); else if (e.key === 'Enter') play();
+});
+
+/* ---------- Svep i rutan byter fack ---------- */
+let sw = null;
+$('screen').addEventListener('pointerdown', (e) => { sw = { x: e.clientX, id: e.pointerId }; });
+$('screen').addEventListener('pointerup', (e) => {
+  if (!sw || e.pointerId !== sw.id) return;
+  const dx = e.clientX - sw.x; sw = null;
+  if (Math.abs(dx) > CONFIG.swipe) { unlock(); select(S.d.sel + (dx < 0 ? 1 : -1)); }
+});
+$('screen').addEventListener('pointercancel', () => { sw = null; });
+
+/* ---------- Slingan (30 bilder/s, inget när appen är dold) ---------- */
+let lastFrame = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden || now - lastFrame < 1000 / CONFIG.fps - 2) return;
+  lastFrame = now;
+  const t = (now - t0) / 1000, w = bg.width, h = bg.height;
+  if (S.phase === 'intro') { if (drawIntro(bctx, w, h, (now - introT0) / 1000)) show('title'); return; }
+  if (S.phase === 'title') { drawTitle(bctx, w, h, (now - introT0) / 1000); return; }
+  drawBg(bctx, w, h, t, colorOf(S.d.sel));
+  const g = all()[S.d.sel];
+  if (g && g.preview) g.preview(pctx, pv.width, pv.height, t); else drawStatic(pctx, pv.width, pv.height, t);
+}
+function resize() {
+  const px = S.d.settings.pixel, dpr = Math.min(2, self.devicePixelRatio || 1), k = px ? CONFIG.pixel : dpr;
+  bg.width = Math.max(1, Math.round(innerWidth * k)); bg.height = Math.max(1, Math.round(innerHeight * k));
+  const r = pv.getBoundingClientRect();
+  pv.width = Math.max(1, Math.round((r.width || 320) * k)); pv.height = Math.max(1, Math.round((r.height || 240) * k));
+  bctx.imageSmoothingEnabled = !px; pctx.imageSmoothingEnabled = !px;
+}
+addEventListener('resize', resize);
+function look() {   // scanlines och pixlar enligt inställningarna
+  document.body.classList.toggle('crt-on', S.d.settings.crt);
+  document.body.classList.toggle('pixel', S.d.settings.pixel);
+  resize();
+}
+
+/* ---------- Arken ---------- */
+function sheets() {
+  for (const [id, key] of [['sheet', 'sheet'], ['sheet2', 'sheet2']]) {
+    const d = $(id), k = S[key] && S[key].kind;
+    if (k) { d.replaceChildren(el('div', { class: 'sheet-body' }, ...sheetBody(k))); if (!d.open) d.showModal(); } else if (d.open) d.close();
+  }
+}
+for (const id of ['sheet', 'sheet2']) {
+  const d = $(id);
+  d.addEventListener('cancel', (ev) => { ev.preventDefault(); back(); });
+  d.addEventListener('click', (ev) => { if (ev.target === d) back(); });
+}
+function render() { sheets(); if (S.phase === 'menu') menu(); look(); syncHistory(); }
+
+/* ---------- Bakåt: varje lager är ett steg i historiken ---------- */
+let histDepth = 0, ownNav = false;
+function syncHistory() {
+  if (ownNav) return;
+  const d = layerDepth(S);
+  if (d > histDepth) { for (let i = histDepth + 1; i <= d; i++) history.pushState({ gi: 1, depth: i }, ''); histDepth = d; }
+  else if (d < histDepth) { const k = histDepth - d; histDepth = d; ownNav = true; history.go(-k); }
+}
+addEventListener('popstate', (e) => {
+  const target = (e.state && e.state.depth) || 0;
+  if (ownNav) { ownNav = false; histDepth = target; syncHistory(); return; }
+  while (layerDepth(S) > target && closeTop(S));
+  histDepth = layerDepth(S);
+  render();
+});
+function back() { if (!topLayer(S)) return; closeTop(S); render(); }
+
+/* ---------- Knappar ---------- */
+const ACTS = {
+  settings: () => { if (S.d.settings.sound) SFX.open(); S.sheet = { kind: 'settings' }; render(); },
+  close: () => back(),
+  reload: () => location.reload(),
+  prev: () => { unlock(); select(S.d.sel - 1); },
+  next: () => { unlock(); select(S.d.sel + 1); },
+  slot: (t) => { unlock(); const i = Number(t.dataset.i); if (i === S.d.sel) play(); else select(i); },
+  play: () => { unlock(); play(); },
+  ...MENU_ACTS,
+};
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act]'); if (!t) return;
+  const f = ACTS[t.dataset.act]; if (f) { e.preventDefault(); f(t, ctxApi); }
+});
+document.addEventListener('change', (e) => {
+  const t = e.target.closest('[data-on]'); if (!t) return;
+  const f = ACTS[t.dataset.on]; if (f) f(t, ctxApi);
+});
+const ctxApi = { render, save: () => save(S.d) };
+
+/* ---------- Start ---------- */
+function start() {
+  $('version').textContent = self.APP_VERSION || '';
+  look();
+  history.replaceState({ gi: 1, depth: 0 }, '');
+  introT0 = performance.now();
+  show(S.d.settings.intro ? 'intro' : 'menu');
+  resize();   // rutan har fått sin storlek när menyn visas
+  requestAnimationFrame(frame);
+  if (self.I18N && self.I18N.ask) self.I18N.ask();
+  registerSW();
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(S.d); });
+// Service workern registreras via en Trusted Types-policy som bara släpper igenom sw.js (STANDARD 3).
+function registerSW() {
+  if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+  let url = 'sw.js';
+  if (self.trustedTypes && self.trustedTypes.createPolicy) {
+    try { url = self.trustedTypes.createPolicy('gi-sw', { createScriptURL: (u) => { if (u !== 'sw.js') throw new Error('sw'); return u; } }).createScriptURL('sw.js'); } catch { /* policyn finns redan */ }
+  }
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register(url, { updateViaCache: 'none' }).then((reg) => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => { /* offline fungerar ändå när filerna redan finns */ });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) snackbar('Ny version finns', 'Ladda om', () => { save(S.d); location.reload(); }, 0); });
+}
+try { start(); } catch (e) {
+  $('version').textContent = self.APP_VERSION || '?';
+  show('menu');
+  $('info').replaceChildren(el('h2', { text: 'Något gick fel' }), el('p', { text: String((e && e.message) || e).slice(0, 200) }), btn('Ladda om', 'reload', { class: 'btn' }));
+}
+// testkrokar (bara läsning) för UI-testerna
+self.GI = { S, slots: all };

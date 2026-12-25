@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#05061a">
+  <title>Game ideas</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="modulepreload" href="app.js">
+  <link rel="modulepreload" href="render.js">
+  <link rel="modulepreload" href="store.js">
+  <link rel="modulepreload" href="ui.js">
+  <link rel="modulepreload" href="nav.js">
+  <link rel="modulepreload" href="sound.js">
+  <link rel="modulepreload" href="help.js">
+  <link rel="modulepreload" href="games/index.js">
+  <link rel="modulepreload" href="views/menu.js">
+  <script defer blocking="render" src="boot-guard.js" data-prefix="gi"></script>
+  <script defer blocking="render" src="i18n.js"></script>
+  <script defer blocking="render" src="install.js" data-prefix="gi"></script>
+  <script defer blocking="render" src="i18n-en.js"></script>
+  <script defer blocking="render" src="version.js"></script>
+  <script defer blocking="render" src="apps.js"></script>
+  <script type="module" blocking="render" src="app.js"></script>
+</head>
+<body>
+  <canvas id="bg" aria-hidden="true"></canvas>
+  <div id="crt" class="crt" aria-hidden="true"></div>
+
+  <section id="title" class="title" hidden>
+    <h1 class="logo" data-no-tr=""><span>GAME</span><span>IDEAS</span></h1>
+    <p class="press">Tryck för att starta</p>
+  </section>
+
+  <main id="menu" class="menu" hidden>
+    <header class="top">
+      <span class="logo small" data-no-tr="">GAME IDEAS</span>
+      <span id="version" class="version" aria-label="Appversion"></span>
+      <button type="button" class="icon-btn" data-act="settings" aria-label="Inställningar">⚙</button>
+    </header>
+    <div class="stage">
+      <button type="button" class="arrow" data-act="prev" aria-label="Föregående">‹</button>
+      <div id="screen" class="screen">
+        <canvas id="preview" aria-hidden="true"></canvas>
+        <span id="demo-tag" class="demo-tag" data-no-tr="">DEMO</span>
+        <span id="soon" class="soon">Kommer snart</span>
+      </div>
+      <button type="button" class="arrow" data-act="next" aria-label="Nästa">›</button>
+    </div>
+    <div id="info" class="info" aria-live="polite"></div>
+    <div id="slots" class="slots" role="listbox" aria-label="Spelen"></div>
+    <button type="button" id="play" class="play" data-act="play">▶ Spela</button>
+  </main>
+
+  <dialog id="sheet" class="sheet" aria-label="Inställningar"></dialog>
+  <dialog id="sheet2" class="sheet small" aria-label="Bekräfta"></dialog>
+  <div id="snackbar" role="status" aria-live="polite" hidden><span id="snack-text"></span><button type="button" id="snack-action"></button></div>
+</body>
+</html>
