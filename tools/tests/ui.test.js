@@ -47,6 +47,8 @@ T.test('Stålfront: genomgång, start, köp, paus med Bakåt, avsluta', async ()
   T.eq(self.GI.S.phase, 'game'); T.ok(!q('#game').hidden, 'spelet syns');
   T.ok(q('.sf-panel') && !q('.sf-panel').hidden, 'genomgången'); T.eq(self.GI.game.phase, 'brief');
   await click('.sf-panel [data-sf=weapon][data-i="1"][data-v="1"]'); T.eq(JSON.parse(localStorage.getItem('gi.data')).opt.stalfront.w1, 1, 'vapen valt');
+  const sl = q('.sf-panel [data-sf=sens]'); sl.value = '8'; sl.dispatchEvent(new Event('input', { bubbles: true }));
+  T.eq(JSON.parse(localStorage.getItem('gi.data')).opt.stalfront.sens, 7, 'styrkänslighet sparad'); T.eq(sl.nextSibling.textContent, '8');
   await click('.sf-panel [data-sf=go]', 300);
   T.eq(self.GI.game.phase, 'play'); T.ok(q('.sf-panel').hidden, 'panelen borta');
   const s = self.GI.game.state, n0 = s.ents.length; s.credits[0] = 100;

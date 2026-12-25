@@ -5,7 +5,7 @@ Allt sparas i `localStorage` på enheten:
   - `settings`: `sound`, `intro`, `crt` (bool), `fps` (30 | 60 | 0 = obegränsad), `res` (`low` | `mid` | `high`; gamla `pixel: false` blir `high`), `backup` { `last`, `asked` (ÅÅÅÅ-MM-DD eller null), `remind` (`week`|`month`|`off`) }
   - `sel`: valt fack (heltal 0–99)
   - `rec`: per spel-id (`[a-z0-9-]`, högst 30) { `wins`, `losses`, `best` (snabbaste seger i s, 0 = ingen) }
-  - `opt`: per spel-id, spelets egna val som små heltal 0–9 (Stålfront: `diff` 0–2)
+  - `opt`: per spel-id, spelets egna val som små heltal 0–9 (Stålfront: `cam` kamera, `w0`–`w2` vapen, `sens` styrkänslighet − 1, `diff` från äldre versioner)
 - `gi.match` – matchen som pågår: `{ id, data }`, `data` från `snapshot()` i spelets `sim.js` (Stålfront format `v: 2` sedan 0.3.0; äldre kastas) och läses bara via `restore()` (allt kontrolleras, trasigt → kastas). Sparas var 5:e sekund, vid paus och när appen göms; tas bort när matchen är slut eller avslutas. Inte i backupen.
 - `gi.pwd` – koden till backup-filerna (skapas av appen).
 - `gi.lang` – valt språk. `gi.install` – installationsradens läge (`install.js`).

@@ -1,7 +1,7 @@
 // Enhetstester (T-API) för store.js, games/index.js och render.js. Körs: node tools/node-unit.mjs tools/tests/unit.test.js
 import { validate, defaults, addResult, exportText, importText } from '../../store.js';
 import * as G from '../../games/stalfront/sim.js';
-import { Mesh, model, toScreen, mul, perspective, lookAt } from '../../games/engine.js';
+import { Mesh, model, toScreen, mul, perspective, lookAt, makeAtlas, TEX, SPR, spriteMesh } from '../../games/engine.js';
 import { GAMES, SLOTS, slots } from '../../games/index.js';
 import { VERTS, EDGES } from '../../render.js';
 
@@ -34,6 +34,15 @@ T.test('motorn: modeller och projektion', () => {
   const vp = mul(perspective(1, 1, 0.5, 100), lookAt([0, 10, 10], [0, 0, 0]));
   T.eq(toScreen(vp, 0, 0, 0, 100, 100).map(Math.round), [50, 50]);
   const m = model(1, 2, 3); T.eq([m[12], m[13], m[14]], [1, 2, 3]);
+});
+T.test('motorn: texturatlas och sprites', () => {
+  const a = makeAtlas(); T.eq([a.w, a.h, a.data.length], [256, 128, 256 * 128 * 4]);
+  const px = (t, x, y) => { const i = (((t >> 3) * 32 + y) * 256 + (t & 7) * 32 + x) * 4; return [...a.data.slice(i, i + 4)]; };
+  for (const t of Object.values(TEX)) { let sum = 0; for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) sum += px(t - 1, x, y)[0]; const avg = sum / 1024; T.ok(avg > 90 && avg < 160, 'yta ' + t + ' runt mitten: ' + Math.round(avg)); }
+  for (let f = 0; f < 8; f++) T.ok(px(SPR.boom + f, 16, 16)[3] > 0 || f >= 4, 'explosion bild ' + f);   // (mitten slocknar från bild 4)
+  T.eq(px(SPR.boom, 0, 0)[3], 0, 'genomskinlig kant');
+  const m = new Mesh(); m.with(TEX.metal, () => m.box(0, 0, 0, 1, 1, 1, '#fff')); T.eq(m.d[9], TEX.metal); T.eq(m.mat, 0);
+  T.eq(spriteMesh().count, 6);
 });
 T.test('Stålfront: vägnät, terräng och hus', () => {
   for (let i = 0; i < G.NODES.length; i++) T.ok(G.route(0, i).len < Infinity, 'nod ' + i);

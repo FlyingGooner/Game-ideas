@@ -224,7 +224,7 @@ function fire(s, from, target, dmg, team, kind, spd) {
 }
 
 /* ---------- Ett steg ---------- */
-// input: {turn, thrust} (-1…1) för lag 0:s robot, när lag 0 inte styrs av datorn.
+// input: {turn (-1,6…1,6), thrust (-1…1)} för lag 0:s robot, när lag 0 inte styrs av datorn.
 export function step(s, dt, input) {
   if (s.winner >= 0) { stepShots(s, dt); return; }
   s.t += dt;
@@ -235,7 +235,7 @@ export function step(s, dt, input) {
   for (const team of [0, 1]) if (s.ai[team]) think(s, team, dt);
   stepAmmo(s, dt);
   for (const team of [0, 1]) if (s.ai[team]) aiWeapons(s, team);
-  if (!s.ai[0] && input) { const m = s.mech[0]; m.tank = true; m.turn = clamp(Number(input.turn) || 0, -1, 1); m.thrust = clamp(Number(input.thrust) || 0, -1, 1); }
+  if (!s.ai[0] && input) { const m = s.mech[0]; m.tank = true; m.turn = clamp(Number(input.turn) || 0, -1.6, 1.6); m.thrust = clamp(Number(input.thrust) || 0, -1, 1); }
   for (const e of s.ents.slice()) {
     if (e.hit > 0) e.hit -= dt;
     if (e.kind === 'mech') stepMech(s, e, dt);

@@ -13,12 +13,13 @@
 - Köp stridsvagnar och drönare längst ner. Stridsvagnar kör längs vägarna mot fiendens bas; köper du flera tätt kör de ihop. Basens kanon stoppar en ensam stridsvagn, så skicka dem i grupp. Drönare stannar vid din bas och skjuter på fiender som kommer nära.
 - Poäng får du när du förstör fiender, deras torn och farkosten (och lite hela tiden).
 - Tornen: stå bredvid ett grönt torn en stund så blir det ditt och skjuter på fienden. Fiendens torn kan skjutas sönder; då blir de gröna (neutrala) igen.
-- Stationer: gul fyller på ammunition, grön lagar roboten, lila ger dubbel skada i 15 sekunder. De kommer tillbaka efter en stund.
+- Stationer: gul fyller på ammunition, grön lagar roboten, vit ger dubbel skada i 15 sekunder. De kommer tillbaka efter en stund.
 - Motståndaren Vråken flyger. Varje gång du skjuter ner den kommer den tillbaka starkare, och vinner du matcher börjar nästa på en högre nivå.
 - Mätarna uppe visar hur långt lagens främsta stridsvagn har kommit. Den gröna mätaren till vänster är robotens liv. Står roboten vid din bas lagas den och ammunitionen fylls på; förstörs den kommer den tillbaka efter 6 sekunder.
 - Radarn uppe till höger vrids med dig: du är pilen i mitten. Röd = fiender, blå = dina, grön = neutrala torn, gul = stationer.
 - Välj vapen före matchen: kanon (pulskanon, spridare eller blixtkanon), tungt (raketer eller slagkanon) och special (mörsare, minor eller störpuls).
 - Kameran: ▲ ▼ till höger (eller två fingrar upp och ner).
+- Styrkänslighet: reglaget före matchen (1–10). Högre svänger snabbare och kräver kortare drag.
 - Matchen sparas hela tiden. Stänger du appen fortsätter den där du var nästa gång (pausad). ❚❚ eller Bakåt pausar. Avslutar du räknas matchen inte.
 
 ## Inställningar

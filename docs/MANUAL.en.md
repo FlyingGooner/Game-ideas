@@ -13,12 +13,13 @@
 - Buy tanks and drones at the bottom. Tanks drive along the roads towards the enemy base; buy several close together and they drive together. The base cannon stops a lone tank, so send them in groups. Drones stay at your base and fire at enemies that come close.
 - You earn points by destroying enemies, their towers and the craft (and a little all the time).
 - Towers: stand next to a green tower for a moment and it becomes yours and fires at the enemy. Enemy towers can be shot down; they turn green (neutral) again.
-- Stations: yellow refills ammo, green repairs the mech, purple gives double damage for 15 seconds. They come back after a while.
+- Stations: yellow refills ammo, green repairs the mech, white gives double damage for 15 seconds. They come back after a while.
 - Your opponent Vråken flies. Every time you shoot it down it comes back stronger, and if you win matches the next one starts at a higher level.
 - The bars at the top show how far each side's leading tank has come. The green bar on the left is the mech's health. At your base the mech is repaired and refilled; if it is destroyed it comes back after 6 seconds.
 - The radar at the top right turns with you: you are the arrow in the middle. Red = enemies, blue = yours, green = neutral towers, yellow = stations.
 - Pick weapons before the match: gun (pulse gun, spreader or arc gun), heavy (rockets or impact cannon) and special (mortar, mines or jammer pulse).
 - The camera: ▲ ▼ on the right (or two fingers up and down).
+- Steering sensitivity: the slider before the match (1–10). Higher turns faster and needs shorter drags.
 - The match is saved all the time. If you close the app it continues where you were next time (paused). ❚❚ or Back pauses. If you quit, the match does not count.
 
 ## Settings
