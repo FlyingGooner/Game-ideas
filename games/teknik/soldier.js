@@ -135,9 +135,9 @@ function village(R, dl) {
   // vägen: jord eller kullersten (HD och uppåt), med kantstenar från Hög
   for (let i = 0; i < PATH.n; i += 4) {
     const a = walkAt(i * STEP), b = walkAt((i + 4) * STEP + 0.05), ra = [Math.cos(a.h), -Math.sin(a.h)], rb = [Math.cos(b.h), -Math.sin(b.h)], y = 0.03;
-    const q = (w0, w1, col, tx) => g.with(tx, () => g.quad([a.x + ra[0] * w0, y, a.z + ra[1] * w0], [b.x + rb[0] * w0, y, b.z + rb[1] * w0], [b.x + rb[0] * w1, y, b.z + rb[1] * w1], [a.x + ra[0] * w1, y, a.z + ra[1] * w1], col));
+    const q = (w0, w1, col, tx) => g.with(tx, () => g.quad([a.x + ra[0] * w1, y, a.z + ra[1] * w1], [b.x + rb[0] * w1, y, b.z + rb[1] * w1], [b.x + rb[0] * w0, y, b.z + rb[1] * w0], [a.x + ra[0] * w0, y, a.z + ra[1] * w0], col));
     q(PW, -PW, '#4e3e2c', TEX.dirt); q(PW + 1.2, PW, '#4a4a2e', TEX.dirt); q(-PW, -PW - 1.2, '#4a4a2e', TEX.dirt);   // tung, mörk lera
-    if (dl >= 2) for (const o of [-0.95, 0.95]) { const y2 = 0.04, qq = (w0, w1, col, M) => M.quad([a.x + ra[0] * w0, y2, a.z + ra[1] * w0], [b.x + rb[0] * w0, y2, b.z + rb[1] * w0], [b.x + rb[0] * w1, y2, b.z + rb[1] * w1], [a.x + ra[0] * w1, y2, a.z + ra[1] * w1], col); if (dl >= 3 && r() < 0.55) qq(o + 0.2, o - 0.2, '#2a2c2e', pud); else qq(o + 0.2, o - 0.2, '#3a2e22', g); }   // hjulspår, fyllda med regnvatten på högre nivåer
+    if (dl >= 2) for (const o of [-0.95, 0.95]) { const y2 = 0.04, qq = (w0, w1, col, M) => M.quad([a.x + ra[0] * w1, y2, a.z + ra[1] * w1], [b.x + rb[0] * w1, y2, b.z + rb[1] * w1], [b.x + rb[0] * w0, y2, b.z + rb[1] * w0], [a.x + ra[0] * w0, y2, a.z + ra[1] * w0], col); if (dl >= 3 && r() < 0.55) qq(o + 0.2, o - 0.2, '#2a2c2e', pud); else qq(o + 0.2, o - 0.2, '#3a2e22', g); }   // hjulspår, fyllda med regnvatten på högre nivåer
     if (dl >= 2 && r() < 0.5) { const o = (r() - 0.5) * PW * 1.8, p = [a.x + ra[0] * o, a.z + ra[1] * o], an = r() * 3; g.quad([p[0], 0.05, p[1]], [p[0] + Math.cos(an) * 0.5, 0.05, p[1] + Math.sin(an) * 0.5], [p[0] + Math.cos(an) * 0.5 + 0.06, 0.05, p[1] + Math.sin(an) * 0.5 + 0.06], [p[0] + 0.06, 0.05, p[1] + 0.06], '#b8a058'); }   // halmstrå
     if (dl >= 3 && r() < 0.5) { const o = (r() - 0.5) * PW * 2.2, p = [a.x + ra[0] * o, a.z + ra[1] * o]; g.box(p[0], 0, p[1], 0.18, 0.09, 0.14, '#6a665e'); }   // småsten
     if (dl >= 3 && r() < 0.06) { const o = (r() - 0.5) * PW * 1.4, p = [a.x + ra[0] * o, a.z + ra[1] * o], s = 0.8 + r() * 1.2; pud.quad([p[0] - s, 0.045, p[1] - s * 0.7], [p[0] - s, 0.045, p[1] + s * 0.7], [p[0] + s, 0.045, p[1] + s * 0.7], [p[0] + s, 0.045, p[1] - s * 0.7], '#30302c'); }   // pöl
@@ -284,7 +284,31 @@ function people(R) {
   hen.box(0, 0.12, 0, 0.16, 0.16, 0.24, '#c8b090'); hen.box(0, 0.24, 0.1, 0.08, 0.1, 0.08, '#c8b090'); hen.box(0, 0.32, 0.11, 0.03, 0.04, 0.05, '#c83a2a'); hen.box(0, 0.26, 0.16, 0.03, 0.03, 0.05, '#d8a02a');
   linen.box(-4, 0, 0, 8, 0.02, 0.02, '#3a3a3a'); [[-3.3, '#d8d0bc'], [-2.2, '#c8bca4'], [-0.9, '#e0d8c8'], [0.4, '#b8b0a0'], [1.7, '#d0c8b0'], [2.9, '#c8c0a8']].forEach(([x, c], i) => linen.box(x, -0.9 - (i % 2) * 0.2, 0, 0.9, 0.9 + (i % 2) * 0.2, 0.03, c));
   bucket.cyl(0, -0.25, 0, 0.13, 0.25, '#5a4a32', 8, 0.15);
-  return { leg: R.upload(leg), body: R.upload(body), skirt: R.upload(skirt), head: R.upload(head), hair: R.upload(hair), blade: R.upload(blade), dog: R.upload(dog), dogH: R.upload(dogH), hen: R.upload(hen), linen: R.upload(linen), bucket: R.upload(bucket) };
+  // detaljer på byborna (0.3.29): ansikte, bälte, skor, halmhatt, förkläde, korg
+  const face = new Mesh(), kit = new Mesh(), hat = new Mesh(), apron = new Mesh(), basket = new Mesh();
+  for (const sd of [-1, 1]) face.box(sd * 0.042, 1.58, 0.101, 0.03, 0.018, 0.01, '#1a1410'); face.box(0, 1.52, 0.105, 0.03, 0.05, 0.03, '#b07a58'); face.box(0, 1.47, 0.101, 0.06, 0.012, 0.01, '#6a3a2a');
+  kit.box(0, 0.9, 0, 0.4, 0.05, 0.24, '#3a2818'); kit.box(0.12, 0.8, 0.12, 0.08, 0.1, 0.04, '#5a3a22'); kit.box(0, 1.38, 0, 0.3, 0.06, 0.23, '#2a2018');
+  hat.cyl(0, 1.66, 0, 0.32, 0.03, '#c8a868', 12, 0.32, '#d8b878'); hat.cyl(0, 1.69, 0, 0.13, 0.12, '#c8a868', 10, 0.1, '#d8b878'); hat.cyl(0, 1.69, 0, 0.135, 0.025, '#6a3a22', 10);
+  apron.box(0, 0.38, 0.17, 0.32, 0.55, 0.02, '#d8d0bc'); apron.box(0, 0.92, 0.12, 0.34, 0.03, 0.01, '#d8d0bc');
+  basket.cyl(0, 0, 0, 0.2, 0.18, '#8a6a3a', 9, 0.24, '#5a3a22'); basket.box(0, 0.1, 0, 0.3, 0.06, 0.1, '#c84a2a').box(0.05, 0.12, 0.05, 0.12, 0.08, 0.12, '#6a8a2a');
+  // häst med kärra (HD och uppåt): kropp, hals, huvud med man, svans; ben och hjul ritas var för sig
+  const horse = new Mesh(), hleg = new Mesh(), cart = new Mesh(), wheel = new Mesh(), HC = '#6a4426', HD = '#3a2416';
+  horse.box(0, 1.0, 0, 0.5, 0.62, 1.5, HC, '#7a5232', 0.92); horse.box(0, 1.05, 0.55, 0.52, 0.6, 0.5, HC);   // bål och bringa
+  horse.at(0, 1.45, 0.78, 0); horse.box(0, 0, 0, 0.26, 0.6, 0.34, HC, HC, 0.8); horse.at();   // hals
+  horse.box(0, 1.92, 1.02, 0.22, 0.22, 0.6, HC, HC, 0.8); horse.box(0, 1.92, 1.32, 0.18, 0.16, 0.08, HD);   // huvud och mule
+  for (const sd of [-1, 1]) { horse.box(sd * 0.07, 2.12, 0.86, 0.05, 0.12, 0.06, HC); horse.box(sd * 0.112, 2.02, 1.12, 0.012, 0.03, 0.03, '#0a0806'); }   // öron och ögon
+  horse.box(0, 1.6, 0.72, 0.08, 0.6, 0.36, HD); horse.box(0, 1.98, 0.88, 0.1, 0.1, 0.16, HD);   // man
+  horse.box(0, 0.75, -0.82, 0.12, 0.6, 0.12, HD, HD, 0.6);   // svans
+  horse.box(0, 1.3, 0.1, 0.54, 0.06, 0.6, '#3a2818'); horse.box(0, 1.0, 0.82, 0.56, 0.12, 0.08, '#2a1e14');   // sele och bröstrem
+  for (const sd of [-1, 1]) horse.box(sd * 0.3, 1.05, -0.4, 0.05, 0.05, 2.0, '#4a3420');   // skaklar
+  hleg.box(0, -0.75, 0, 0.13, 0.75, 0.15, HC); hleg.box(0, -0.75, 0, 0.15, 0.12, 0.17, '#e8e0d0'); hleg.box(0, -0.78, 0, 0.16, 0.05, 0.18, '#1a1410');   // ben, vit sock, hov
+  cart.with(TEX.metal, () => { for (let k = 0; k < 5; k++) cart.box(0, 0.75, -0.8 + k * 0.4, 1.4, 0.06, 0.38, '#7a5a38'); });   // flak av plankor
+  for (const sd of [-1, 1]) cart.box(sd * 0.7, 0.8, 0, 0.06, 0.35, 2.0, '#6a4a2e'); cart.box(0, 0.8, -1.0, 1.4, 0.35, 0.06, '#6a4a2e'); cart.box(0, 0.6, 0, 1.6, 0.08, 0.08, '#3a2a1c');   // sidor, axel
+  cart.box(-0.3, 0.81, -0.2, 0.5, 0.4, 0.5, '#a88a58', '#b89a68', 0.8); cart.box(0.3, 0.81, -0.5, 0.5, 0.35, 0.5, '#a88a58', '#b89a68', 0.8); cart.cyl(0.25, 0.81, 0.4, 0.22, 0.5, '#6a4a2a', 8);   // säckar och tunna
+  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, b = (k + 1) / 12 * Math.PI * 2, r0 = 0.5, r1 = 0.43; wheel.quad([0.05, Math.sin(a) * r0, Math.cos(a) * r0], [0.05, Math.sin(b) * r0, Math.cos(b) * r0], [0.05, Math.sin(b) * r1, Math.cos(b) * r1], [0.05, Math.sin(a) * r1, Math.cos(a) * r1], '#4a3420'); wheel.quad([-0.05, Math.sin(a) * r1, Math.cos(a) * r1], [-0.05, Math.sin(b) * r1, Math.cos(b) * r1], [-0.05, Math.sin(b) * r0, Math.cos(b) * r0], [-0.05, Math.sin(a) * r0, Math.cos(a) * r0], '#4a3420'); wheel.quad([-0.05, Math.sin(a) * r0, Math.cos(a) * r0], [-0.05, Math.sin(b) * r0, Math.cos(b) * r0], [0.05, Math.sin(b) * r0, Math.cos(b) * r0], [0.05, Math.sin(a) * r0, Math.cos(a) * r0], '#2a2a2c'); }
+  for (let k = 0; k < 6; k++) { wheel.at(0, 0, 0, 0); const a = k / 6 * Math.PI; wheel.quad([0.02, Math.sin(a) * 0.44, Math.cos(a) * 0.44], [0.02, -Math.sin(a) * 0.44, -Math.cos(a) * 0.44], [0.02, -Math.sin(a) * 0.44 + Math.cos(a) * 0.04, -Math.cos(a) * 0.44 - Math.sin(a) * 0.04], [0.02, Math.sin(a) * 0.44 + Math.cos(a) * 0.04, Math.cos(a) * 0.44 - Math.sin(a) * 0.04], '#5a4028'); }
+  wheel.box(0, -0.07, 0, 0.14, 0.14, 0.14, '#3a3a3c');
+  return { face: R.upload(face), kit: R.upload(kit), hat: R.upload(hat), apron: R.upload(apron), basket: R.upload(basket), horse: R.upload(horse), hleg: R.upload(hleg), cart: R.upload(cart), wheel: R.upload(wheel), leg: R.upload(leg), body: R.upload(body), skirt: R.upload(skirt), head: R.upload(head), hair: R.upload(hair), blade: R.upload(blade), dog: R.upload(dog), dogH: R.upload(dogH), hen: R.upload(hen), linen: R.upload(linen), bucket: R.upload(bucket) };
 }
 
 function atmos(R) {
@@ -346,7 +370,21 @@ export function drawSoldier(w, h, o) {
     R.draw(P.body, model(x, 0.02 + (walk ? Math.abs(Math.cos(pp)) * 0.03 : 0), z, ry), { tint: [...cl, 0.85] });
     R.draw(P.head, model(x, 0.02, z, ry), { tint: [...sk, 0.85] }); R.draw(P.hair, model(x, 0.02, z, ry), { tint: [...(i % 7 === 1 ? [0.8, 0.8, 0.78] : hr), 0.95] });
     if (i % 7 === 1) R.draw(P.bucket, model(x + 0.3 * c2, 0.72, z - 0.3 * s3, ry));   // gammal kvinna med en hink vatten
+    if (dl >= 1) { const Mm = model(x, 0.02 + (walk ? Math.abs(Math.cos(pp)) * 0.03 : 0), z, ry); R.draw(P.face, model(x, 0.02, z, ry)); R.draw(P.kit, Mm); if (dress && dl >= 2) R.draw(P.apron, Mm); }
+    if (dl >= 2 && i % 4 === 0) R.draw(P.hat, model(x, 0.02, z, ry));   // halmhatt
+    if (dl >= 3 && i % 5 === 3) R.draw(P.basket, model(x - 0.28 * c2, 0.75, z + 0.28 * s3, ry));   // korg med äpplen och kål
   };
+  // häst med kärra och kusk som kör runt byn åt andra hållet (HD och uppåt; två på Mobil max)
+  if (dl >= 2) for (let k = 0; k < (dl >= 4 ? 2 : 1); k++) {
+    const dd = ((LOOP * (0.5 + k * 0.37) - t * 1.7) % LOOP + LOOP) % LOOP, p = walkAt(dd), off = -1.75, x = p.x + Math.cos(p.h) * off, z = p.z - Math.sin(p.h) * off, ry = p.h + Math.PI, c2 = Math.cos(ry), s3 = Math.sin(ry);
+    if (Math.abs(x - pos.x) + Math.abs(z - pos.z) > 120) continue;
+    const ph2 = t * 1.7 / 1.4 * Math.PI * 2, bob2 = Math.abs(Math.sin(ph2)) * 0.03;
+    R.draw(P.horse, model(x, bob2, z, ry));
+    for (const [lx, lz, o] of [[-0.17, 0.6, 0], [0.17, 0.6, Math.PI], [-0.17, -0.55, Math.PI], [0.17, -0.55, 0]]) R.draw(P.hleg, model(x + lx * c2 + lz * s3, 0.8 + bob2, z - lx * s3 + lz * c2, ry, 1, Math.sin(ph2 + o) * 0.35));
+    const cx = x - 2.4 * s3, cz = z - 2.4 * c2; R.draw(P.cart, model(cx, 0.0, cz, ry));
+    for (const sd of [-1, 1]) R.draw(P.wheel, model(cx + sd * 0.82 * c2, 0.6, cz - sd * 0.82 * s3, ry, 1, -t * 1.7 / 0.5));
+    person(x - 0.7 * c2 + 0.6 * s3, z + 0.7 * s3 + 0.6 * c2, ry, ph2 * 0.8, 11 + k * 5, true);   // bonden leder hästen vid huvudet
+  }
   for (let i = 0; i < nP; i++) {
     const v = (0.8 + (i * 0.37) % 0.7) * (i % 2 ? 1 : -1), dd = (i * 197.3 + v * t) % LOOP, p = walkAt(dd), off = (i % 2 ? 1 : -1) * (1.2 + (i % 4) * 0.25);
     const x = p.x + Math.cos(p.h) * off, z = p.z - Math.sin(p.h) * off; if (Math.abs(x - pos.x) + Math.abs(z - pos.z) > 110) continue;

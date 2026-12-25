@@ -2,7 +2,7 @@
 // förstör fiendens högkvarter. Simuleringen finns i sim.js, modellerna i models.js, 3D-motorn i games/engine.js.
 import { model, toScreen, SPR, mix, stage, look, drawRain, beamMesh, drawBeams, drawLampCones } from '../kit.js';   // mallen ovanpå motorn
 import * as G from './sim.js';
-import { buildModels, buildCity, TEAM, HORIZON } from './models.js';
+import { buildModels, buildCity, buildDetail, TEAM, HORIZON } from './models.js';
 import { el, rotated } from '../../ui.js';
 
 const RGB = TEAM.map((c) => [parseInt(c.main.slice(1, 3), 16) / 255, parseInt(c.main.slice(3, 5), 16) / 255, parseInt(c.main.slice(5, 7), 16) / 255]);
@@ -46,7 +46,7 @@ function wIcon(id, size = 36) {
 }
 
 let R = null, M = null;
-const CITY = [];   // kartans stad byggs första gången kartan visas och sparas
+const CITY = [], DET = {};   // kartans stad byggs första gången kartan visas och sparas
 const ST = stage((r) => ({ ...buildModels(r), cone: r.upload(beamMesh()), beams: [[-70, -90, 0, 0.21], [80, -60, 2, -0.17], [-60, 110, 4, 0.13], [90, 120, 1, -0.19]] }));   // strålkastare som sveper över staden
 function ensure(canvas) { const ok = ST.ensure(canvas); R = ST.R; M = ST.M; return ok; }
 // Välj matchens karta (sim.js delar kartdata mellan demon och spelet) och dess stad.
@@ -54,6 +54,9 @@ function useMap(s) {
   G.useMap(s.map);
   if (R && !CITY[s.map]) CITY[s.map] = buildCity(R, s.blds);
   if (R) Object.assign(M, CITY[s.map]);
+  const dk = s.map + ':' + Math.max(0, R ? R.detail : 0);   // detaljlagret per karta och grafiknivå (0.3.29)
+  if (R && !DET[dk]) DET[dk] = buildDetail(R, s.blds, Math.max(0, R.detail));
+  if (R) { Object.assign(M, DET[dk]); M.fires = CITY[s.map].fires.concat(DET[dk].detFires); }
 }
 
 /* ---------- Effekter och ritning (delas av demon och spelet) ---------- */
@@ -137,6 +140,9 @@ function drawWorld(v, s, w, h, t) {
   R.draw(M.sky, model(v.cam.eye[0], 0, v.cam.eye[2]), { unlit: true, nofog: true });
   R.draw(M.ground, model());
   R.draw(M.lights, model(), { unlit: true });
+  if (M.detG) R.draw(M.detG, model());
+  if (M.detL) R.draw(M.detL, model(), { unlit: true });
+  for (const [x, y, z] of M.blink || []) if ((t * 1.2 + x * 0.3) % 1 < 0.5) R.sprite(M.spr, x, y, z, 0.9, SPR.flash, { add: true, tint: [1, 0.15, 0.1, 1] });   // varningslampor blinkar
   R.draw(M.glint, model(0, 0, (t * 0.6) % 3 - 1.5), { unlit: true, alpha: 0.18 + 0.1 * Math.sin(t * 1.7), add: true });   // glitter på vattnet
   // ljuspölar: gatlyktor, utposter, högkvarter (läggs på marken som ljus)
   for (const c of v.scorch) R.draw(M.scorch, model(c.x, 0, c.z, c.x, c.r), { alpha: 0.5 * Math.min(1, c.life / 5) });

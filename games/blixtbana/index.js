@@ -23,11 +23,29 @@ function car(col) {
   m.box(0, 0.54, 0.15, 0.62, 0.3, 1.0, glass, '#2a5a8a', 0.6);   // cockpit
   for (const x of [-0.95, 0.95]) { m.box(x, 0.58, -1.2, 0.07, 0.55, 0.5, col); m.box(x, 0.18, -1.52, 0.36, 0.3, 0.06, '#ffffff'); }   // fenor och munstycken
   m.box(0, 0.4, -1.25, 1.2, 0.06, 0.35, dark);   // vinge
+  // detaljer (0.3.29): kilformad nos med splitter, luftintag, sidokjolar, livrérand, cockpitram, backspeglar, kylflänsar, nummerskylt
+  const lite = mixHex(col, '#ffffff', 0.35);
+  m.with(TEX.metal, () => { m.box(0, 0.12, 1.85, 1.0, 0.1, 0.5, col, col, 0.4); m.box(0, 0.06, 1.95, 1.5, 0.04, 0.5, dark); });   // nosspets och splitter
+  for (const x of [-1, 1]) {
+    m.box(x * 0.58, 0.36, 0.75, 0.3, 0.14, 0.4, dark); m.box(x * 0.58, 0.38, 0.95, 0.24, 0.08, 0.02, '#05070c');   // luftintag
+    m.box(x * 0.78, 0.06, -0.2, 0.06, 0.14, 2.1, dark);   // sidokjol
+    m.box(x * 0.4, 0.4, -0.2, 0.14, 0.02, 2.3, lite);   // livrérand
+    m.box(x * 1.21, 0.2, -0.55, 0.02, 0.2, 1.5, lite);   // rand på kapseln
+    for (let k = 0; k < 4; k++) m.box(x * 0.95, 0.4, -1.1 + k * 0.18, 0.4, 0.05, 0.06, '#3a3c44');   // kylflänsar
+    m.box(x * 0.38, 0.6, 0.55, 0.12, 0.06, 0.08, dark);   // backspegel
+    m.box(x * 0.6, 0.42, 1.65, 0.3, 0.04, 0.25, col, col, 0.6);   // canard
+  }
+  m.box(0, 0.69, 0.15, 0.66, 0.03, 1.04, dark).box(0, 0.54, 0.66, 0.66, 0.3, 0.03, dark);   // cockpitram
+  m.box(0, 0.44, -1.25, 1.24, 0.02, 0.2, lite).box(0, 0.24, -1.55, 0.6, 0.12, 0.04, '#e8e8e8');   // vingkant, nummerskylt
   return m;
 }
+// Lysande delar på farkosten (ritas utan ljus): strålkastare, baklyktor, neonlist under (färgas per bil)
+function carLamps() { const m = new Mesh(); for (const x of [-1, 1]) { m.box(x * 0.45, 0.24, 1.74, 0.26, 0.06, 0.04, '#f4f8ff'); m.box(x * 0.45, 0.32, -1.32, 0.3, 0.05, 0.04, '#ff2a3a'); } return m.box(0, 0.32, -1.32, 0.3, 0.05, 0.04, '#ff2a3a'); }
+function carNeon() { const m = new Mesh(); for (const x of [-1, 1]) m.box(x * 0.8, 0.02, -0.2, 0.05, 0.04, 2.0, '#ffffff'); return m.box(0, 0.02, 1.4, 1.0, 0.04, 0.05, '#ffffff'); }
+function mixHex(a, b, k) { const p = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); const A = p(a), Bc = p(b); return '#' + A.map((v, i) => Math.round(v + (Bc[i] - v) * k).toString(16).padStart(2, '0')).join(''); }
 function models(R) {
   const rain = rainMesh({ seed: 9 });
-  return { cars: B.COLORS.map((c) => R.upload(car(c))), spr: R.upload(spriteMesh()), pool: R.upload(new Mesh().disc(0, 0.05, 0, 1, '#ffffff', 14)), rain: R.upload(rain),
+  return { cars: B.COLORS.map((c) => R.upload(car(c))), lamps: R.upload(carLamps()), neon: R.upload(carNeon()), spr: R.upload(spriteMesh()), pool: R.upload(new Mesh().disc(0, 0.05, 0, 1, '#ffffff', 14)), rain: R.upload(rain),
     spark: R.upload(new Mesh().box(0, -0.5, 0, 1, 1, 1, '#ffffff')),
     blade: R.upload((() => { const m = new Mesh(); m.box(-0.6, -0.6, -0.6, 1.2, 1.2, 1.2, '#d8dce4'); for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a); m.quad([0, c * 0.4 - sn * 0.5, sn * 0.4 + c * 0.5], [0, c * 0.4 + sn * 0.5, sn * 0.4 - c * 0.5], [0, c * 22, sn * 22], [0, c * 22, sn * 22], '#e8ecf4'); m.quad([0, c * 0.4 + sn * 0.5, sn * 0.4 - c * 0.5], [0, c * 0.4 - sn * 0.5, sn * 0.4 + c * 0.5], [0, c * 22, sn * 22], [0, c * 22, sn * 22], '#c8ccd4'); } return m; })()),
     cone: R.upload(beamMesh()),
@@ -185,7 +203,7 @@ function drawWorld(v, r, w, h, t) {
   if (W.water) R.draw(W.water, model(), { gloss: 1 });
   if (W.crowd) R.draw(W.crowd, model());
   R.draw(W.lights, model(), { unlit: true });
-  r.cars.forEach((c, i) => { if (c.out) return; const q = poses[i]; R.draw(M.cars[i], model(q.x, q.y, q.z, q.ry, 1, q.rx)); });
+  r.cars.forEach((c, i) => { if (c.out) return; const q = poses[i], Mm = model(q.x, q.y, q.z, q.ry, 1, q.rx); R.draw(M.cars[i], Mm, { gloss: 0.5 }); R.draw(M.lamps, Mm, { unlit: true }); R.draw(M.neon, Mm, { unlit: true, tint: [...hex(B.COLORS[i]), 0.85] }); });
   drawParts(R, M.spark, v.parts);
   // additivt: munstycken, svävglöd, plattor, laddfält, hologram, väggar, trafiken, regn
   // ljusspår bakom farkosterna (längre och ljusare i boost)

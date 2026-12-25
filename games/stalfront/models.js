@@ -20,6 +20,14 @@ function walkerTorso(c) {
     m.box(x, 0.2, 0.65, 0.22, 0.22, 1.2, DARK); m.box(x, 0.2, 1.2, 0.3, 0.3, 0.15, METAL);   // kanon och mynning
   }
   m.box(-0.45, 0.9, -0.4, 0.06, 0.9, 0.06, METAL);                    // antenn
+  // detaljer (0.3.29): fasade kanter, nitar, ventilgaller, varningsrand, hyttram, rökgranatkastare och kablar
+  m.box(0, 0.9, 0, 1.2, 0.08, 1.0, c.light, c.light, 0.8);             // toppens avfasning
+  for (const x of [-0.76, 0.76]) for (const z of [-0.55, 0, 0.55]) m.box(x, 0.7, z, 0.04, 0.06, 0.06, '#c8ccd4');   // nitar
+  m.with(TEX.grate, () => m.box(0, 0.35, -1.01, 0.7, 0.35, 0.02, '#2a2c30'));   // ventilgaller bak
+  m.with(TEX.hazard, () => m.box(0, -0.02, 0.66, 1.3, 0.1, 0.02, '#d8b020'));   // varningsrand
+  m.box(0, 0.48, 0.72, 0.95, 0.05, 0.08, c.dark).box(-0.47, 0.25, 0.72, 0.05, 0.42, 0.08, c.dark).box(0.47, 0.25, 0.72, 0.05, 0.42, 0.08, c.dark);   // hyttram
+  for (const x of [-0.95, 0.95]) { for (let k = 0; k < 3; k++) m.cyl(x + (k - 1) * 0.14, 0.7, -0.2, 0.05, 0.14, '#2a2c30', 6); m.box(x, 0.2, 0.25, 0.46, 0.06, 0.06, '#c8ccd4'); m.box(x * 1.06, 0.55, 0.35, 0.02, 0.18, 0.4, c.light); }   // kastare, ringar, märke
+  m.cyl(0.42, 0.1, -0.98, 0.04, 0.5, '#1a1a1a', 5).cyl(-0.42, 0.1, -0.98, 0.04, 0.5, '#1a1a1a', 5);   // kablar
   return m;
 }
 // Lysande delar (ritas utan ljus): visir, lampor.
@@ -27,7 +35,8 @@ function walkerGlow() { return new Mesh().box(0, 0.32, 0.71, 0.7, 0.1, 0.05, '#7
 function hoverGlow() { const m = new Mesh(); for (const x of [-0.95, 0.95]) for (const z of [-0.7, 0.8]) m.box(x, 0.02, z, 0.32, 0.06, 0.6, '#9ff8ff'); return m.box(0, 0.6, 1.31, 1.1, 0.08, 0.04, '#fff3b0'); }
 function leg(c) {
   return new Mesh().box(0, -0.75, 0, 0.42, 0.75, 0.5, c.dark).box(0, -0.95, 0.12, 0.5, 0.35, 0.4, c.main, c.light)   // lår och knäskydd
-    .box(0, -1.3, 0.05, 0.36, 0.6, 0.42, METAL).box(0, -1.4, 0.15, 0.62, 0.18, 0.95, DARK).box(0, -1.4, 0.65, 0.5, 0.12, 0.2, METAL);
+    .box(0, -1.3, 0.05, 0.36, 0.6, 0.42, METAL).box(0, -1.4, 0.15, 0.62, 0.18, 0.95, DARK).box(0, -1.4, 0.65, 0.5, 0.12, 0.2, METAL)
+    .cyl(0, -0.62, -0.28, 0.07, 0.55, '#c8ccd4', 6).box(0, -0.72, 0.36, 0.3, 0.05, 0.04, '#d8b020').box(-0.23, -0.9, 0.12, 0.04, 0.28, 0.3, c.light).box(0.23, -0.9, 0.12, 0.04, 0.28, 0.3, c.light).box(0, -1.44, -0.35, 0.5, 0.1, 0.25, '#23262c');   // hydraulkolv, rand, knäkanter, häl
 }
 function hoverMech(c) {
   const m = new Mesh();
@@ -36,14 +45,21 @@ function hoverMech(c) {
   for (const x of [-0.95, 0.95]) { m.box(x, 0.1, -0.7, 0.4, 0.4, 0.9, c.dark); m.box(x, 0.1, 0.8, 0.4, 0.4, 0.7, c.dark); }   // svävkuddar
   m.box(0, 0.85, 0.9, 0.2, 0.2, 1.1, DARK);
   m.box(0, 0.85, -1.15, 1.6, 0.1, 0.35, c.dark).box(-0.7, 0.85, -1.15, 0.08, 0.5, 0.35, c.dark).box(0.7, 0.85, -1.15, 0.08, 0.5, 0.35, c.dark);   // vinge bak
+  m.box(0, 0.62, 0.2, 1.4, 0.05, 2.0, c.light, c.light, 0.85); m.with(TEX.hazard, () => m.box(0, 0.4, 1.31, 1.5, 0.12, 0.02, '#d8b020')); for (const x of [-0.5, 0.5]) { m.cyl(x, 0.55, -1.32, 0.13, 0.2, '#2a2c30', 8); m.box(x, 0.85, 1.4, 0.1, 0.1, 0.3, METAL); } m.with(TEX.grate, () => m.box(0, 0.62, -0.95, 0.9, 0.03, 0.4, '#2a2c30'));   // avfasning, rand, munstycken, sensorer, galler
   return m;
 }
 function tankHull(c) {
   const m = new Mesh().box(0, 0.25, 0, 1.4, 0.55, 2.0, c.main, c.light, 0.85).box(0, 0.25, 1.0, 1.2, 0.3, 0.3, c.dark);
   for (const x of [-0.8, 0.8]) { m.box(x, 0, 0, 0.42, 0.5, 2.2, DARK); m.box(x, 0.5, 0, 0.5, 0.08, 2.3, c.dark); for (let z = -0.9; z <= 0.95; z += 0.45) m.box(x * 1.04, 0.05, z, 0.44, 0.38, 0.14, '#23262c'); }   // band och kjol
+  m.box(0, 0.54, 0, 1.2, 0.06, 1.7, c.light, c.light, 0.85);   // däckets avfasning
+  m.with(TEX.grate, () => m.box(0, 0.56, -0.75, 0.9, 0.04, 0.45, '#2a2c30'));   // motorgaller
+  for (const x of [-0.4, 0.4]) { m.box(x, 0.4, 1.12, 0.18, 0.1, 0.06, '#fff0c0'); m.box(x * 1.6, 0.6, -0.95, 0.08, 0.3, 0.08, '#6a5a4a'); }   // strålkastare, bensindunkar
+  for (const x of [-0.8, 0.8]) for (let z = -0.9; z <= 0.95; z += 0.45) m.cyl(x * 1.1, 0.1, z, 0.13, 0.02, METAL, 7);   // hjulnav
+  m.with(TEX.hazard, () => m.box(0, 0.1, 1.16, 1.15, 0.08, 0.02, '#d8b020'));
   return m.box(0, 0.8, -0.8, 0.6, 0.12, 0.4, METAL);
 }
-function tankTurret(c) { return new Mesh().box(0, 0, 0, 0.95, 0.42, 1.0, c.main, c.light, 0.8).box(0, 0.15, 0.6, 0.17, 0.17, 1.3, DARK).box(0, 0.15, 1.25, 0.26, 0.26, 0.2, METAL).box(-0.32, 0.42, -0.2, 0.05, 0.8, 0.05, METAL).box(0.25, 0.42, -0.15, 0.3, 0.15, 0.35, c.dark); }
+function tankTurret(c) { return new Mesh().box(0, 0, 0, 0.95, 0.42, 1.0, c.main, c.light, 0.8).box(0, 0.15, 0.6, 0.17, 0.17, 1.3, DARK).box(0, 0.15, 1.25, 0.26, 0.26, 0.2, METAL).box(-0.32, 0.42, -0.2, 0.05, 0.8, 0.05, METAL).box(0.25, 0.42, -0.15, 0.3, 0.15, 0.35, c.dark)
+  .box(0, 0.08, 0.55, 0.36, 0.3, 0.12, c.dark).cyl(0, 0.15, 0.85, 0.11, 0.25, '#2a2c30', 8).box(0, -0.05, -0.62, 1.0, 0.3, 0.25, c.dark).box(-0.25, 0.42, 0.15, 0.22, 0.1, 0.22, METAL).box(-0.25, 0.52, 0.3, 0.05, 0.05, 0.3, DARK).box(0.5, 0.05, 0.1, 0.04, 0.2, 0.5, c.light).box(-0.5, 0.05, 0.1, 0.04, 0.2, 0.5, c.light); }   // mantel, rökutsug, korg bak, lucka med kulspruta, sidmärken
 function hoverUnit(c) {
   return new Mesh().box(0, 0.3, 0, 1.0, 0.35, 1.6, c.main, c.light, 0.55).box(0, 0.62, -0.3, 0.45, 0.25, 0.6, GLASS).box(0, 0.6, -0.65, 0.08, 0.5, 0.35, c.dark)
     .box(-0.55, 0.1, 0, 0.25, 0.25, 1.3, c.dark).box(0.55, 0.1, 0, 0.25, 0.25, 1.3, c.dark);
@@ -52,6 +68,7 @@ function hoverUnit(c) {
 function gunship(c) {
   const m = new Mesh().box(0, 0, 0, 1.2, 0.7, 2.6, c.main, c.light, 0.7).box(0, 0.45, 0.6, 0.8, 0.4, 0.9, GLASS, GLASS, 0.7).box(0, 0.2, -1.5, 0.5, 0.35, 1.2, c.dark);
   for (const x of [-1, 1]) { m.box(x * 1.15, 0.1, -0.1, 1.2, 0.12, 1.0, c.dark); m.cyl(x * 1.6, -0.2, -0.1, 0.32, 0.7, METAL, 6); m.box(x * 0.35, -0.35, 1.2, 0.12, 0.12, 0.9, DARK); }
+  m.box(0, 0.36, 0, 1.0, 0.06, 2.2, c.light, c.light, 0.85); for (const x of [-1, 1]) { m.box(x * 1.7, 0.1, -0.1, 0.05, 0.3, 0.9, c.light); m.box(x * 0.6, -0.2, 0.3, 0.2, 0.2, 0.5, '#2a2c30'); } m.with(TEX.hazard, () => m.box(0, -0.36, 0.6, 0.8, 0.02, 0.3, '#d8b020'));   // rygg, vingspetsar, raketkapslar, rand
   return m.box(0, 0.4, -2, 0.08, 0.6, 0.5, c.main).box(0, 0.15, -2.1, 1.4, 0.06, 0.35, c.dark);
 }
 function gunshipGlow() { const m = new Mesh(); for (const x of [-1.6, 1.6]) m.box(x, -0.25, -0.1, 0.4, 0.06, 0.4, '#ffb36b'); return m.box(0, 0.05, 1.31, 0.6, 0.12, 0.04, '#fff3b0'); }
@@ -367,4 +384,53 @@ export function buildModels(R) {
     spr: R.upload(spriteMesh()),
     rain: R.upload(rain()),
   };
+}
+
+// Detaljlager per karta och grafiknivå (0.3.29, användaren: "förbättra grafiken med detaljer och allt"): mer ju högre nivå.
+// Husfasader (stuprör, luftkonditionering, balkonger, brandtrappor), elstolpar med hängande kablar, skräp och papper,
+// betongbitar, tunnor (en del brinner), sandsäckar, däckstaplar, kratrar med sot, brunnslock och varningslampor på taken.
+export function buildDetail(R, blds, dl) {
+  const g = new Mesh(), L = new Mesh(), r = rng(91 + dl), fires = [], blink = [];
+  const W = MAP.hw, H = MAP.hh;
+  const segD = (x, z) => { let m = 1e9; for (const [i, j] of ROADS) { const a = NODES[i], b = NODES[j], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / l2)); m = Math.min(m, Math.hypot(a.x + dx * t - x, a.z + dz * t - z)); } return m; };
+  const inB = (x, z, m = 0.3) => blds.some((b) => Math.abs(x - b.x) < b.w / 2 + m && Math.abs(z - b.z) < b.d / 2 + m);
+  const okAt = (x, z, m = 0.4) => Math.abs(x) < W - 1 && Math.abs(z) < H - 1 && !inWater(x, z) && !(heightAt(x, z) > 0) && !inB(x, z, m) && !HAZARDS.some((h) => Math.hypot(h.x - x, h.z - z) < 2.5) && !POSTS.some((p) => Math.hypot(p.x - x, p.z - z) < 3.5) && !HQ.some((p) => Math.hypot(p.x - x, p.z - z) < 6);
+  const pick = (a) => a[Math.floor(r() * a.length)];
+  // fasaderna
+  for (const b of blds) {
+    if (b.style) continue;
+    for (let f = 0; f < 4; f++) {
+      if (r() > [0.15, 0.35, 0.55, 0.75, 0.9][dl]) continue;
+      const nx = [0, 1, 0, -1][f], nz = [1, 0, -1, 0][f], half = nz ? b.d / 2 : b.w / 2, span = nz ? b.w : b.d, tx = -nz, tz = nx, P = (u, y, o = 0) => [b.x + nx * (half + o) + tx * u, y, b.z + nz * (half + o) + tz * u];
+      const p0 = P((r() - 0.5) * span * 0.8, 0, 0.06); g.box(p0[0], 0, p0[2], 0.1, b.h, 0.1, '#3a3c40');   // stuprör
+      if (dl >= 1) for (let k = 0; k < 1 + (r() * 3 | 0); k++) { const q = P((r() - 0.5) * span * 0.7, 1 + r() * Math.max(0.5, b.h - 2), 0.2); g.with(TEX.metal, () => g.box(q[0], q[1], q[2], nz ? 0.55 : 0.35, 0.35, nz ? 0.35 : 0.55, '#7a7e86')); }   // luftkonditionering
+      if (dl >= 2 && b.h > 4) for (let y = 2.2; y < b.h - 1; y += 2.4) if (r() < 0.35) { const q = P((r() - 0.5) * span * 0.5, y, 0.35); g.box(q[0], y, q[2], nz ? 1.2 : 0.7, 0.1, nz ? 0.7 : 1.2, '#4a4c50'); g.box(q[0] + nx * 0.33, y + 0.1, q[2] + nz * 0.33, nz ? 1.2 : 0.04, 0.45, nz ? 0.04 : 1.2, '#2a2c30'); }   // balkonger med räcke
+      if (dl >= 3 && b.h > 6 && r() < 0.4) { const u = (r() - 0.5) * span * 0.4; for (let y = 1.6; y < b.h - 1; y += 1.6) { const q = P(u, y, 0.4); g.with(TEX.grate, () => g.box(q[0], y, q[2], nz ? 1.4 : 0.7, 0.06, nz ? 0.7 : 1.4, '#3a3a3c')); const s2 = P(u + ((y / 1.6) % 2 ? 0.5 : -0.5), y - 1.6, 0.4); g.at(s2[0], s2[1], s2[2], Math.atan2(tx, tz)); g.box(0, 0, 0, 0.5, 0.06, 0.06, '#3a3a3c'); g.at(); } }   // brandtrappa
+      if (dl >= 2 && r() < 0.15) { const q = P((r() - 0.5) * span * 0.6, 0.9 + r() * 1.5, 0.03); L.box(q[0], q[1], q[2], nz ? 0.9 : 0.04, 0.5, nz ? 0.04 : 0.9, pick(['#c8402a', '#d8a030', '#2a8ac8', '#c83a8a'])); }   // klotter/affisch som lyser svagt
+    }
+    if (dl >= 2 && b.h > 5 && r() < 0.35) { L.box(b.x, b.h + 0.3, b.z, 0.18, 0.18, 0.18, '#ff2a1a'); blink.push([b.x, b.h + 0.4, b.z]); g.box(b.x, b.h + 0.25, b.z, 0.06, 0.1, 0.06, '#2a2a2a'); }   // varningslampa på taket
+    if (dl >= 3 && b.h > 3 && r() < 0.5) { for (let k = 0; k < 3; k++) g.box(b.x + (r() - 0.5) * b.w * 0.6, b.h + 0.25, b.z + (r() - 0.5) * b.d * 0.6, 0.05, 0.6 + r() * 1.5, 0.05, '#5a5c62'); }   // antenner
+  }
+  // elstolpar med kablar som hänger längs vägarna (HD och uppåt)
+  if (dl >= 2) for (const [i, j] of ROADS) {
+    const a = NODES[i], b = NODES[j], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz), nx = -dz / l, nz = dx / l; let prev = null;
+    for (let u = 6; u < l - 6; u += 9) {
+      const x = a.x + dx * u / l + nx * 3.1, z = a.z + dz * u / l + nz * 3.1;
+      if (!okAt(x, z, 0.2)) { prev = null; continue; }
+      g.with(TEX.metal, () => g.box(x, 0, z, 0.12, 3.6, 0.12, '#4a3c30')); g.box(x, 3.3, z, nz ? 0.08 : 1.2, 0.08, nz ? 1.2 : 0.08, '#3a3a3a');
+      if (prev) for (const o of [-0.5, 0.5]) { const n = 8; for (let k = 0; k < n; k++) { const f0 = k / n, f1 = (k + 1) / n, sag = (f) => 4 * f * (1 - f) * 0.5, P = (f) => [prev[0] + (x - prev[0]) * f + nz * o * 0, 3.35 - sag(f), prev[1] + (z - prev[1]) * f]; const p0 = P(f0), p1 = P(f1); const mx = (p0[0] + p1[0]) / 2 + (nz ? 0 : o), mz = (p0[2] + p1[2]) / 2 + (nz ? o : 0); g.box(mx, Math.min(p0[1], p1[1]), mz, Math.abs(p1[0] - p0[0]) + 0.03, Math.abs(p1[1] - p0[1]) + 0.03, Math.abs(p1[2] - p0[2]) + 0.03, '#141414'); } }
+      prev = [x, z];
+    }
+  }
+  // saker på marken
+  const N = (a) => a[dl];
+  const place = (n, fn, m = 0.6) => { for (let k = 0, tries = 0; k < n && tries < n * 12; tries++) { const x = (r() - 0.5) * W * 2, z = (r() - 0.5) * H * 2; if (!okAt(x, z, m)) continue; if (segD(x, z) < 2.2) continue; fn(x, z); k++; } };
+  place(N([0, 80, 180, 320, 480]), (x, z) => g.quad([x - 0.15, 0.04, z - 0.1], [x - 0.15, 0.04, z + 0.1], [x + 0.15, 0.04, z + 0.12], [x + 0.13, 0.04, z - 0.1], pick(['#8a8478', '#6a665e', '#9a9488', '#4a463e'])), 0.2);   // papper och skräp
+  place(N([0, 10, 25, 45, 70]), (x, z) => { const n = 2 + (r() * 3 | 0); for (let k = 0; k < n; k++) { const ox = x + (r() - 0.5) * 0.9, oz = z + (r() - 0.5) * 0.9; g.with(TEX.metal, () => g.cyl(ox, 0, oz, 0.2, 0.55, pick(['#5a3a22', '#2a4a5a', '#6a5a2a', '#3a3a3a']), dl >= 3 ? 9 : 6, 0.2)); if (dl >= 2 && r() < 0.12) fires.push([ox, 0.6, oz, 0.35]); } });   // tunnor, en del brinner
+  if (dl >= 2) place(N([0, 0, 12, 24, 36]), (x, z) => { for (let k = 0; k < 3 + (r() * 4 | 0); k++) g.box(x + (r() - 0.5) * 1.6, 0, z + (r() - 0.5) * 1.6, 0.3 + r() * 0.5, 0.15 + r() * 0.3, 0.3 + r() * 0.5, pick(['#5a5a58', '#6a6a66', '#4a4a48']), '#7a7a76', 0.7); g.box(x, 0.2, z, 0.04, 0.04, 1.4, '#6a3a22'); });   // betongbitar med armeringsjärn
+  if (dl >= 2) place(N([0, 0, 6, 12, 20]), (x, z) => { g.disc(x, 0.035, z, 1.4, '#1a1612', 10); g.disc(x, 0.04, z, 0.9, '#0e0c0a', 10); for (let k = 0; k < 6; k++) { const a = k / 6 * 6.3; g.box(x + Math.cos(a) * 1.3, 0, z + Math.sin(a) * 1.3, 0.35, 0.18, 0.35, '#3a3632', '#4a4640', 0.6); } });   // kratrar med sot
+  if (dl >= 3) place(N([0, 0, 0, 10, 18]), (x, z) => { const ry = r() * 3; g.at(x, 0, z, ry); for (let k = -2; k <= 2; k++) for (let j = 0; j < 2; j++) g.box(k * 0.42, j * 0.22, 0, 0.4, 0.22, 0.3, '#7a6a48', '#8a7a56', 0.85); g.at(); });   // sandsäckar
+  if (dl >= 3) place(N([0, 0, 0, 8, 14]), (x, z) => { for (let k = 0; k < 4; k++) g.cyl(x + (k % 2) * 0.1, k * 0.16, z, 0.32, 0.16, '#151515', 10, 0.32, '#202020'); });   // däckstaplar
+  if (dl >= 1) for (const [i, j] of ROADS) { const a = NODES[i], b = NODES[j]; for (let u = 0.25; u < 1; u += 0.5) { const x = a.x + (b.x - a.x) * u, z = a.z + (b.z - a.z) * u; if (!inWater(x, z) && !(heightAt(x, z) > 0)) g.with(TEX.grate, () => g.cyl(x + 0.6, 0.085, z + 0.6, 0.35, 0.02, '#2a2a2c', 10)); } }   // brunnslock
+  return { detG: g.d.length ? R.upload(g) : null, detL: L.d.length ? R.upload(L) : null, detFires: fires, blink };
 }

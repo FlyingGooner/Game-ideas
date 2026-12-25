@@ -298,7 +298,7 @@ const PFS = `precision mediump float; varying vec2 vQ; uniform sampler2D uS; uni
 void main() {
   if (uMode < 0.5) { vec3 c = texture2D(uS, vQ).rgb; float b = max(max(c.r, c.g), c.b); gl_FragColor = vec4(c * smoothstep(0.55, 1.0, b), 1.0); }
   else if (uMode < 1.5) { vec3 c = texture2D(uS, vQ).rgb * 0.227; c += (texture2D(uS, vQ + uDir * 1.38).rgb + texture2D(uS, vQ - uDir * 1.38).rgb) * 0.316; c += (texture2D(uS, vQ + uDir * 3.23).rgb + texture2D(uS, vQ - uDir * 3.23).rgb) * 0.07; gl_FragColor = vec4(c, 1.0); }
-  else { vec3 c = texture2D(uS, vQ).rgb + texture2D(uB, vQ).rgb * 0.75; vec2 v = vQ - 0.5; c *= 1.0 - dot(v, v) * 0.55; gl_FragColor = vec4(c, 1.0); }   // bild + glöd, lätt vinjett
+  else { vec3 c = texture2D(uS, vQ).rgb + texture2D(uB, vQ).rgb * 0.75; vec2 v = vQ - 0.5; c *= 1.0 - dot(v, v) * 0.55; float L = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(L), c, 1.1); c = mix(c, clamp(c, 0.0, 1.0) * clamp(c, 0.0, 1.0) * (3.0 - 2.0 * clamp(c, 0.0, 1.0)), 0.15); gl_FragColor = vec4(c, 1.0); }   // bild + glöd, lätt vinjett, färgsättning (0.3.29)
 }`;
 // Gen 8 (WebGL 2, "Max" sedan 0.3.18 – det högsta som passar en Tensor G1 i 30 bilder/s): skuggkarta 2048² med mjuka kanter, 16 punktljus, våta ytor, 4 × MSAA, SSAO och speglingar i halv upplösning, slutbild (AO, speglingar, glöd, färgfransar, vinjett, filmkurva). GLSL ES 3.00.
 const SVS = `attribute vec3 aP; uniform mat4 uLVP; uniform mat4 uM; void main() { gl_Position = uLVP * uM * vec4(aP, 1.0); }`;
@@ -350,13 +350,17 @@ precision highp float; in vec2 vQ; out vec4 o; uniform sampler2D uS; uniform sam
 float lu(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 vec3 T(vec2 uv) { return texture(uS, uv).rgb; }
 void main() {
-  vec3 c = T(vQ);   // ingen FXAA (0.3.12: den suddade – användaren vill ha skarp bild; full upplösning räcker)
+  vec3 c = T(vQ); c += (c - (T(vQ + vec2(uPx.x, 0.0)) + T(vQ - vec2(uPx.x, 0.0)) + T(vQ + vec2(0.0, uPx.y)) + T(vQ - vec2(0.0, uPx.y))) * 0.25) * 0.3;   // lätt skärpning (0.3.29: tydligare detaljer)
+  // ingen FXAA (0.3.12: den suddade – användaren vill ha skarp bild; full upplösning räcker)
   vec2 cv = vQ - 0.5; float ca = uCA * dot(cv, cv);   // färgfransar ytterst i bilden i hög fart (0.3.18, svag, ingen oskärpa)
   if (ca > 0.0001) { c.r = T(vQ + cv * ca * 0.025).r; c.b = T(vQ - cv * ca * 0.025).b; }
   c *= texture(uAO, vQ).r;
   vec4 rf = texture(uR, vQ); c = c * (1.0 - rf.a * 0.3) + rf.rgb * rf.a * 0.85;   // speglingar (våt asfalt, glas)
   c += texture(uB, vQ).rgb * 0.6;
   c *= 1.3; c = c * (1.0 + c * 0.2) / (1.0 + c * 0.5);   // exponering och mjuk filmkurva: ljusare mörker, högdagrar rullar av
+  float L = lu(c); c = mix(vec3(L), c, 1.12);   // färgsättning (0.3.29): lite mer mättnad, varma högdagrar och kyliga skuggor, mjuk S-kurva
+  c += vec3(0.025, 0.01, -0.02) * smoothstep(0.45, 1.0, L) + vec3(-0.012, 0.0, 0.02) * (1.0 - smoothstep(0.0, 0.35, L));
+  c = mix(c, c * c * (3.0 - 2.0 * c), 0.18);
   vec2 v = vQ - 0.5; c *= 1.0 - dot(v, v) * 0.35;
   o = vec4(c, 1.0);
 }`;
