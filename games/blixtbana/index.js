@@ -262,7 +262,7 @@ function start(api) {
       el('h3', { text: 'Styrning' }),
       el('div', { class: 'chips' }, ...[[0, 'Knappar'], [1, 'En hand']].map(([k, t]) => el('button', { type: 'button', class: 'chip' + (k === ctl ? ' on' : ''), 'data-bl': 'ctl', 'data-v': String(k), 'aria-pressed': String(k === ctl), text: t })),
         el('button', { type: 'button', class: 'chip' + (flip ? ' on' : ''), 'data-bl': 'flip', 'aria-pressed': String(!!flip), text: '⇄ Vänd sidorna' })),
-      el('p', { class: 'muted small', text: ctl === 0 ? (flip ? '◀ ▶ till vänster, boost till höger.' : 'Boost till vänster, ◀ ▶ till höger.') : ctl === 1 ? (flip ? 'Allt i vänstra hörnet – för vänster tumme.' : 'Allt i högra hörnet – för höger tumme.') : 'Håll på vänster eller höger halva, båda samtidigt = boost.' }),
+      el('p', { class: 'muted small', text: ctl === 0 ? (flip ? 'Boost till vänster, ◀ ▶ till höger.' : '◀ ▶ till vänster, boost till höger.') : ctl === 1 ? (flip ? 'Allt i högra hörnet – för höger tumme.' : 'Allt i vänstra hörnet – för vänster tumme.') : 'Håll på vänster eller höger halva, båda samtidigt = boost.' }),
       el('h3', { text: 'Bana' }),
       el('div', { class: 'chips' }, ...B.TRACKS.map((tr, i) => el('button', { type: 'button', class: 'chip' + (i === trackI ? ' on' : ''), 'data-bl': 'track', 'data-i': String(i), 'aria-pressed': String(i === trackI), text: tr.name }))),
       el('p', { class: 'muted small', text: B.TRACKS[trackI].text }),
@@ -296,8 +296,8 @@ function start(api) {
   const padKeys = new Map(), pads = [steerPad, boostPad];
   root.insertBefore(steerPad, panel); root.insertBefore(boostPad, panel);
   function setCtl(c, f) {
-    // Knappar: förval ◀ ▶ till höger och BOOST till vänster (0.3.16, användaren); En hand: förval högra hörnet
-    ctl = c; flip = f; const steer = f ? 'left' : 'right', boost = f ? 'right' : 'left';
+    // Knappar: förval ◀ ▶ till vänster och BOOST till höger (0.3.24, användaren); En hand: förval vänstra hörnet
+    ctl = c; flip = f; const steer = f ? 'right' : 'left', boost = f ? 'left' : 'right';   // förval (0.3.24, användaren): ◀ ▶ till vänster, BOOST till höger
     steerPad.className = 'bl-pad steer ' + steer;
     boostPad.className = 'bl-pad boostk ' + (c === 1 ? steer + ' stack' : boost);
     for (const p of pads) p.hidden = c === 2; zoneL.hidden = zoneR.hidden = c !== 2; boostEl.hidden = c !== 2;   // med knappar visar boostknappen själv om den är redo
