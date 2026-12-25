@@ -21,12 +21,18 @@
   <link rel="modulepreload" href="help.js">
   <link rel="modulepreload" href="games/index.js">
   <link rel="modulepreload" href="views/menu.js">
+  <link rel="modulepreload" href="views/data.js">
+  <link rel="modulepreload" href="games/engine.js">
+  <link rel="modulepreload" href="games/stalfront/index.js">
+  <link rel="modulepreload" href="games/stalfront/sim.js">
+  <link rel="modulepreload" href="games/stalfront/models.js">
   <script defer blocking="render" src="boot-guard.js" data-prefix="gi"></script>
   <script defer blocking="render" src="i18n.js"></script>
   <script defer blocking="render" src="install.js" data-prefix="gi"></script>
   <script defer blocking="render" src="i18n-en.js"></script>
   <script defer blocking="render" src="version.js"></script>
   <script defer blocking="render" src="apps.js"></script>
+  <script defer blocking="render" src="backup.js"></script>
   <script type="module" blocking="render" src="app.js"></script>
 </head>
 <body>
@@ -58,8 +64,76 @@
     <button type="button" id="play" class="play" data-act="play">▶ Spela</button>
   </main>
 
+  <section id="game" class="game" hidden>
+    <canvas id="gl" aria-label="Spelplanen"></canvas>
+    <div id="game-root" class="game-root"></div>
+  </section>
+
   <dialog id="sheet" class="sheet" aria-label="Inställningar"></dialog>
   <dialog id="sheet2" class="sheet small" aria-label="Bekräfta"></dialog>
+  <dialog id="newcode-dialog" aria-labelledby="nk-title">
+    <form method="dialog">
+      <h2 id="nk-title">Byta kod?</h2>
+      <p class="muted">Backup-filer du redan har sparat går bara att öppna med den gamla koden. Spara en ny backup direkt efter bytet.</p>
+      <div class="dlg-actions">
+        <button type="submit" class="btn" value="cancel">Avbryt</button>
+        <button type="submit" class="btn danger" value="ok">Bara byt</button>
+        <button type="submit" class="btn primary" value="save">Byt och spara backup</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="pw-dialog" aria-labelledby="pw-title">
+    <form method="dialog" novalidate>
+      <h2 id="pw-title">Spara backup-fil</h2>
+      <p class="muted" id="pw-text"></p>
+      <input type="text" id="pw-user" name="username" autocomplete="username" value="Game ideas backup" readonly tabindex="-1" aria-hidden="true" class="sr-only">
+      <label class="field" id="pw-1-row"><span>Lösenord</span><input type="password" id="pw-1" name="password" maxlength="200" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <label class="field" id="pw-2-row"><span>Upprepa lösenord</span><input type="password" id="pw-2" name="confirm-password" maxlength="200" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <label class="check" id="pw-show-row"><input type="checkbox" id="pw-show" autocomplete="off"> Visa lösenord</label>
+      <div class="pw-preview-row"><p class="pw-preview" id="pw-preview" aria-hidden="true" hidden></p><button type="button" class="btn small" id="pw-copy" hidden>Kopiera</button></div>
+      <button type="button" class="btn small" id="pw-gen">Skapa slumpmässigt lösenord</button>
+      <p class="muted small" id="pw-note" role="status"></p>
+      <p class="muted small" id="pw-hint">Minst 16 tecken med stor och liten bokstav, siffra och specialtecken. Välj inte ett vanligt ord + årtal.</p>
+      <p class="muted" id="pw-warn"></p>
+      <p class="error small" id="pw-error" role="alert"></p>
+      <div class="dlg-actions">
+        <button type="button" class="btn" id="pw-cancel">Avbryt</button>
+        <button type="submit" class="btn primary" id="pw-ok">Spara krypterad</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="import-dialog" aria-labelledby="imp-title">
+    <form method="dialog">
+      <h2 id="imp-title">Ersätta rekorden?</h2>
+      <p id="imp-sum"></p>
+      <p class="muted">Rekord och inställningar på den här enheten ersätts. Du kan ångra direkt efteråt.</p>
+      <div class="dlg-actions">
+        <button type="submit" class="btn" value="cancel">Avbryt</button>
+        <button type="submit" class="btn primary" value="ok" id="imp-ok">Ersätt</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="backup-dialog" aria-labelledby="bk-title">
+    <form method="dialog">
+      <h2 id="bk-title">Dags för backup?</h2>
+      <p id="bk-sum"></p>
+      <p class="muted">Rekorden finns bara på den här enheten. Påminnelsen ändrar du under Inställningar → Data.</p>
+      <div class="dlg-actions">
+        <button type="submit" class="btn" value="later" id="bk-later">Inte nu</button>
+        <button type="submit" class="btn primary" value="save" id="bk-ok">Spara backup</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="cd-dialog" aria-labelledby="cd-title">
+    <form method="dialog">
+      <h2 id="cd-title">Radera all data?</h2>
+      <p>Rekord, inställningar och koden till backup-filerna tas bort från den här enheten. Spara en backup först om du vill ha kvar dem.</p>
+      <div class="dlg-actions">
+        <button type="submit" class="btn" value="cancel">Avbryt</button>
+        <button type="submit" class="btn danger" value="ok" id="cd-ok">Radera allt</button>
+      </div>
+    </form>
+  </dialog>
   <div id="snackbar" role="status" aria-live="polite" hidden><span id="snack-text"></span><button type="button" id="snack-action"></button></div>
 </body>
 </html>

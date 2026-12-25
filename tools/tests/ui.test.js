@@ -27,9 +27,45 @@ T.test('inställningar: öppna, stäng av scanlines, Bakåt stänger', async () 
   T.eq(self.GI.S.d.settings.crt, false); T.ok(!document.body.classList.contains('crt-on'), 'scanlines av');
   history.back(); await T.until(() => !q('#sheet').open, 'stängt med Bakåt');
 });
-T.test('radera all data: bekräftelse ovanpå arket', async () => {
+T.test('radera all data: frågar först', async () => {
   await click('[data-act=settings]'); await click('#sheet [data-act=wipeq]');
-  T.ok(q('#sheet2').open, 'bekräftelse');
-  await click('#sheet2 [data-act=close]'); T.ok(!q('#sheet2').open, 'avbrutet'); T.ok(q('#sheet').open, 'arket kvar');
+  T.ok(q('#cd-dialog').open, 'bekräftelse');
+  q('#cd-dialog').close('cancel'); await T.wait(100);
+  T.ok(q('#sheet').open, 'arket kvar');
   await click('#sheet [data-act=close]'); await T.until(() => !q('#sheet').open, 'stängt');
+});
+T.test('grafik: 60 bilder/s och hög upplösning sparas', async () => {
+  await click('[data-act=settings]');
+  await click('#sheet [data-act=fps][data-v="60"]'); await click('#sheet [data-act=res][data-v=high]');
+  const d = JSON.parse(localStorage.getItem('gi.data'));
+  T.eq(d.settings.fps, 60); T.eq(d.settings.res, 'high'); T.ok(!document.body.classList.contains('pixel'), 'inte pixlig');
+  await click('#sheet [data-act=res][data-v=low]'); T.ok(document.body.classList.contains('pixel'), 'pixlig');
+  await click('#sheet [data-act=close]'); await T.until(() => !q('#sheet').open, 'stängt');
+});
+T.test('Stålfront: genomgång, start, köp, paus med Bakåt, avsluta', async () => {
+  await click('#slots [data-i="0"]'); await click('#slots [data-i="0"]', 400);
+  T.eq(self.GI.S.phase, 'game'); T.ok(!q('#game').hidden, 'spelet syns');
+  T.ok(q('.sf-panel') && !q('.sf-panel').hidden, 'genomgången'); T.eq(self.GI.game.phase, 'brief');
+  await click('.sf-panel [data-sf=diff][data-v="0"]'); T.eq(JSON.parse(localStorage.getItem('gi.data')).opt.stalfront.diff, 0);
+  await click('.sf-panel [data-sf=go]', 300);
+  T.eq(self.GI.game.phase, 'play'); T.ok(q('.sf-panel').hidden, 'panelen borta');
+  const s = self.GI.game.state, n0 = s.ents.length; s.credits[0] = 100;
+  await click('.sf-buy[data-k=hover]'); T.eq(s.ents.length, n0 + 1, 'svävare köpt');
+  await click('.sf-morph'); T.eq(s.mech[0].mode, 'hover');
+  const t0 = s.t; await T.wait(400); T.ok(s.t > t0, 'tiden går');
+  history.back(); await T.until(() => q('#sheet').open, 'paus');
+  const t1 = s.t; await T.wait(300); T.eq(s.t, t1, 'pausat');
+  await click('#sheet [data-act=resume]'); await T.until(() => !q('#sheet').open, 'fortsätter');
+  await click('.sf-pause'); await T.until(() => q('#sheet').open, 'paus igen');
+  await click('#sheet [data-act=quit]', 300);
+  await T.until(() => self.GI.S.phase === 'menu', 'tillbaka i menyn'); T.ok(!self.GI.game, 'spelet stängt');
+});
+T.test('Stålfront: vinst sparas som rekord', async () => {
+  await click('[data-act=play]', 300); await click('.sf-panel [data-sf=go]', 300);
+  const s = self.GI.game.state, hq = s.ents.find((e) => e.kind === 'hq' && e.team === 1);
+  hq.hp = 1; s.shots.push({ x: hq.x, y: 1, z: hq.z, tid: hq.id, dmg: 50, team: 0, kind: 'mech' });
+  await T.until(() => self.GI.game.phase === 'end', 'slutrutan', 6000);
+  T.ok(/SEGER|VICTORY/.test(q('.sf-panel').textContent), 'seger');
+  T.eq(JSON.parse(localStorage.getItem('gi.data')).rec.stalfront.wins, 1);
+  await click('.sf-panel [data-sf=quit]', 300); await T.until(() => self.GI.S.phase === 'menu', 'menyn');
 });

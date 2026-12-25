@@ -1,12 +1,16 @@
 // Enhetstester (T-API) för store.js, games/index.js och render.js. Körs: node tools/node-unit.mjs tools/tests/unit.test.js
-import { validate, defaults } from '../../store.js';
+import { validate, defaults, addResult, exportText, importText } from '../../store.js';
+import * as G from '../../games/stalfront/sim.js';
+import { Mesh, model, toScreen, mul, perspective, lookAt } from '../../games/engine.js';
 import { GAMES, SLOTS, slots } from '../../games/index.js';
 import { VERTS, EDGES } from '../../render.js';
 
 T.test('store: trasigt eller okänt blir standardvärden', () => {
   T.eq(validate(null), defaults()); T.eq(validate('x'), defaults()); T.eq(validate([1]), defaults());
   const d = validate({ settings: { sound: false, crt: 'ja', evil: 1 }, sel: 999, other: true });
-  T.eq(d.settings, { sound: false, intro: true, crt: true, pixel: true });
+  T.eq(d.settings.sound, false); T.eq(d.settings.crt, true); T.eq(d.settings.fps, 30); T.eq(d.settings.res, 'low'); T.ok(!('evil' in d.settings));
+  T.eq(validate({ settings: { fps: 60, res: 'high' } }).settings.fps, 60); T.eq(validate({ settings: { fps: 45, res: 'x' } }).settings.fps, 30);
+  T.eq(validate({ settings: { pixel: false } }).settings.res, 'high', 'gamla Retropixlar av → hög');
   T.eq(d.sel, 99); T.ok(!('other' in d));
   T.eq(validate({ sel: -3 }).sel, 0); T.eq(validate({ sel: 2.6 }).sel, 3);
 });
@@ -17,3 +21,60 @@ T.test('spelen följer gränssnittet', () => {
   for (const g of GAMES) for (const k of ['id', 'name', 'genre', 'blurb', 'preview', 'start']) T.ok(k in g, g.id + ': ' + k);
 });
 T.test('ikosaedern: 12 hörn och 30 kanter', () => { T.eq(VERTS.length, 12); T.eq(EDGES.length, 30); });
+
+T.test('store: rekord och val per spel städas', () => {
+  const d = validate({ rec: { stalfront: { wins: 2.4, losses: -1, best: 'x' }, 'BAD id': { wins: 9 } }, opt: { stalfront: { diff: 7, evil: 'x' } } });
+  T.eq(d.rec, { stalfront: { wins: 2, losses: 0, best: 0 } }); T.eq(d.opt.stalfront.diff, 7); T.eq(d.opt.stalfront.evil, 0);
+  addResult(d, 'stalfront', { win: true, time: 400 }); addResult(d, 'stalfront', { win: true, time: 300 }); addResult(d, 'stalfront', { win: false, time: 100 });
+  T.eq(d.rec.stalfront, { wins: 4, losses: 1, best: 300 });
+  const r = importText(exportText(d, '2026-12-25')); T.eq(r.data.rec, d.rec); T.ok(importText('{"app":"x"}').error);
+});
+T.test('motorn: modeller och projektion', () => {
+  T.eq(new Mesh().box(0, 0, 0, 1, 1, 1, '#ff0000').count, 36);
+  const vp = mul(perspective(1, 1, 0.5, 100), lookAt([0, 10, 10], [0, 0, 0]));
+  T.eq(toScreen(vp, 0, 0, 0, 100, 100).map(Math.round), [50, 50]);
+  const m = model(1, 2, 3); T.eq([m[12], m[13], m[14]], [1, 2, 3]);
+});
+T.test('Stålfront: vägnätet når alla utposter och båda högkvarteren', () => {
+  for (let i = 0; i < G.NODES.length; i++) T.ok(G.route(0, i).len < Infinity, 'nod ' + i);
+  T.ok(G.buildings().length > 10, 'hus finns');
+});
+T.test('Stålfront: köp kostar krediter och har tak', () => {
+  const s = G.create(); s.credits[0] = 1000;
+  T.ok(G.buy(s, 0, 'tank')); T.eq(s.credits[0], 1000 - G.KINDS.tank.cost);
+  T.ok(!G.buy(s, 0, 'nej')); s.credits[1] = 0; T.ok(!G.buy(s, 1, 'hover'));
+  for (let i = 0; i < 20; i++) G.buy(s, 0, 'hover');
+  T.eq(s.ents.filter((e) => e.team === 0 && G.UNITS.includes(e.kind)).length, G.CONFIG.maxUnits);
+});
+T.test('Stålfront: gående robot tar en utpost, svävande gör det inte', () => {
+  const s = G.create({ ai: [false, false] }), p = s.posts[0], m = s.mech[0];
+  m.x = p.x; m.z = p.z; m.mode = 'hover';
+  for (let i = 0; i < 60; i++) G.step(s, 1 / 10, { mx: 0, mz: 0 });
+  T.eq(p.owner, -1); T.eq(p.c, 0);
+  m.mode = 'walk';
+  for (let i = 0; i < 60 && p.owner < 0; i++) G.step(s, 1 / 10, { mx: 0, mz: 0 });
+  T.eq(p.owner, 0, 'tagen'); T.eq(s.stats[0].caps, 1);
+});
+T.test('Stålfront: stridsvagnar kan inte skjuta flygare', () => {
+  const s = G.create({ ai: [false, false] }); s.credits = [999, 999];
+  G.buy(s, 0, 'tank'); G.buy(s, 1, 'flyer');
+  const t = s.ents.find((e) => e.kind === 'tank'), f = s.ents.find((e) => e.kind === 'flyer');
+  t.x = 20; t.z = 0; f.x = 21; f.z = 0; t.path = [2]; f.path = [2];
+  for (let i = 0; i < 30; i++) { G.step(s, 1 / 30, { mx: 0, mz: 0 }); f.x = 21; f.z = 0; t.x = 20; t.z = 0; }
+  T.eq(f.hp, f.max, 'flygaren oskadd'); T.ok(t.hp < t.max, 'stridsvagnen träffad');
+});
+T.test('Stålfront: förstört högkvarter avgör matchen; robot återuppstår', () => {
+  const s = G.create({ ai: [false, false] }), m = s.mech[1];
+  m.hp = 1; s.shots.push({ x: m.x, y: 1, z: m.z, tid: m.id, dmg: 99, team: 0 }); G.step(s, 1 / 30, {});
+  T.ok(m.dead > 0, 'död'); T.eq(s.stats[0].kills, 1);
+  for (let i = 0; i < 30 * (G.CONFIG.respawn + 0.5); i++) G.step(s, 1 / 30, {});
+  T.ok(!(m.dead > 0) && m.hp === m.max, 'tillbaka');
+  const hq = s.ents.find((e) => e.kind === 'hq' && e.team === 1); hq.hp = 1;
+  s.shots.push({ x: hq.x, y: 1, z: hq.z, tid: hq.id, dmg: 99, team: 0 }); G.step(s, 1 / 30, {});
+  T.eq(s.winner, 0);
+});
+T.test('Stålfront: datorn mot datorn tar slut inom 20 minuter', () => {
+  const s = G.create({ ai: [true, true], seed: 3 });
+  while (s.winner < 0 && s.t < 1200) { G.step(s, 1 / 20); s.events.length = 0; }
+  T.ok(s.winner >= 0, 'någon vann efter ' + Math.round(s.t) + ' s');
+});

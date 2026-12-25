@@ -5,9 +5,19 @@
 - Byt spel med pilarna ‹ ›, genom att svepa i rutan eller trycka på ett fack längst ner. Tryck på det valda facket igen eller ▶ Spela för att starta.
 - Rutan visar en demo av spelet. Tomma fack visar brus och "Kommer snart".
 
+## Stålfront
+- Du har en robot nere på kartan, fienden har en uppe. Förstör fiendens högkvarter för att vinna.
+- Dra med tummen var som helst på planen för att köra. Roboten skjuter själv på det som är närmast.
+- ⇄ växlar mellan gående (starkare, tar utposter) och svävande (dubbelt så snabb, svagare och tål mindre).
+- Stå på en utpost (den gående roboten) tills ringen är full. Utposter ger fler krediter och skjuter på fiender i närheten. Fiendens enheter kan ta tillbaka dem.
+- Köp enheter med knapparna längst ner. De åker själva längs vägarna mot närmaste utpost som inte är din och sedan mot fiendens högkvarter. Svävare (snabba, skjuter även på flygare) slår flygare, stridsvagnar slår svävare och flygare slår stridsvagnar (som inte kan skjuta uppåt).
+- Kartan uppe till höger visar utposterna och alla enheter. Står roboten vid ditt högkvarter lagas den. Förstörs den kommer den tillbaka efter 6 sekunder.
+- ❚❚ eller Bakåt pausar. Avslutar du räknas matchen inte. Välj Lätt, Normal eller Svår före matchen.
+
 ## Inställningar
-- Ljud, Intro vid start, Scanlines (ränder som på en gammal tv) och Retropixlar (grövre, äldre grafik som också sparar batteri).
-- Språk: svenska eller engelska.
+- Grafik: Bilder/s 30 (sparar batteri), 60 eller Obegränsad. Upplösning Låg (retro, som förr), Mellan eller Hög (skarpast, drar mest batteri). Scanlines ger ränder som på en gammal tv.
+- Ljud, Intro vid start och Språk (svenska eller engelska).
+- Rekord: vinster, förluster och snabbaste seger per spel.
 
 ## Data
-- Bara inställningarna sparas, på den här enheten. Inget skickas någonstans.
+- Rekord och inställningar sparas bara på den här enheten. Inget skickas någonstans. Backup-filen under Inställningar → Data krypteras med din kod.

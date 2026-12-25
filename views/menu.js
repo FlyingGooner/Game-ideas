@@ -1,8 +1,17 @@
-// views/menu.js – arken: Inställningar (utseende, ljud, språk, hjälp, data, Alla mina appar, Om) och Radera all data.
+// views/menu.js – arken: Inställningar (grafik, ljud, språk, rekord, hjälp, Data, Alla mina appar, Om), paus och Radera all data.
 import { S, el, btn } from '../ui.js';
-import { save, ownKeys } from '../store.js';
+import { save } from '../store.js';
 import { HELP } from '../help.js';
+import { dataCard } from './data.js';
+import { GAMES } from '../games/index.js';
 
+const chips = (label, act, cur, list) => el('div', { class: 'chips', role: 'group', 'aria-label': label }, el('span', { class: 'muted', text: label }),
+  list.map(([v, l]) => el('button', { type: 'button', class: 'chip' + (cur === v ? ' on' : ''), 'data-act': act, 'data-v': String(v), 'aria-pressed': String(cur === v), text: l })));
+const clock = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+function recordCard() {
+  const rows = GAMES.map((g) => { const r = S.d.rec[g.id]; return el('p', {}, el('b', { text: g.name }), el('span', { class: 'muted', text: r ? ` · vinster ${r.wins} · förluster ${r.losses}` + (r.best ? ` · snabbaste seger ${clock(r.best)}` : '') : ' · inte spelat än' })); });
+  return el('section', { class: 'card' }, el('h2', { text: 'Rekord' }), ...rows);
+}
 const sw = (act, on, label) => el('label', { class: 'check' }, el('input', { type: 'checkbox', role: 'switch', 'data-on': act, checked: on ? true : null }), el('span', { text: label }));
 
 function helpCard() {
@@ -15,28 +24,32 @@ function helpCard() {
 function settings() {
   const s = S.d.settings;
   return [el('h2', { class: 'sheet-title', text: 'Inställningar' }),
-    el('section', { class: 'card' }, el('h2', { text: 'Utseende och ljud' }),
-      sw('sound', s.sound, 'Ljud'), sw('intro', s.intro, 'Intro vid start'), sw('crt', s.crt, 'Scanlines (gammal tv)'), sw('pixel', s.pixel, 'Retropixlar'),
+    el('section', { class: 'card' }, el('h2', { text: 'Grafik' }),
+      chips('Bilder/s', 'fps', s.fps, [[30, '30'], [60, '60'], [0, 'Obegränsad']]),
+      chips('Upplösning', 'res', s.res, [['low', 'Låg (retro)'], ['mid', 'Mellan'], ['high', 'Hög']]),
+      el('p', { class: 'muted small', text: '30 bilder/s och Låg upplösning sparar mest batteri och ser ut som förr. Obegränsad = så snabbt skärmen hinner.' }),
+      sw('crt', s.crt, 'Scanlines (gammal tv)')),
+    el('section', { class: 'card' }, el('h2', { text: 'Ljud och start' }),
+      sw('sound', s.sound, 'Ljud'), sw('intro', s.intro, 'Intro vid start'),
       el('div', { class: 'row-btns' }, el('span', { text: 'Språk' }), btn('Svenska / English', 'lang', { class: 'btn small' }))),
+    recordCard(),
     helpCard(),
-    el('section', { class: 'card' }, el('h2', { text: 'Data' }),
-      el('p', { class: 'muted', text: 'Bara inställningarna sparas, på den här enheten. När spelen kommer sparas deras rekord här också, med krypterad backup-fil.' }),
-      btn('Radera all data', 'wipeq', { class: 'btn danger' })),
+    dataCard(),
     el('section', { class: 'card' }, el('h2', { text: 'Alla mina appar' }), self.appsRows ? self.appsRows('Game-ideas') : null),
     el('section', { class: 'card' }, el('h2', { text: 'Om' }), el('p', { class: 'muted', text: 'Game ideas ' + (self.APP_VERSION || '') + '. Flera egna spel på en skiva, med egen grafik som ritas i appen och ljud som skapas i koden. Ingen data lämnar enheten.' })),
     el('div', { class: 'dlg-actions' }, btn('Stäng', 'close', { class: 'btn primary' }))];
 }
-function wipe() {
-  return [el('h2', { text: 'Radera all data?' }),
-    el('p', { text: 'Inställningarna och språkvalet tas bort från den här enheten.' }),
-    el('div', { class: 'dlg-actions' }, btn('Avbryt', 'close', { class: 'btn' }), btn('Radera allt', 'wipe', { class: 'btn danger' }))];
+function pause() {
+  return [el('h2', { class: 'sheet-title', text: 'Paus' }),
+    el('div', { class: 'row-btns col' }, btn('▶ Fortsätt', 'resume', { class: 'btn primary' }), btn('⚙ Inställningar', 'settings2', { class: 'btn' }), btn('Avsluta matchen', 'quit', { class: 'btn danger' })),
+    el('p', { class: 'muted small', text: 'Avslutar du räknas matchen inte.' })];
 }
-export function sheetBody(kind) { return kind === 'wipe' ? wipe() : settings(); }
+export function sheetBody(kind) { return kind === 'pause' ? pause() : settings(); }
 const flip = (k) => (t, api) => { S.d.settings[k] = t.checked; save(S.d); api.render(); };
 export const ACTS = {
-  sound: flip('sound'), intro: flip('intro'), crt: flip('crt'), pixel: flip('pixel'),
+  sound: flip('sound'), intro: flip('intro'), crt: flip('crt'),
+  fps: (t, api) => { S.d.settings.fps = Number(t.dataset.v); save(S.d); api.render(); },
+  res: (t, api) => { S.d.settings.res = t.dataset.v; save(S.d); api.render(); },
+  settings2: (t, api) => { S.sheet2 = { kind: 'settings' }; api.render(); },
   lang: () => { if (self.I18N && self.I18N.setLang) self.I18N.setLang(self.I18N.lang() === 'en' ? 'sv' : 'en'); },
-  wipeq: (t, api) => { S.sheet2 = { kind: 'wipe' }; api.render(); },
-  // Radera all data: alla gi.-nycklar (inställningar, språket) och inget annat.
-  wipe: () => { for (const k of ownKeys()) try { localStorage.removeItem(k); } catch { /* blockerad */ } location.replace(location.pathname); },
 };

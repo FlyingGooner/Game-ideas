@@ -1,7 +1,7 @@
 # Game ideas – spec
 
 ## Idé
-En app med flera egna spel, där huvudmenyn är navet – som en egen demoskiva: ett kort intro, en titelskärm och en meny där man bläddrar mellan spelen, ser en demo i en ruta och startar. Alla spel ska ha samma design (användaren 2026-12-25). Inga spel är klara än; menyn visar tomma fack.
+En app med flera egna spel, där huvudmenyn är navet – som en egen demoskiva: ett kort intro, en titelskärm och en meny där man bläddrar mellan spelen, ser en demo i en ruta och startar. Alla spel ska ha samma design (användaren 2026-12-25). Spelas i stående läge. Första spelet: Stålfront.
 
 ## Intro och titel
 - Introt (ca 2,4 s, `drawIntro` i `render.js`): punkter flyger ihop till en ikosaeder i trådmodell, kanterna tänds, det blixtrar. Sedan titelskärmen med loggan GAME IDEAS och "Tryck för att starta" som blinkar.
@@ -14,15 +14,28 @@ En app med flera egna spel, där huvudmenyn är navet – som en egen demoskiva:
 - Valt fack sparas (`sel`).
 
 ## Stil (gemensam för alla spel)
-- Egen retro-3D-stil i nivå med konsolerna kring 1996–2000: lågpolygon, trådmodeller och plana ytor med glöd, hörn avrundade till hela pixlar, låg upplösning som skalas upp (Retropixlar), 30 bilder/s, valfria scanlines. Inget kopieras från riktiga konsoler eller spel (namn, logotyper, ljud, grafik, menyer).
-- Allt ritas i koden (Canvas 2D nu; WebGL utan bibliotek när ett spel behöver fyllda 3D-ytor), ljud med Web Audio.
+- PS1-nivå (användaren 2026-12-25): lågpolygon med plana ytor och ett solljus, dimma, hörn som avrundas till den låga upplösningen (darrar lite), 15-bitars färger med rastrering. Egen stil; inget kopieras från riktiga konsoler eller spel (namn, logotyper, ljud, grafik, menyer).
+- Den gemensamma motorn `games/engine.js` (WebGL 1, inga bibliotek): `Mesh` (box, cyl, disc, quad), `createRenderer(canvas)` → `upload`, `frame`, `draw` (tint, unlit, alpha), `model()`, `toScreen()`. Alla spel ritar med den. Menyn ritas med Canvas 2D.
+- Grafikinställningar (användaren): Bilder/s 30 (förval) / 60 / Obegränsad; Upplösning Låg (0,5 × CSS-pixlar, pixlig, förval) / Mellan (1×) / Hög (telefonens punkter, högst 2×); Scanlines.
+
+## Stålfront (första spelet, 0.2.0)
+Eget strategispel i samma genre som robot-/basstrategispel från slutet av 90-talet (användaren ville ha den sortens strategiläge; ingen story). Egen värld, egna namn och modeller.
+- Karta 52 × 96 (stående): ditt högkvarter nere (z = 40), fiendens uppe, fem utposter (mitten och fyra på sidorna), vägnät i tre filer, hus speglade (rättvist) och aldrig på vägarna. Stad på kaj med vatten runt, natt, upplysta fönster.
+- Roboten: styrspak (dra var som helst; tangentbord WASD/pilar), skjuter själv på närmaste fiende inom 8. Gående (4,3 m/s, starkare, tar utposter) eller svävande (9 m/s, svagare, tar 25 % mer skada) med ⇄ (mellanslag). Lagas vid eget HQ, återuppstår efter 6 s.
+- Utposter: lagens närvaro inom 4 m (gående robot 1, markenheter 0,5, högst 1,5) flyttar ägandet; neutral vid 0, tagen vid ±1. Egna utposter ger krediter och skjuter.
+- Enheter (köps vid HQ, högst 12): Svävare 20 (snabb, luftvärn), Stridsvagn 35 (stark, kan inte skjuta flygare), Flygare 45 (flyger fritt, tar inte utposter). De går längs vägarna till närmaste utpost som inte är lagets (stannar tills den är tagen) och sedan till fiendens HQ.
+- Krediter: 40 från start, 1,2/s + 0,9/s per utpost, 6 per förstörd enhet, 20 för roboten. HQ 1100 hp med eget torn.
+- Datorn: köper motdrag (mot många stridsvagnar flygare osv.), roboten tar närmaste utpost, slåss när den har övertag, drar sig hem när den är skadad. Svårighet ändrar datorns inkomst (0,75 / 1 / 1,3) och hur ofta den tänker. Dator mot dator tar 5–10 min (`tools/tests/unit.test.js`).
+- Demo i menyn: datorn mot datorn, kameran följer något som händer.
+- Paus: ❚❚, Bakåt eller när appen göms. Slut: Seger/Förlust med tid, utposter, köpta enheter och förstörda fiender; rekord i `rec.stalfront`.
 
 ## Ett spel
 En ES-modul i `games/` som läggs till i `GAMES` (`games/index.js`), `ASSETS` i `sw.js` och här:
 - `id`, `name`, `genre`, `blurb`, `color` (fackets färg)
 - `preview(ctx, w, h, t)` – demon i menyns ruta (gärna spelet självt med en autopilot)
-- `start(api)` → `{ step(dt), draw(ctx, w, h, t), down/move/up(x, y), stop() }`. Spelet som pågår är ett lager (`S.game` i `nav.js`): Bakåt pausar/går till menyn.
-- Rekord per spel i `gi.data` (`validate()` och `docs/DATA.md`), och då kortet Data med krypterad backup (U5).
+- `preview(ctx, w, h, t, {canvas})` får WebGL-ytan för att rita demon och kopiera in den i rutan.
+- `start(api)` → `{ step(dt), draw(w, h, t, scale), stop() }`. api: `root` (spelets DOM), `canvas` (WebGL), `sfx(namn, vol)`, `unlock`, `tr`, `pause`, `exit`, `record({win, time})`, `best()`, `opt(k, förval)`/`setOpt(k, v)`. Spelet som pågår är ett lager (`S.game` i `nav.js`): Bakåt pausar, Avsluta i pausrutan går till menyn.
+- Exporteras med namn (`export const X = {…}`), inte `export default` (single-HTML-bygget klarar bara namngivna importer).
 
 ## Data
 Se `docs/DATA.md`.

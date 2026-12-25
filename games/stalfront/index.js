@@ -1,0 +1,271 @@
+// games/stalfront/index.js – Stålfront: eget strategispel i stående läge. Ta utposter med din robot, köp enheter och
+// förstör fiendens högkvarter. Simuleringen finns i sim.js, modellerna i models.js, 3D-motorn i games/engine.js.
+import { createRenderer, model, toScreen } from '../engine.js';
+import * as G from './sim.js';
+import { buildModels, TEAM } from './models.js';
+import { el } from '../../ui.js';
+
+const RGB = TEAM.map((c) => [parseInt(c.main.slice(1, 3), 16) / 255, parseInt(c.main.slice(3, 5), 16) / 255, parseInt(c.main.slice(5, 7), 16) / 255]);
+const NEUTRAL = [0.75, 0.75, 0.7], FOG = [0.09, 0.08, 0.17];
+const NAME = { hover: 'Svävare', tank: 'Stridsvagn', flyer: 'Flygare' };
+const ICON = { hover: '◆', tank: '■', flyer: '▲' };
+const DIFF = ['Lätt', 'Normal', 'Svår'];
+
+let R = null, M = null, BLDS = null;
+function ensure(canvas) {
+  if (R === null) { try { R = createRenderer(canvas) || false; } catch { R = false; } if (R) { BLDS = G.buildings(); M = buildModels(R, BLDS); } }
+  return R;
+}
+
+/* ---------- Effekter och ritning (delas av demon och spelet) ---------- */
+function newView() { return { parts: [], anim: new Map(), cam: null, flash: 0 }; }
+function effects(v, s) {
+  for (const e of s.events) {
+    if (e.k === 'boom') { const n = e.kind === 'hq' ? 40 : e.kind === 'mech' ? 24 : 12; for (let i = 0; i < n; i++) v.parts.push(spark(e, e.kind === 'hq' ? 9 : 6, i % 3 ? [1, 0.6, 0.15] : [1, 0.95, 0.6], 0.35 + Math.random() * 0.3)); }
+    else if (e.k === 'hit') for (let i = 0; i < 2; i++) v.parts.push(spark(e, 3, [1, 0.85, 0.4], 0.15));
+    else if (e.k === 'cap' || e.k === 'morph') for (let i = 0; i < 10; i++) v.parts.push(spark(e, 3, e.team >= 0 ? RGB[e.team] : NEUTRAL, 0.18, 0.4));
+  }
+}
+function spark(e, sp, col, size, up = 1) {
+  const a = Math.random() * Math.PI * 2, f = Math.random() * sp;
+  return { x: e.x, y: (e.y || 0) + 0.8, z: e.z, vx: Math.cos(a) * f, vy: (2 + Math.random() * sp) * up, vz: Math.sin(a) * f, life: 0.6 + Math.random() * 0.5, size, col };
+}
+function stepView(v, s, dt) {
+  for (const p of v.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vy -= 14 * dt; if (p.y < 0.1) { p.y = 0.1; p.vy *= -0.4; p.vx *= 0.7; p.vz *= 0.7; } p.life -= dt; }
+  v.parts = v.parts.filter((p) => p.life > 0).slice(-300);
+  for (const e of s.ents) {   // gångcykel efter hur långt roboten gått
+    if (e.kind !== 'mech') continue;
+    const a = v.anim.get(e.id) || { ph: 0, x: e.x, z: e.z }; a.ph += Math.hypot(e.x - a.x, e.z - a.z) * 1.6; a.x = e.x; a.z = e.z; v.anim.set(e.id, a);
+  }
+}
+function drawWorld(v, s, w, h, t) {
+  const vp = R.frame(w, h, v.cam, FOG, [40, 85]);
+  R.draw(M.ground, model());
+  R.draw(M.lights, model(), { unlit: true });
+  const shadows = [];
+  // utposter: lock och ring i ägarens färg, blinkar när de tas
+  for (const p of s.posts) {
+    const col = p.owner >= 0 ? RGB[p.owner] : p.c > 0.02 ? mix(NEUTRAL, RGB[0], p.c) : p.c < -0.02 ? mix(NEUTRAL, RGB[1], -p.c) : NEUTRAL;
+    R.draw(M.cap, model(p.x, 2.3 + Math.sin(t * 2 + p.x) * 0.08, p.z, t * 0.8), { tint: [...col, 1], unlit: true });
+    R.draw(M.ring, model(p.x, 0, p.z, t * 0.3), { tint: [...col, 1], unlit: true, alpha: p.contested ? 0.4 + 0.4 * Math.abs(Math.sin(t * 8)) : 0.55 });
+  }
+  for (const e of s.ents) {
+    if (e.dead > 0) continue;
+    const tm = e.team, hit = e.hit > 0 ? { tint: [1, 1, 1, 0.7] } : {};
+    if (e.kind === 'hq') { R.draw(M.hq[tm], model(e.x, 0, e.z, 0), hit); continue; }
+    if (e.kind === 'mech') {
+      const morph = e.morph > 0 ? 1 - Math.abs(e.morph / 0.35 - 0.5) * 2 : 0, sq = [1 + morph * 0.3, 1 - morph * 0.5, 1 + morph * 0.3];
+      if (e.mode === 'walk') {
+        const a = v.anim.get(e.id), sw = e.moving ? Math.sin(a ? a.ph : 0) * 0.55 : 0, bob = e.moving ? Math.abs(Math.cos(a ? a.ph : 0)) * 0.08 : 0;
+        const c = Math.cos(e.ry), sn = Math.sin(e.ry);
+        for (const sd of [-1, 1]) R.draw(M.leg[tm], model(e.x + c * 0.45 * sd, 1.45 + bob, e.z - sn * 0.45 * sd, e.ry, sq, sw * sd), hit);
+        R.draw(M.torso[tm], model(e.x, 1.4 + bob, e.z, e.aim ?? e.ry, sq), hit);
+      } else R.draw(M.hoverMech[tm], model(e.x, 0.35 + Math.sin(t * 6) * 0.08, e.z, e.ry, sq), hit);
+      shadows.push([e.x, e.z, 1.3]);
+    } else if (e.kind === 'tank') {
+      R.draw(M.tankHull[tm], model(e.x, 0, e.z, e.ry), hit);
+      R.draw(M.tankTurret[tm], model(e.x, 0.8, e.z, e.aim ?? e.ry), hit);
+      shadows.push([e.x, e.z, 1.2]);
+    } else if (e.kind === 'hover') { R.draw(M.hover[tm], model(e.x, 0.15 + Math.sin(t * 7 + e.id) * 0.06, e.z, e.ry), hit); shadows.push([e.x, e.z, 0.9]); }
+    else if (e.kind === 'flyer') { R.draw(M.flyer[tm], model(e.x, e.y + Math.sin(t * 3 + e.id) * 0.2, e.z, e.ry, 1, 0), hit); shadows.push([e.x, e.z, 0.8]); }
+  }
+  for (const sh of s.shots) R.draw(M.cube, model(sh.x, sh.y, sh.z, 0, sh.kind === 'tank' ? 0.35 : 0.22), { tint: [...mix(RGB[sh.team], [1, 1, 1], 0.55), 1], unlit: true });
+  for (const p of v.parts) R.draw(M.cube, model(p.x, p.y, p.z, p.life * 5, p.size * Math.min(1, p.life * 2.5)), { tint: [...p.col, 1], unlit: true });
+  for (const [x, z, r] of shadows) R.draw(M.shadow, model(x, 0, z, 0, r), { alpha: 0.35 });
+  return vp;
+}
+const mix = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k);
+function follow(v, x, z, dt, back = 17, up = 27) {
+  const tx = x, tz = z - 3;
+  if (!v.cam) v.cam = { tgt: [tx, 0, tz], eye: [tx, up, tz + back], fov: 0.95 };
+  const k = Math.min(1, dt * 5), T = v.cam.tgt;
+  T[0] += (tx - T[0]) * k; T[2] += (tz - T[2]) * k;
+  v.cam.eye = [T[0], up, T[2] + back];
+}
+
+/* ---------- Demon i menyns ruta: datorn mot datorn ---------- */
+let demo = null;
+function preview(ctx, w, h, t, api) {
+  if (!ensure(api.canvas)) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h); return; }
+  if (!demo || (demo.s.winner >= 0 && t - demo.end > 3)) demo = { s: G.create({ ai: [true, true], seed: (Math.random() * 1e9) >>> 0 }), v: newView(), last: t, focus: null, ft: 0, end: 0 };
+  const d = demo, dt = Math.min(0.1, t - d.last); d.last = t;
+  for (let i = 0; i < 2; i++) { d.s.events.length = 0; G.step(d.s, dt * 0.9); effects(d.v, d.s); }
+  if (d.s.winner >= 0 && !d.end) d.end = t;
+  stepView(d.v, d.s, dt);
+  // kameran följer något som händer och byter var sjätte sekund
+  d.ft -= dt;
+  if (d.ft <= 0 || !d.s.ents.includes(d.focus)) { const list = d.s.ents.filter((e) => e.kind !== 'hq' && !(e.dead > 0)); d.focus = list[Math.floor(Math.random() * list.length)] || d.s.mech[0]; d.ft = 6; }
+  follow(d.v, d.focus.x, d.focus.z + 3, dt * 0.5, 15, 20);
+  drawWorld(d.v, d.s, w, h, t);
+  ctx.drawImage(R.canvas, 0, 0, w, h);
+}
+
+/* ---------- Spelet ---------- */
+function start(api) {
+  const root = api.root, canvas = api.canvas;
+  if (!ensure(canvas)) { root.replaceChildren(el('div', { class: 'sf-panel' }, el('h2', { text: 'Kan inte visa 3D' }), el('p', { text: 'Den här webbläsaren har inte WebGL, som spelet behöver.' }), el('button', { type: 'button', class: 'btn primary', 'data-sf': 'quit', text: 'Till menyn' }))); bindQuit(); return { step() {}, draw() {}, stop() {} }; }
+  let s = null, v = newView(), phase = 'brief', diff = api.opt('diff', 1), msgT = 0, alarmT = 0, joy = null, keys = new Set(), lastShot = 0, endShown = false;
+  const ov = el('canvas', { class: 'sf-ov' }), mini = el('canvas', { class: 'sf-mini', width: 104, height: 188, 'aria-hidden': 'true' });
+  const credits = el('b', { 'data-no-tr': '', text: '0' }), bars = [el('i'), el('i')], msg = el('div', { class: 'sf-msg', role: 'status', 'aria-live': 'polite' });
+  const buyBtns = G.UNITS.map((k) => el('button', { type: 'button', class: 'sf-buy', 'data-sf': 'buy', 'data-k': k },
+    el('span', { class: 'sf-ico', 'data-no-tr': '', text: ICON[k] }), el('span', { text: NAME[k] }), el('b', { 'data-no-tr': '', text: '◆' + G.KINDS[k].cost })));
+  const morph = el('button', { type: 'button', class: 'sf-morph', 'data-sf': 'morph', 'aria-label': 'Förvandla' }, el('span', { 'data-no-tr': '', text: '⇄' }), el('small', { text: 'Sväv' }));
+  const panel = el('div', { class: 'sf-panel' });
+  root.replaceChildren(ov,
+    el('div', { class: 'sf-top' }, el('button', { type: 'button', class: 'sf-pause', 'data-sf': 'pause', 'aria-label': 'Paus' }, '❚❚'),
+      el('span', { class: 'sf-cred' }, el('span', { 'data-no-tr': '', text: '◆ ' }), credits),
+      el('div', { class: 'sf-bars' }, el('span', { class: 'sf-bar foe' }, el('small', { text: 'Fienden' }), el('span', { class: 'track' }, bars[1])), el('span', { class: 'sf-bar me' }, el('small', { text: 'Du' }), el('span', { class: 'track' }, bars[0])))),
+    mini, msg, morph, el('div', { class: 'sf-bottom' }, ...buyBtns), panel);
+  const say = (text, cls = '') => { msg.replaceChildren(el('span', { class: cls, text })); msg.classList.remove('show'); void msg.offsetWidth; msg.classList.add('show'); msgT = 2.6; };
+
+  function briefing() {
+    phase = 'brief';
+    const best = api.best() || {};
+    panel.hidden = false;
+    panel.replaceChildren(...[el('h2', { class: 'sf-logo', text: 'STÅLFRONT' }),
+      el('ul', { class: 'sf-rules' },
+        el('li', { text: 'Dra med tummen för att köra roboten. Den skjuter själv.' }),
+        el('li', { text: '⇄ växlar mellan gående (tar utposter, starkare) och svävande (snabb).' }),
+        el('li', { text: 'Stå på en utpost för att ta den. Utposter ger krediter och skjuter på fienden.' }),
+        el('li', { text: 'Köp enheter längst ner: svävare slår flygare, stridsvagnar slår svävare, flygare slår stridsvagnar.' }),
+        el('li', { text: 'Förstör fiendens högkvarter uppe på kartan för att vinna.' })),
+      el('div', { class: 'chips', role: 'group', 'aria-label': 'Svårighet' }, DIFF.map((d, i) => el('button', { type: 'button', class: 'chip' + (i === diff ? ' on' : ''), 'data-sf': 'diff', 'data-v': i, 'aria-pressed': String(i === diff), text: d }))),
+      best.wins || best.losses ? el('p', { class: 'muted small', text: `Vinster ${best.wins || 0} · förluster ${best.losses || 0}` + (best.best ? ` · snabbaste seger ${clock(best.best)}` : '') }) : null,
+      el('div', { class: 'dlg-actions' }, el('button', { type: 'button', class: 'btn', 'data-sf': 'quit', text: 'Till menyn' }), el('button', { type: 'button', class: 'btn primary', 'data-sf': 'go', text: '▶ Starta' }))].filter(Boolean));
+    if (!s) { s = G.create({ diff, seed: (Math.random() * 1e9) >>> 0 }); v = newView(); }
+  }
+  function go() { s = G.create({ diff, seed: (Math.random() * 1e9) >>> 0 }); v = newView(); phase = 'play'; endShown = false; panel.hidden = true; api.sfx('start'); say('Ta utposterna!'); }
+  function end() {
+    endShown = true; phase = 'end';
+    const win = s.winner === 0, st = s.stats[0];
+    api.record({ win, time: Math.round(s.t), diff });
+    api.sfx(win ? 'win' : 'lose');
+    panel.hidden = false;
+    panel.replaceChildren(el('h2', { class: 'sf-logo ' + (win ? 'good' : 'bad'), text: win ? 'SEGER' : 'FÖRLUST' }),
+      el('div', { class: 'sf-stats' }, stat('Tid', clock(s.t)), stat('Utposter tagna', String(st.caps)), stat('Enheter köpta', String(st.built)), stat('Fiender förstörda', String(st.kills))),
+      el('p', { class: 'muted small', text: 'Svårighet: ' + DIFF[diff] }),
+      el('div', { class: 'dlg-actions' }, el('button', { type: 'button', class: 'btn', 'data-sf': 'quit', text: 'Till menyn' }), el('button', { type: 'button', class: 'btn primary', 'data-sf': 'go', text: 'Spela igen' })));
+  }
+  const stat = (l, val) => el('div', { class: 'stat' }, el('b', { 'data-no-tr': '', text: val }), el('span', { class: 'muted small', text: l }));
+
+  /* --- knappar --- */
+  function onClick(e) {
+    const b = e.target.closest('[data-sf]'); if (!b || !root.contains(b)) return;
+    e.preventDefault(); api.unlock();
+    const a = b.dataset.sf;
+    if (a === 'buy' && phase === 'play') { if (G.buy(s, 0, b.dataset.k)) api.sfx('buy'); else { api.sfx('deny'); say(s.credits[0] < G.KINDS[b.dataset.k].cost ? 'För få krediter' : 'Max antal enheter'); } }
+    else if (a === 'morph' && phase === 'play') { if (G.transform(s, 0)) api.sfx('morph'); }
+    else if (a === 'pause') api.pause();
+    else if (a === 'diff') { diff = Number(b.dataset.v); api.setOpt('diff', diff); briefing(); }
+    else if (a === 'go') go();
+    else if (a === 'quit') api.exit();
+  }
+  function bindQuit() { root.addEventListener('click', (e) => { if (e.target.closest('[data-sf=quit]')) api.exit(); }); }
+  root.addEventListener('click', onClick);
+  /* --- styrspaken: tryck var som helst på planen, dra åt hållet du vill köra --- */
+  ov.addEventListener('pointerdown', (e) => { if (phase !== 'play' || joy) return; api.unlock(); joy = { id: e.pointerId, x: e.offsetX, y: e.offsetY, dx: 0, dy: 0 }; try { ov.setPointerCapture(e.pointerId); } catch { /* syntetisk */ } });
+  ov.addEventListener('pointermove', (e) => { if (!joy || e.pointerId !== joy.id) return; joy.dx = e.offsetX - joy.x; joy.dy = e.offsetY - joy.y; });
+  const lift = (e) => { if (joy && e.pointerId === joy.id) joy = null; };
+  ov.addEventListener('pointerup', lift); ov.addEventListener('pointercancel', lift);
+  const kd = (e) => {
+    if (document.querySelector('dialog[open]')) return;
+    keys.add(e.key.toLowerCase());
+    if (phase !== 'play') return;
+    if (e.key === ' ') { e.preventDefault(); if (G.transform(s, 0)) api.sfx('morph'); }
+    const i = ['1', '2', '3'].indexOf(e.key); if (i >= 0 && G.buy(s, 0, G.UNITS[i])) api.sfx('buy');
+  };
+  const ku = (e) => keys.delete(e.key.toLowerCase());
+  addEventListener('keydown', kd); addEventListener('keyup', ku);
+  function input() {
+    let mx = 0, mz = 0;
+    if (joy) { const l = Math.hypot(joy.dx, joy.dy); if (l > 8) { const k = Math.min(1, l / 55); mx = joy.dx / l * k; mz = joy.dy / l * k; } }
+    if (keys.has('a') || keys.has('arrowleft')) mx -= 1; if (keys.has('d') || keys.has('arrowright')) mx += 1;
+    if (keys.has('w') || keys.has('arrowup')) mz -= 1; if (keys.has('s') || keys.has('arrowdown')) mz += 1;
+    return { mx, mz };
+  }
+  /* --- ljud och meddelanden från händelserna --- */
+  function react(t) {
+    const me = s.mech[0];
+    for (const e of s.events) {
+      const near = Math.hypot(e.x - me.x, e.z - me.z) < 22;
+      if (e.k === 'shot' && near && t - lastShot > 0.07) { lastShot = t; api.sfx(e.kind === 'tank' || e.kind === 'hq' ? 'cannon' : 'zap', e.team === 0 ? 1 : 0.7); }
+      else if (e.k === 'boom' && (near || e.kind === 'hq')) api.sfx(e.kind === 'mech' || e.kind === 'hq' ? 'bigboom' : 'boom');
+      else if (e.k === 'cap') { api.sfx(e.team === 0 ? 'cap' : 'lost'); say(e.team === 0 ? 'Utpost tagen!' : 'Fienden tog en utpost', e.team === 0 ? 'good' : 'bad'); }
+      else if (e.k === 'lostpost' && e.team === 0) say('Utpost förlorad', 'bad');
+      else if (e.k === 'boom' && e.kind === 'mech') say(e.team === 0 ? 'Roboten förstörd – tillbaka om 6 s' : 'Fiendens robot förstörd!', e.team === 0 ? 'bad' : 'good');
+      else if (e.k === 'respawn' && e.team === 0) say('Roboten är tillbaka');
+      else if (e.k === 'hit' && e.kind === 'hq' && e.team === 0 && t - alarmT > 10) { alarmT = t; api.sfx('alarm'); say('Ditt högkvarter anfalls!', 'bad'); }
+    }
+  }
+  /* --- toppraden, knapparna och kartan --- */
+  function hud() {
+    credits.textContent = String(Math.floor(s.credits[0]));
+    for (const tm of [0, 1]) { const h = s.ents.find((e) => e.kind === 'hq' && e.team === tm); bars[tm].style.width = Math.max(0, (h ? h.hp / h.max : 0) * 100) + '%'; }
+    for (const b of buyBtns) b.classList.toggle('poor', s.credits[0] < G.KINDS[b.dataset.k].cost);
+    const m = s.mech[0];
+    morph.classList.toggle('hover', m.mode === 'hover'); morph.lastChild.textContent = m.mode === 'walk' ? 'Sväv' : 'Gå';
+    const c = mini.getContext('2d'), W = mini.width, H = mini.height, sx = W / (G.MAP.hw * 2), sz = H / (G.MAP.hh * 2), X = (x) => (x + G.MAP.hw) * sx, Z = (z) => (z + G.MAP.hh) * sz;
+    c.fillStyle = 'rgba(8,10,28,.85)'; c.fillRect(0, 0, W, H);
+    c.strokeStyle = 'rgba(160,170,210,.35)'; c.lineWidth = 3; c.beginPath();
+    for (const [i, j] of G.ROADS) { c.moveTo(X(G.NODES[i].x), Z(G.NODES[i].z)); c.lineTo(X(G.NODES[j].x), Z(G.NODES[j].z)); } c.stroke();
+    const css = (rgb) => `rgb(${rgb.map((x) => Math.round(x * 255)).join(',')})`;
+    for (const p of s.posts) { c.fillStyle = css(p.owner >= 0 ? RGB[p.owner] : NEUTRAL); c.beginPath(); c.arc(X(p.x), Z(p.z), 5, 0, 7); c.fill(); }
+    for (const e of s.ents) {
+      if (e.dead > 0) continue; c.fillStyle = css(RGB[e.team]);
+      const r = e.kind === 'hq' ? 7 : e.kind === 'mech' ? 4 : 2; c.fillRect(X(e.x) - r, Z(e.z) - r, r * 2, r * 2);
+      if (e.kind === 'mech' && e.team === 0) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(X(e.x) - r - 1, Z(e.z) - r - 1, r * 2 + 2, r * 2 + 2); }
+    }
+  }
+  // Mätare ovanför enheter, ringen som visar hur långt en utpost tagits, styrspaken.
+  function overlay(vp, w, h, t) {
+    const dpr = Math.min(2, self.devicePixelRatio || 1);
+    if (ov.width !== Math.round(w * dpr)) { ov.width = Math.round(w * dpr); ov.height = Math.round(h * dpr); }
+    const c = ov.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    for (const e of s.ents) {
+      if (e.dead > 0 || (e.hp >= e.max && e.kind !== 'mech')) continue;
+      const p = toScreen(vp, e.x, (e.y || 0) + (e.kind === 'hq' ? 6.5 : e.kind === 'mech' ? 3.4 : 2), e.z, w, h); if (!p) continue;
+      const bw = e.kind === 'hq' ? 60 : e.kind === 'mech' ? 40 : 24;
+      c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(p[0] - bw / 2 - 1, p[1] - 1, bw + 2, 6);
+      c.fillStyle = e.team === 0 ? '#6fb0ff' : '#ff7a6b'; c.fillRect(p[0] - bw / 2, p[1], bw * Math.max(0, e.hp / e.max), 4);
+    }
+    for (const p of s.posts) {
+      if (Math.abs(p.c) < 0.01 || Math.abs(p.c) >= 1) continue;
+      const q = toScreen(vp, p.x, 3.6, p.z, w, h); if (!q) continue;
+      c.lineWidth = 4; c.strokeStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.arc(q[0], q[1], 14, 0, 7); c.stroke();
+      c.strokeStyle = p.c > 0 ? '#6fb0ff' : '#ff7a6b'; c.beginPath(); c.arc(q[0], q[1], 14, -Math.PI / 2, -Math.PI / 2 + Math.abs(p.c) * Math.PI * 2); c.stroke();
+    }
+    const me = s.mech[0];
+    if (me.dead > 0) { c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(0, h * 0.42, w, 44); c.fillStyle = '#fff'; c.font = '800 18px system-ui'; c.textAlign = 'center'; c.fillText(api.tr('Tillbaka om') + ' ' + Math.ceil(me.dead) + ' s', w / 2, h * 0.42 + 28); }
+    if (joy) {
+      c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.arc(joy.x, joy.y, 55, 0, 7); c.stroke();
+      const l = Math.hypot(joy.dx, joy.dy), k = l > 55 ? 55 / l : 1; c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.arc(joy.x + joy.dx * k, joy.y + joy.dy * k, 22, 0, 7); c.fill();
+    }
+  }
+  briefing();
+  let simT = 0;
+  return {
+    step(dt) {
+      if (phase === 'play') {
+        s.events.length = 0; G.step(s, dt, input()); effects(v, s); react(simT += dt);
+        if (s.winner >= 0 && !endShown) setTimeout(() => { if (!endShown) end(); }, 1800);
+      } else if (phase === 'end') { s.events.length = 0; G.step(s, dt); effects(v, s); }
+      stepView(v, s, dt);
+      if (msgT > 0 && (msgT -= dt) <= 0) msg.classList.remove('show');
+      const m = s.mech[0], at = m.dead > 0 ? G.HQ[0] : m;
+      follow(v, at.x, at.z, dt);
+    },
+    draw(w, h, t, px) {
+      const vp = drawWorld(v, s, Math.max(1, Math.round(w * px)), Math.max(1, Math.round(h * px)), t);
+      overlay(vp, w, h, t); hud();
+    },
+    stop() { removeEventListener('keydown', kd); removeEventListener('keyup', ku); root.removeEventListener('click', onClick); },
+    get state() { return s; }, get phase() { return phase; },
+  };
+}
+const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+
+export const STALFRONT = {
+  id: 'stalfront', name: 'Stålfront', genre: 'Strategi · robot', color: '#ff8a3d',
+  blurb: 'Kör din robot, ta utposter, köp enheter och förstör fiendens högkvarter.',
+  preview, start,
+};

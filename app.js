@@ -1,23 +1,25 @@
 // app.js – Game ideas: introt, titelskärmen, huvudmenyn med facken, arken, Bakåt och start.
 // Huvudmenyn är som en egen demoskiva: välj ett fack, se en demo i rutan och tryck Spela. Spelen finns i games/.
-import { save } from './store.js';
+import { save, addResult } from './store.js';
 import { S, el, btn, snackbar } from './ui.js';
 import { topLayer, layerDepth, closeTop } from './nav.js';
 import { SFX, unlock } from './sound.js';
 import { slots } from './games/index.js';
 import { drawBg, drawIntro, drawTitle, drawStatic } from './render.js';
 import { sheetBody, ACTS as MENU_ACTS } from './views/menu.js';
+import { initData, maybeAskBackup, ACTS as DATA_ACTS } from './views/data.js';
 
 const CONFIG = {
-  fps: 30,            // som gamla konsoler; sparar batteri
-  pixel: 0.5,         // retropixlar: bakgrunden ritas i halv upplösning och skalas upp
+  // upplösning: andel av skärmens CSS-pixlar (Låg = retro som PS1; Hög = telefonens alla punkter, högst 2×)
+  res: { low: 0.5, mid: 1, high: 2 },
   swipe: 40,          // px i sidled för att byta fack med ett svep
   colors: ['#36d6e7', '#ff5fa2', '#ffd23f', '#7cf29a', '#9d7bff', '#ff8a3d'],   // tomma fack får färgerna i tur och ordning
 };
 
 const $ = (id) => document.getElementById(id);
-const bg = $('bg'), bctx = bg.getContext('2d'), pv = $('preview'), pctx = pv.getContext('2d');
-let t0 = performance.now(), introT0 = 0;
+const bg = $('bg'), bctx = bg.getContext('2d'), pv = $('preview'), pctx = pv.getContext('2d'), gl = $('gl');
+let t0 = performance.now(), introT0 = 0, inst = null;
+const scale = () => Math.min(CONFIG.res[S.d.settings.res] || 0.5, Math.min(2, self.devicePixelRatio || 1));
 
 /* ---------- Facken ---------- */
 const all = () => slots();
@@ -32,8 +34,8 @@ function menu() {
   document.documentElement.style.setProperty('--accent', c);
   $('soon').hidden = !!g; $('demo-tag').hidden = !g;
   $('info').replaceChildren(g
-    ? el('div', {}, el('p', { class: 'genre', text: g.genre }), el('h2', { 'data-no-tr': '', text: g.name }), el('p', { text: g.blurb }))
-    : el('div', {}, el('p', { class: 'genre', 'data-no-tr': '', text: 'Fack ' + String(i + 1).padStart(2, '0') }), el('h2', { text: 'Tomt fack' }), el('p', { text: 'Här kommer ett nytt spel.' })));
+    ? el('div', {}, el('p', { class: 'genre', text: g.genre }), el('h2', { text: g.name }), el('p', { text: g.blurb }))
+    : el('div', {}, el('p', { class: 'genre', text: 'Fack ' + String(i + 1).padStart(2, '0') }), el('h2', { text: 'Tomt fack' }), el('p', { text: 'Här kommer ett nytt spel.' })));
   $('slots').replaceChildren(...list.map((s, k) => el('button', { type: 'button', role: 'option', class: 'slot' + (s ? '' : ' empty') + (k === i ? ' on' : ''), 'data-act': 'slot', 'data-i': k,
     'aria-selected': String(k === i), 'aria-label': s ? s.name : 'Tomt fack ' + (k + 1), 'data-c': colorOf(k) },
   el('b', { 'data-no-tr': '', text: String(k + 1).padStart(2, '0') }), el('span', { text: s ? s.genre : '—' }))));
@@ -49,14 +51,35 @@ function play() {
     return;
   }
   if (S.d.settings.sound) SFX.select();
-  // Spelen startas här när de finns (se docs/SPEC.md "Ett spel").
+  S.game = { id: g.id }; startGame(g); render();
 }
+/* ---------- Spelet som pågår (lagret S.game) ---------- */
+// Spelet får ett api: sin rot i DOM, WebGL-ytan, ljud, paus, avsluta, rekord och egna val (t.ex. svårighet).
+function api(g) {
+  return {
+    root: $('game-root'), canvas: gl,
+    sfx: (name, v) => { if (S.d.settings.sound && SFX[name]) SFX[name](v); },
+    unlock, tr: (x) => (self.I18N && self.I18N.tr ? self.I18N.tr(x) : x),
+    pause: () => { if (!S.sheet) { S.sheet = { kind: 'pause' }; render(); } },
+    exit: () => { if (S.game) { S.sheet = null; S.sheet2 = null; S.game = null; render(); } },
+    record: (r) => { addResult(S.d, g.id, r); save(S.d); },
+    best: () => S.d.rec[g.id] || null,
+    opt: (k, d) => ((S.d.opt[g.id] || {})[k] ?? d),
+    setOpt: (k, v) => { (S.d.opt[g.id] || (S.d.opt[g.id] = {}))[k] = v; save(S.d); },
+  };
+}
+function startGame(g) {
+  show('game');
+  try { inst = g.start(api(g)); } catch (e) { inst = null; S.game = null; show('menu'); snackbar('Spelet kunde inte starta: ' + String((e && e.message) || e).slice(0, 120), null, null, 8000); }
+}
+function stopGame() { if (inst) { try { inst.stop(); } catch { /* stängs ändå */ } inst = null; } $('game-root').replaceChildren(); show('menu'); }
 
 /* ---------- Faser: intro → titel → meny ---------- */
 function show(phase) {
   S.phase = phase;
   $('title').hidden = phase !== 'title';
   $('menu').hidden = phase !== 'menu';
+  $('game').hidden = phase !== 'game';
   if (phase === 'menu') menu();
 }
 function toMenu(fromTap) {
@@ -68,6 +91,7 @@ function toMenu(fromTap) {
 addEventListener('pointerdown', (e) => { if ((S.phase === 'intro' || S.phase === 'title') && !document.querySelector('dialog[open]') && !e.target.closest('.lang-dialog')) toMenu(true); });
 addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]')) return;
+  if (S.phase === 'game') return;
   if (S.phase !== 'menu') { if (e.key === 'Enter' || e.key === ' ') toMenu(true); return; }
   if (e.key === 'ArrowLeft') select(S.d.sel - 1); else if (e.key === 'ArrowRight') select(S.d.sel + 1); else if (e.key === 'Enter') play();
 });
@@ -82,21 +106,31 @@ $('screen').addEventListener('pointerup', (e) => {
 });
 $('screen').addEventListener('pointercancel', () => { sw = null; });
 
-/* ---------- Slingan (30 bilder/s, inget när appen är dold) ---------- */
-let lastFrame = 0;
+/* ---------- Slingan (30, 60 eller obegränsat bilder/s enligt inställningen; inget när appen är dold) ---------- */
+let lastFrame = 0, lastStep = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  if (document.hidden || now - lastFrame < 1000 / CONFIG.fps - 2) return;
+  const fps = S.d.settings.fps;
+  if (document.hidden || (fps && now - lastFrame < 1000 / fps - 2)) return;
   lastFrame = now;
   const t = (now - t0) / 1000, w = bg.width, h = bg.height;
+  if (S.phase === 'game') {
+    const dt = Math.min(0.1, (now - (lastStep || now)) / 1000); lastStep = now;
+    if (!inst) return;
+    const r = $('game').getBoundingClientRect();
+    if (topLayer(S) === 'game') inst.step(dt);
+    if (topLayer(S) === 'game' || !S.paintedPause) { inst.draw(r.width, r.height, t, scale()); S.paintedPause = topLayer(S) !== 'game'; }
+    return;
+  }
+  lastStep = 0;
   if (S.phase === 'intro') { if (drawIntro(bctx, w, h, (now - introT0) / 1000)) show('title'); return; }
   if (S.phase === 'title') { drawTitle(bctx, w, h, (now - introT0) / 1000); return; }
   drawBg(bctx, w, h, t, colorOf(S.d.sel));
   const g = all()[S.d.sel];
-  if (g && g.preview) g.preview(pctx, pv.width, pv.height, t); else drawStatic(pctx, pv.width, pv.height, t);
+  if (g && g.preview) g.preview(pctx, pv.width, pv.height, t, { canvas: gl }); else drawStatic(pctx, pv.width, pv.height, t);
 }
 function resize() {
-  const px = S.d.settings.pixel, dpr = Math.min(2, self.devicePixelRatio || 1), k = px ? CONFIG.pixel : dpr;
+  const px = S.d.settings.res === 'low', k = scale();
   bg.width = Math.max(1, Math.round(innerWidth * k)); bg.height = Math.max(1, Math.round(innerHeight * k));
   const r = pv.getBoundingClientRect();
   pv.width = Math.max(1, Math.round((r.width || 320) * k)); pv.height = Math.max(1, Math.round((r.height || 240) * k));
@@ -105,7 +139,7 @@ function resize() {
 addEventListener('resize', resize);
 function look() {   // scanlines och pixlar enligt inställningarna
   document.body.classList.toggle('crt-on', S.d.settings.crt);
-  document.body.classList.toggle('pixel', S.d.settings.pixel);
+  document.body.classList.toggle('pixel', S.d.settings.res === 'low');
   resize();
 }
 
@@ -121,7 +155,11 @@ for (const id of ['sheet', 'sheet2']) {
   d.addEventListener('cancel', (ev) => { ev.preventDefault(); back(); });
   d.addEventListener('click', (ev) => { if (ev.target === d) back(); });
 }
-function render() { sheets(); if (S.phase === 'menu') menu(); look(); syncHistory(); }
+function render() {
+  if (!S.game && inst) stopGame();
+  if (topLayer(S) === 'game') S.paintedPause = false;
+  sheets(); if (S.phase === 'menu') menu(); look(); syncHistory();
+}
 
 /* ---------- Bakåt: varje lager är ett steg i historiken ---------- */
 let histDepth = 0, ownNav = false;
@@ -134,6 +172,8 @@ function syncHistory() {
 addEventListener('popstate', (e) => {
   const target = (e.state && e.state.depth) || 0;
   if (ownNav) { ownNav = false; histDepth = target; syncHistory(); return; }
+  // Bakåt mitt i en match pausar i stället för att avsluta (Avsluta finns i pausrutan).
+  if (topLayer(S) === 'game' && target < layerDepth(S)) { S.sheet = { kind: 'pause' }; histDepth = target; render(); return; }
   while (layerDepth(S) > target && closeTop(S));
   histDepth = layerDepth(S);
   render();
@@ -149,7 +189,9 @@ const ACTS = {
   next: () => { unlock(); select(S.d.sel + 1); },
   slot: (t) => { unlock(); const i = Number(t.dataset.i); if (i === S.d.sel) play(); else select(i); },
   play: () => { unlock(); play(); },
-  ...MENU_ACTS,
+  resume: () => back(),
+  quit: () => { S.sheet = null; S.sheet2 = null; S.game = null; render(); },
+  ...MENU_ACTS, ...DATA_ACTS,
 };
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-act]'); if (!t) return;
@@ -164,6 +206,7 @@ const ctxApi = { render, save: () => save(S.d) };
 /* ---------- Start ---------- */
 function start() {
   $('version').textContent = self.APP_VERSION || '';
+  initData({ render, persist: () => save(S.d), onImported: () => { render(); } });
   look();
   history.replaceState({ gi: 1, depth: 0 }, '');
   introT0 = performance.now();
@@ -171,9 +214,14 @@ function start() {
   resize();   // rutan har fått sin storlek när menyn visas
   requestAnimationFrame(frame);
   if (self.I18N && self.I18N.ask) self.I18N.ask();
+  setTimeout(maybeAskBackup, 5000);
   registerSW();
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(S.d); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  save(S.d);
+  if (topLayer(S) === 'game') { S.sheet = { kind: 'pause' }; render(); }   // dold mitt i en match: paus
+});
 // Service workern registreras via en Trusted Types-policy som bara släpper igenom sw.js (STANDARD 3).
 function registerSW() {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
@@ -193,4 +241,4 @@ try { start(); } catch (e) {
   $('info').replaceChildren(el('h2', { text: 'Något gick fel' }), el('p', { text: String((e && e.message) || e).slice(0, 200) }), btn('Ladda om', 'reload', { class: 'btn' }));
 }
 // testkrokar (bara läsning) för UI-testerna
-self.GI = { S, slots: all };
+self.GI = { S, slots: all, get game() { return inst; } };

@@ -2,9 +2,12 @@
 
 Allt sparas i `localStorage` på enheten:
 - `gi.data` – JSON, läses alltid via `validate()` i `store.js`:
-  - `settings`: `sound`, `intro`, `crt`, `pixel` (bool)
+  - `settings`: `sound`, `intro`, `crt` (bool), `fps` (30 | 60 | 0 = obegränsad), `res` (`low` | `mid` | `high`; gamla `pixel: false` blir `high`), `backup` { `last`, `asked` (ÅÅÅÅ-MM-DD eller null), `remind` (`week`|`month`|`off`) }
   - `sel`: valt fack (heltal 0–99)
+  - `rec`: per spel-id (`[a-z0-9-]`, högst 30) { `wins`, `losses`, `best` (snabbaste seger i s, 0 = ingen) }
+  - `opt`: per spel-id, spelets egna val som små heltal 0–9 (Stålfront: `diff` 0–2)
+- `gi.pwd` – koden till backup-filerna (skapas av appen).
 - `gi.lang` – valt språk. `gi.install` – installationsradens läge (`install.js`).
 - `sessionStorage` `gi.bootfix` – bara startskyddets flagga.
 
-Ingen backup än: bara inställningar. När spelen får rekord läggs kortet Data med krypterad backup-fil till (U5, som Free kick buddy).
+Backup-fil (U5): kuvertet `{ app: "game-ideas", format: 1, exported, data }`, krypterat av `backup.js`. Högst 200 000 tecken. Matcher som pågår sparas inte.
