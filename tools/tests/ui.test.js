@@ -102,8 +102,8 @@ T.test('Stålfront: vinst sparas som rekord', async () => {
 T.test('Blixtbana: start, knappar, vänd sidorna, mål och rekord', async () => {
   await click('#slots [data-i="1"]'); await click('#slots [data-i="1"]', 400);
   T.eq(self.GI.S.phase, 'game'); T.ok(q('.bl-panel') && !q('.bl-panel').hidden, 'panelen'); T.eq(self.GI.game.phase, 'brief');
-  await click('.bl-panel [data-bl=ctl][data-v="0"]'); T.ok(q('.bl-pad.steer').classList.contains('left'), '◀ ▶ till vänster');
-  await click('.bl-panel [data-bl=flip]'); T.ok(q('.bl-pad.steer').classList.contains('right') && q('.bl-pad.boostk').classList.contains('left'), 'vända sidor');
+  await click('.bl-panel [data-bl=ctl][data-v="0"]'); T.ok(q('.bl-pad.steer').classList.contains('right') && q('.bl-pad.boostk').classList.contains('left'), 'förval: ◀ ▶ höger, boost vänster');
+  await click('.bl-panel [data-bl=flip]'); T.ok(q('.bl-pad.steer').classList.contains('left') && q('.bl-pad.boostk').classList.contains('right'), 'vända sidor');
   T.eq(JSON.parse(localStorage.getItem('gi.data')).opt.blixtbana.flip, 1, 'sparat');
   await click('.bl-panel [data-bl=go]'); T.eq(self.GI.game.phase, 'race'); T.ok(q('.bl-panel').hidden, 'panelen borta');
   await T.until(() => self.GI.game.race.t > 3.3, 'nedräkningen', 6000);
