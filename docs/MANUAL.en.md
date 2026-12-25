@@ -27,7 +27,7 @@
 
 ## Tech lab
 
-The rightmost slot is a tech demo: a foot soldier in armour walks through a medieval village and never stops. The City scene shows a person walking through a big city with high-rises, taxis and steam from the manholes; in High and Mobile max the city is reflected in the wet asphalt. The buttons at the bottom are grouped: Scene, Time of day (Day/Night), Graphics level and Resolution (the share of the screen's pixels that is drawn – Auto follows the graphics level). Hide removes them. The top left shows frames per second, ms per frame and 1 % lows. Drag with one finger to turn the camera, pinch with two to zoom. The higher the level, the more people, cars, lights and details – and in daylight the low autumn sun glints on his breastplate. **Run benchmark** measures every scene and level (about 2 minutes) and shows what the phone manages at 30 or 60 fps.
+The rightmost slot is a tech demo: a foot soldier in armour walks through a medieval village and never stops. The City scene shows a person walking through a big city with high-rises, taxis and steam from the manholes; choose Sun, Sunset, Overcast or Night, and in the 8th and 9th generations the city is reflected in the wet asphalt. The buttons at the bottom are grouped: Scene, Time of day, Console generation and Resolution (the share of the screen's pixels that is drawn – Auto follows the generation). Hide removes them. The top left shows frames per second, ms per frame and 1 % lows. Drag with one finger to turn the camera, pinch with two to zoom. The higher the level, the more people, cars, lights and details – and in daylight the low autumn sun glints on his breastplate. **Run benchmark** measures every scene and level (about 2 minutes) and shows what the phone manages at 30 or 60 fps, and the highest console generation it handles at 60 fps – for example whether it can run 8th-generation graphics (like PS4).
 
 Frames per second can also be shown in the games: Settings → Graphics → Show fps.
 
@@ -40,7 +40,7 @@ Every track has a high bridge overlooking the city and a tunnel.
 - Five tracks in the city of Neo-Tuna, one per district: Raven Spire, Canal Corridor, Power Ring, Forge Core and Shadow Bazaar. Your best lap is saved per track. The computer drivers get better the more races you win.
 
 ## Settings
-- Graphics level: **Retro** (PS1 style, lightest), **Classic** (PS2 style, default), **HD** (full resolution), **High** (WebGL 2: soft shadows, wet reflective streets, anti-aliasing without blur – made for a Tensor G1 at 30 fps) and **Mobile max** (the most a phone handles: bigger shadow map, 24 lights, full-resolution reflections – made for a Snapdragon 8 Gen 5 at 60 fps). Frames per second (30, 60 or Unlimited) can be chosen freely at every level. Only the chosen level is described in Settings.
+- Console generation: the levels match console generations – **5th gen** (like PS1, lightest), **6th gen** (like PS2, default), **7th gen** (like PS3: HD, smooth high-resolution textures, shadows), **8th gen** (like PS4, WebGL 2: physically based materials, soft shadows, reflections, anti-aliasing without blur) and **9th gen** (like PS5: bigger shadow map, 24 lights, full-resolution reflections). Frames per second (30, 60 or Unlimited) can be chosen freely at every level. Only the chosen level is described in Settings.
 - Sound, Music in the games, Intro at start and Language (Swedish or English).
 - Records: wins, losses and fastest win per game.
 

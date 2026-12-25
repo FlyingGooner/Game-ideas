@@ -13,8 +13,9 @@ import { ensureCity, drawCity } from './metro.js';
 
 const SOLDAT = { preview: null }, STAD = { preview: null };
 const SCENES = [['Byn', SOLDAT], ['Storstaden', STAD], ['Neo-Tuna', BLIXTBANA], ['Stålfront', STALFRONT]];
+const TODS = [[0, 'Sol'], [1, 'Solnedgång'], [3, 'Mulet'], [2, 'Natt']];   // Storstaden: tid på dygnet och väder (0.3.31)
 const RES = [[0, 'Auto'], [0.5, '50 %'], [0.75, '75 %'], [1, '100 %']];
-const NAME = { gen5: 'Retro', gen6: 'Klassisk', gen7: 'HD', gen8: 'Hög', gen9: 'Mobil max' };
+const NAME = { gen5: '5:e gen (PS1)', gen6: '6:e gen (PS2)', gen7: '7:e gen (PS3)', gen8: '8:e gen (PS4)', gen9: '9:e gen (PS5)' };
 const WARM = 2, SECS = 6;
 const gens = () => ['gen5', 'gen6', 'gen7', ...(hasWebGL2() ? ['gen8', 'gen9'] : [])];
 const NOCTX = { fillRect() {}, drawImage() {}, set fillStyle(x) { void x; } };   // i helskärm ritar scenen direkt på spelets canvas
@@ -39,7 +40,7 @@ function preview(ctx, w, h, t, api) {
 function start(api) {
   const root = api.root, keep = gfx.gen;
   ensureS(api.canvas);
-  let night = api.opt('night', 0) === 1, resK = api.opt('res', 0) / 100, d0 = 0, cam = { yaw: 0.35, pitch: 0.08, dist: 3.4 }, camH = null, lastT = 0;
+  let tod = api.opt('tod', api.opt('night', 0) === 1 ? 2 : 0), resK = api.opt('res', 0) / 100, d0 = 0, cam = { yaw: 0.35, pitch: 0.08, dist: 3.4 }, camH = null, lastT = 0;
   let scene = Math.min(SCENES.length - 1, api.opt('scene', 0)), gen = gens().includes(keep) ? keep : 'gen6', times = [], tPrev = 0, hudT = 0, run = null, results = null, size = [0, 0];
   const touch = el('div', { class: 'td-touch' }), hud = el('div', { class: 'td-hud', 'data-no-tr': '' }), panel = el('div', { class: 'td-bar' }), res = el('div', { class: 'bl-panel td-res' });
   res.hidden = true; root.replaceChildren(touch, hud, panel, res);
@@ -51,8 +52,8 @@ function start(api) {
     if (barOff) { panel.replaceChildren(el('button', { type: 'button', class: 'chip td-show', 'data-td': 'show', text: 'Visa inställningar' })); panel.hidden = !!run; return; }
     panel.replaceChildren(
       grp('Scen', ...SCENES.map(([n], i) => chip('scene', i, n, i === scene))),
-      ...(scene <= 1 ? [grp('Tid på dygnet', chip('night', night ? 0 : 1, night ? 'Natt' : 'Dag', true))] : []),
-      grp('Grafiknivå', ...gens().map((g) => chip('gen', g, NAME[g], g === gen))),
+      ...(scene <= 1 ? [grp('Tid på dygnet', ...(scene === 0 ? [[0, 'Dag'], [2, 'Natt']] : TODS).map(([k, l]) => chip('tod', k, l, scene === 0 ? (k === 2) === (tod === 2) : k === tod)))] : []),
+      grp('Konsolgeneration', ...gens().map((g) => chip('gen', g, NAME[g], g === gen))),
       grp('Upplösning (andel av skärmens pixlar)', ...RES.map(([k, l]) => chip('res', k, l, k === resK))),
       grp('Mer', el('button', { type: 'button', class: 'chip td-run', 'data-td': 'bench', text: 'Kör benchmark' }), el('button', { type: 'button', class: 'chip', 'data-td': 'hide', text: 'Dölj' }), el('button', { type: 'button', class: 'chip', 'data-td': 'exit', text: 'Till menyn' })));
     panel.hidden = !!run;
@@ -60,17 +61,19 @@ function start(api) {
   function showRes() {
     const best = api.opt('score', 0), score = Math.round(results.reduce((a, r) => a + r.avg, 0) / results.length * 10);
     if (score > best) api.setOpt('score', Math.min(1e6, score));
-    const txt = results.map((r) => `${r.scene} · ${NAME[r.gen]}: ${r.avg.toFixed(1)} fps, 1 % ${r.low.toFixed(1)} fps, ${r.w}×${r.h} → ${api.tr(verdict(r.low))}`).join('\n');
+    const okAll = (g) => results.filter((r) => r.gen === g).every((r) => r.low >= 55), top60 = gens().filter(okAll).pop();
+    const txt = (top60 ? `60 fps: ${NAME[top60]}\n` : '') + results.map((r) => `${r.scene} · ${NAME[r.gen]}: ${r.avg.toFixed(1)} fps, 1 % ${r.low.toFixed(1)} fps, ${r.w}×${r.h} → ${api.tr(verdict(r.low))}`).join('\n');
     res.replaceChildren(
       el('h2', { text: 'Resultat' }),
       el('p', {}, el('span', { text: 'Poäng' }), el('b', { 'data-no-tr': '', text: `: ${score}` }), el('span', { class: 'muted', 'data-no-tr': '', text: best ? `  (${api.tr('bäst')} ${Math.max(best, score)})` : '' })),
+      el('p', {}, el('span', { text: 'Högsta generation i 60 bilder/s' }), el('b', { 'data-no-tr': '', text: ': ' + (top60 ? api.tr(NAME[top60]) : '–') })),
       el('p', { class: 'muted small', text: 'Medel bilder/s, 1 % sämsta och vad nivån räcker till på den här telefonen. Inget skickas någonstans.' }),
       ...results.map((r) => el('p', { class: 'td-row' }, el('b', { 'data-no-tr': '', text: `${r.scene.split(' · ').map((x) => api.tr(x)).join(' · ')} · ${api.tr(NAME[r.gen])}` }), el('span', { 'data-no-tr': '', text: ` ${r.avg.toFixed(1)} fps · 1 % ${r.low.toFixed(1)} · ${r.w}×${r.h} · ` }), el('span', { class: r.low >= 27 ? 'td-ok' : 'td-bad', text: verdict(r.low) }))),
       el('p', { class: 'muted small', 'data-no-tr': '', text: navigator.userAgent.slice(0, 160) }),
       el('div', { class: 'row' }, el('button', { type: 'button', class: 'chip', 'data-td': 'copy', text: 'Kopiera resultat' }), el('button', { type: 'button', class: 'chip on', 'data-td': 'close', text: 'Stäng' })));
     res.dataset.txt = txt; res.hidden = false;
   }
-  function setGen(g) { gen = g; gfx.gen = g; api.resize && api.resize(); times = []; }
+  function setGen(g) { gen = g; gfx.gen = g; document.body.classList.toggle('td-nocrt', g !== 'gen5' && g !== 'gen6'); api.resize && api.resize(); times = []; }
   function benchNext() {
     const list = gens(), n = list.length;
     if (run.i >= SCENES.length * n) { api.uncap(false); results = run.out; run = null; setGen(run0.gen); scene = run0.scene; bar(); showRes(); return; }
@@ -82,7 +85,7 @@ function start(api) {
     if (a === 'exit') api.exit();
     else if (a === 'scene') { scene = Number(b.dataset.v); api.setOpt('scene', scene); times = []; bar(); }
     else if (a === 'gen') { setGen(b.dataset.v); bar(); }
-    else if (a === 'night') { night = !night; api.setOpt('night', night ? 1 : 0); times = []; bar(); }
+    else if (a === 'tod') { tod = Number(b.dataset.v); api.setOpt('tod', tod); times = []; bar(); }
     else if (a === 'res') { resK = Number(b.dataset.v); api.setOpt('res', Math.round(resK * 100)); times = []; bar(); }
     else if (a === 'bench') { run0 = { gen, scene }; cam = { yaw: 0.35, pitch: 0.08, dist: 3.4 }; run = { i: 0, out: [], id: Date.now() % 1e6 }; res.hidden = true; api.uncap(true); benchNext(); bar(); }
     else if (a === 'close') res.hidden = true;
@@ -114,18 +117,18 @@ function start(api) {
       if (scene === 0) {
         const bd = run ? (t - run.t0) * 1.45 : d0, H = walkAt(bd).h;   // benchmark: alltid samma sträcka
         camH = camH == null ? H : camH + Math.atan2(Math.sin(H - camH), Math.cos(H - camH)) * Math.min(1, dt * 2.5);
-        drawSoldier(W, H0(), { d: bd, t, night, cam, camH });
+        drawSoldier(W, H0(), { d: bd, t, night: tod === 2, cam, camH });
       } else if (scene === 1) {
-        if (ensureCity(api.canvas)) drawCity(W, H0(), { d: run ? (t - run.t0) * 1.45 : d0, t, night, cam });
+        if (ensureCity(api.canvas)) drawCity(W, H0(), { d: run ? (t - run.t0) * 1.45 : d0, t, tod, cam });
       } else SCENES[scene][1].preview(NOCTX, W, H0(), t, { canvas: api.canvas, bench: run ? run.id * 10 + run.i : 0 });
-      if (run && t - run.t0 >= WARM + SECS) { const s = stats(run.times); run.out.push({ scene: SCENES[scene][0] + (scene <= 1 ? (night ? ' · natt' : ' · dag') : ''), gen, avg: s.avg, low: s.low, w: W, h: Hh }); run.i++; benchNext(); }
+      if (run && t - run.t0 >= WARM + SECS) { const s = stats(run.times); run.out.push({ scene: SCENES[scene][0] + (scene <= 1 ? ' · ' + (scene === 0 ? (tod === 2 ? 'natt' : 'dag') : TODS.find(([k]) => k === tod)[1].toLowerCase()) : ''), gen, avg: s.avg, low: s.low, w: W, h: Hh }); run.i++; benchNext(); }
       if (now - hudT > 250) {
         hudT = now; const s = stats(times.slice(-90));
         hud.textContent = (run ? `BENCHMARK ${run.i + 1}/${SCENES.length * gens().length} · ${Math.max(0, Math.ceil(WARM + SECS - (t - run.t0)))} s\n` : '')
           + `${s.avg.toFixed(0)} fps · ${s.ms.toFixed(1)} ms · 1 % ${s.low.toFixed(0)} fps\n${api.tr(NAME[gen])} · ${size[0]}×${size[1]} · ${SCENES[scene][0]}`;
       }
     },
-    stop() { api.uncap(false); gfx.gen = keep; api.resize && api.resize(); },
+    stop() { document.body.classList.remove('td-nocrt'); api.uncap(false); gfx.gen = keep; api.resize && api.resize(); },
   };
 }
 

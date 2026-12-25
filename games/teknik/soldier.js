@@ -234,7 +234,7 @@ function village(R, dl) {
   if (mill) { g.with(TEX.concrete, () => g.cyl(mill[0], 0, mill[1], 3.4, 10, '#d8d0c0', 12, 2.4)); g.cyl(mill[0], 10, mill[1], 2.6, 2.4, '#5a3a2a', 12, 0.3); }
   // himlen: dag och natt, och en ring av kullar, skog och en borg i fjärran (ritas vid kameran)
   const skyD = new Mesh(), skyN = new Mesh(), stars = new Mesh(), far = new Mesh();
-  skyDome(skyD, [[-30, '#9a9488'], [0, '#e8c890'], [18, '#b8b0a4'], [60, '#8a94a4'], [220, '#5a6a80']]);   // sen höstdag: gyllene horisont, blygrå himmel
+  skyDome(skyD, [[-30, '#8a8478'], [0, '#d8b480'], [18, '#a8a094'], [60, '#7a8698'], [220, '#4a5a74']]);   // sen höstdag: gyllene horisont, blygrå himmel
   for (let i = 0; i < [10, 18, 28, 40, 55][dl]; i++) { const a = r() * Math.PI * 2, d = 170 + r() * 50, x = Math.cos(a) * d, z = Math.sin(a) * d, y = 70 + r() * 60, sw = 30 + r() * 50; skyD.box(x, y, z, sw, 5 + r() * 8, sw * 0.6, pick(r, ['#8a8a90', '#7a7c84', '#9a989a']), '#b8b4b0', 0.8); }   // söndertrasat molntäcke
   skyDome(skyN, [[-30, '#05060c'], [0, '#141a2a'], [25, '#0a0e1e'], [90, '#04060e'], [220, '#020308']]);
   for (let i = 0; i < 300; i++) { const a = r() * Math.PI * 2, e = 0.12 + r() * 1.3, x = Math.cos(a) * Math.cos(e) * 250, y = Math.sin(e) * 250, z = Math.sin(a) * Math.cos(e) * 250, s = 0.4 + r() * 0.7; stars.box(x, y, z, s, s, s, r() < 0.2 ? '#a8c0ff' : '#ffffff'); }
@@ -253,9 +253,9 @@ function village(R, dl) {
 function soldier(R) {
   const thigh = new Mesh(), shin = new Mesh(), body = new Mesh(), plate = new Mesh(), head = new Mesh(), arm = new Mesh(), cape = new Mesh();
   const G = '#4a4a4c', HO = '#3e3a34', SK = '#c8946e', HR = '#3a2618', ST = '#a8acb4', LE = '#4a3020';   // mörkgrå gambeson, hamrat stål
-  thigh.box(0, -0.46, 0, 0.17, 0.48, 0.19, HO);
-  shin.box(0, -0.44, 0, 0.15, 0.46, 0.16, LE); shin.box(0, -0.48, 0.03, 0.17, 0.12, 0.28, '#2a1e16'); shin.with(TEX.metal, () => shin.box(0, -0.14, 0.07, 0.15, 0.12, 0.05, ST));   // läderstövel, knäskydd
-  body.box(0, 0.86, 0, 0.36, 0.26, 0.22, G); body.box(0, 1.08, 0, 0.38, 0.38, 0.22, G);   // vadderad vapenrock
+  thigh.ell(0, -0.48, 0, 0.08, 0.09, 0.48, HO, 12, 1.15);
+  shin.ell(0, -0.46, 0, 0.07, 0.075, 0.46, LE, 12, 1.12); shin.box(0, -0.48, 0.03, 0.17, 0.12, 0.28, '#2a1e16'); shin.with(TEX.metal, () => shin.box(0, -0.14, 0.07, 0.15, 0.12, 0.05, ST));   // läderstövel, knäskydd
+  body.ell(0, 0.82, 0, 0.18, 0.12, 0.62, G, 14, 1.12); body.ball(0, 1.42, 0, 0.215, 0.07, 0.13, G, 14);   // vadderad vapenrock med rundade axlar
   body.with(TEX.grate, () => body.box(0, 0.72, 0, 0.42, 0.3, 0.26, '#7a7c80', '#7a7c80', 1.05));   // ringbrynja nedtill
   body.box(0, 0.98, 0, 0.42, 0.07, 0.27, LE); body.box(0, 1.46, 0, 0.1, 0.08, 0.1, SK);   // bälte, hals
   body.with(TEX.metal, () => { body.box(-0.24, 0.45, -0.02, 0.05, 0.62, 0.08, '#2a2018'); body.box(-0.24, 1.0, -0.02, 0.2, 0.04, 0.05, '#c8a040'); body.box(-0.24, 1.04, -0.02, 0.04, 0.14, 0.04, '#3a2a1a'); });   // svärd i skidan, parerstång, kavel
@@ -263,20 +263,20 @@ function soldier(R) {
   body.box(0.12, 0.84, 0.15, 0.14, 0.14, 0.07, '#5a3a22'); body.cyl(-0.12, 0.72, -0.16, 0.07, 0.22, '#6a4a2a', 8);   // läderpung, träflaska
   for (let k = 0; k < 6; k++) body.box(-0.15 + k * 0.06, 0.88 + (k % 2) * 0.12, 0.112, 0.012, 0.08, 0.004, '#2a2a2a');   // grova stygn
   plate.with(TEX.metal, () => { plate.box(0, 0.95, 0, 0.42, 0.44, 0.27, ST, ST, 0.94); plate.box(0, 1.08, 0.14, 0.06, 0.28, 0.02, '#d8dce4'); for (const s of [-1, 1]) plate.box(s * 0.25, 1.36, 0, 0.18, 0.1, 0.22, ST); });   // bröstharnesk med mittrygg, axelskydd
-  arm.box(0, -0.32, 0, 0.11, 0.34, 0.12, G); arm.with(TEX.metal, () => arm.box(0, -0.62, 0, 0.11, 0.3, 0.12, ST)); arm.box(0, -0.72, 0, 0.1, 0.1, 0.1, LE);   // överarm, armskydd, handske
-  head.box(0, 1.5, 0, 0.19, 0.24, 0.21, SK); head.box(0, 1.72, -0.01, 0.21, 0.06, 0.23, HR); head.box(0, 1.5, -0.1, 0.21, 0.24, 0.05, HR);   // ansikte, hår till nacken
-  head.box(-0.045, 1.62, 0.106, 0.035, 0.02, 0.01, '#1a1410'); head.box(0.045, 1.62, 0.106, 0.035, 0.02, 0.01, '#1a1410'); head.box(0, 1.43, 0.1, 0.17, 0.1, 0.04, HR);   // ögon, skägg
-  for (const s of [-1, 1]) head.box(s * 0.1, 1.56, 0, 0.02, 0.06, 0.04, SK);
+  arm.ell(0, -0.34, 0, 0.055, 0.06, 0.34, G, 10, 1.15); arm.with(TEX.metal, () => arm.box(0, -0.62, 0, 0.11, 0.3, 0.12, ST)); arm.box(0, -0.72, 0, 0.1, 0.1, 0.1, LE);   // överarm, armskydd, handske
+  head.ball(0, 1.6, 0, 0.088, 0.115, 0.1, SK, 16); head.ball(0, 1.645, -0.018, 0.096, 0.09, 0.104, HR, 16); head.ell(0, 1.47, -0.06, 0.08, 0.05, 0.16, HR, 10, 1.1);   // ansikte, hår till nacken
+  head.box(-0.036, 1.615, 0.096, 0.026, 0.012, 0.01, '#1a1410'); head.box(0.036, 1.615, 0.096, 0.026, 0.012, 0.01, '#1a1410'); head.ball(0, 1.53, 0.035, 0.078, 0.07, 0.07, HR, 12); head.ball(0, 1.585, 0.1, 0.014, 0.026, 0.02, '#b07a58', 8);   // ögon, skägg, näsa
+  for (const s of [-1, 1]) head.ball(s * 0.088, 1.6, 0, 0.015, 0.03, 0.022, SK, 8);
   cape.box(0, -0.95, 0, 0.26, 0.95, 0.04, '#3a3a2e', '#4a4a3a', 0.8); cape.box(0, -0.95, 0, 0.27, 0.14, 0.045, '#2a2a20');   // tung yllekappe över ena axeln, blöt nederkant med lerstänk
   const halb = new Mesh(); halb.with(TEX.metal, () => { halb.box(0, -0.4, 0, 0.045, 2.3, 0.045, '#8a6a42'); halb.box(0, 1.55, 0.1, 0.03, 0.42, 0.26, '#6a6c70'); halb.box(0, 1.68, 0.24, 0.032, 0.16, 0.04, '#d8dce4'); halb.box(0, 1.9, 0, 0.03, 0.32, 0.03, '#6a6c70'); halb.box(0, 1.6, -0.12, 0.03, 0.08, 0.16, '#6a6c70'); });   // hillebard: askträskaft, blad med slipad egg, spets, hake
-  return { thigh: R.upload(thigh), shin: R.upload(shin), body: R.upload(body), plate: R.upload(plate), head: R.upload(head), arm: R.upload(arm), cape: R.upload(cape), halb: R.upload(halb) };
+  return { thigh: R.upload(thigh.smooth()), shin: R.upload(shin.smooth()), body: R.upload(body.smooth()), plate: R.upload(plate), head: R.upload(head.smooth()), arm: R.upload(arm.smooth()), cape: R.upload(cape), halb: R.upload(halb) };
 }
 function people(R) {
   const leg = new Mesh(), body = new Mesh(), skirt = new Mesh(), head = new Mesh(), hair = new Mesh(), blade = new Mesh();
-  leg.box(0, -0.84, 0, 0.14, 0.84, 0.16, '#ffffff');
-  body.box(0, 0.8, 0, 0.38, 0.62, 0.22, '#ffffff', '#ffffff', 0.85); body.box(-0.22, 0.95, 0, 0.09, 0.5, 0.1, '#ffffff'); body.box(0.22, 0.95, 0, 0.09, 0.5, 0.1, '#ffffff');
-  skirt.box(0, 0.02, 0, 0.5, 0.9, 0.36, '#ffffff', '#ffffff', 0.7);
-  head.box(0, 1.46, 0, 0.18, 0.22, 0.2, '#ffffff'); hair.box(0, 1.66, -0.01, 0.19, 0.06, 0.21, '#ffffff'); hair.box(0, 1.5, -0.09, 0.19, 0.16, 0.04, '#ffffff');
+  leg.ell(0, -0.84, 0, 0.065, 0.075, 0.84, '#ffffff', 10, 1.2);
+  body.ell(0, 0.82, 0, 0.19, 0.12, 0.56, '#ffffff', 12, 1.0); body.ball(0, 1.38, 0, 0.2, 0.07, 0.13, '#ffffff', 12); body.ell(-0.23, 0.9, 0, 0.045, 0.05, 0.5, '#ffffff', 8, 1.2); body.ell(0.23, 0.9, 0, 0.045, 0.05, 0.5, '#ffffff', 8, 1.2);
+  skirt.ell(0, 0.02, 0, 0.27, 0.2, 0.9, '#ffffff', 14, 0.68);
+  head.ball(0, 1.56, 0, 0.085, 0.11, 0.096, '#ffffff', 12); hair.ball(0, 1.6, -0.014, 0.092, 0.088, 0.1, '#ffffff', 12);
   blade.box(0, -0.4, 0, 0.12, 0.8, 9, '#e8e0d0'); blade.box(0, -0.4, 0, 9, 0.8, 0.12, '#e8e0d0');   // väderkvarnens vingar (kors)
   const dog = new Mesh(), dogH = new Mesh(), hen = new Mesh(), linen = new Mesh(), bucket = new Mesh();
   dog.box(0, 0.32, 0, 0.22, 0.24, 0.7, '#6a5a44'); for (const [x, z] of [[-0.08, 0.26], [0.08, 0.26], [-0.08, -0.26], [0.08, -0.26]]) dog.box(x, 0, z, 0.06, 0.34, 0.06, '#5a4a38'); dog.box(0, 0.48, -0.36, 0.04, 0.04, 0.24, '#6a5a44');   // mager hund
@@ -286,7 +286,7 @@ function people(R) {
   bucket.cyl(0, -0.25, 0, 0.13, 0.25, '#5a4a32', 8, 0.15);
   // detaljer på byborna (0.3.29): ansikte, bälte, skor, halmhatt, förkläde, korg
   const face = new Mesh(), kit = new Mesh(), hat = new Mesh(), apron = new Mesh(), basket = new Mesh();
-  for (const sd of [-1, 1]) face.box(sd * 0.042, 1.58, 0.101, 0.03, 0.018, 0.01, '#1a1410'); face.box(0, 1.52, 0.105, 0.03, 0.05, 0.03, '#b07a58'); face.box(0, 1.47, 0.101, 0.06, 0.012, 0.01, '#6a3a2a');
+  for (const sd of [-1, 1]) face.box(sd * 0.033, 1.575, 0.093, 0.022, 0.011, 0.01, '#1a1410'); face.ball(0, 1.54, 0.096, 0.013, 0.025, 0.018, '#b07a58', 8); face.box(0, 1.505, 0.085, 0.04, 0.009, 0.008, '#6a3a2a');
   kit.box(0, 0.9, 0, 0.4, 0.05, 0.24, '#3a2818'); kit.box(0.12, 0.8, 0.12, 0.08, 0.1, 0.04, '#5a3a22'); kit.box(0, 1.38, 0, 0.3, 0.06, 0.23, '#2a2018');
   hat.cyl(0, 1.66, 0, 0.32, 0.03, '#c8a868', 12, 0.32, '#d8b878'); hat.cyl(0, 1.69, 0, 0.13, 0.12, '#c8a868', 10, 0.1, '#d8b878'); hat.cyl(0, 1.69, 0, 0.135, 0.025, '#6a3a22', 10);
   apron.box(0, 0.38, 0.17, 0.32, 0.55, 0.02, '#d8d0bc'); apron.box(0, 0.92, 0.12, 0.34, 0.03, 0.01, '#d8d0bc');
@@ -308,7 +308,7 @@ function people(R) {
   for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, b = (k + 1) / 12 * Math.PI * 2, r0 = 0.5, r1 = 0.43; wheel.quad([0.05, Math.sin(a) * r0, Math.cos(a) * r0], [0.05, Math.sin(b) * r0, Math.cos(b) * r0], [0.05, Math.sin(b) * r1, Math.cos(b) * r1], [0.05, Math.sin(a) * r1, Math.cos(a) * r1], '#4a3420'); wheel.quad([-0.05, Math.sin(a) * r1, Math.cos(a) * r1], [-0.05, Math.sin(b) * r1, Math.cos(b) * r1], [-0.05, Math.sin(b) * r0, Math.cos(b) * r0], [-0.05, Math.sin(a) * r0, Math.cos(a) * r0], '#4a3420'); wheel.quad([-0.05, Math.sin(a) * r0, Math.cos(a) * r0], [-0.05, Math.sin(b) * r0, Math.cos(b) * r0], [0.05, Math.sin(b) * r0, Math.cos(b) * r0], [0.05, Math.sin(a) * r0, Math.cos(a) * r0], '#2a2a2c'); }
   for (let k = 0; k < 6; k++) { wheel.at(0, 0, 0, 0); const a = k / 6 * Math.PI; wheel.quad([0.02, Math.sin(a) * 0.44, Math.cos(a) * 0.44], [0.02, -Math.sin(a) * 0.44, -Math.cos(a) * 0.44], [0.02, -Math.sin(a) * 0.44 + Math.cos(a) * 0.04, -Math.cos(a) * 0.44 - Math.sin(a) * 0.04], [0.02, Math.sin(a) * 0.44 + Math.cos(a) * 0.04, Math.cos(a) * 0.44 - Math.sin(a) * 0.04], '#5a4028'); }
   wheel.box(0, -0.07, 0, 0.14, 0.14, 0.14, '#3a3a3c');
-  return { face: R.upload(face), kit: R.upload(kit), hat: R.upload(hat), apron: R.upload(apron), basket: R.upload(basket), horse: R.upload(horse), hleg: R.upload(hleg), cart: R.upload(cart), wheel: R.upload(wheel), leg: R.upload(leg), body: R.upload(body), skirt: R.upload(skirt), head: R.upload(head), hair: R.upload(hair), blade: R.upload(blade), dog: R.upload(dog), dogH: R.upload(dogH), hen: R.upload(hen), linen: R.upload(linen), bucket: R.upload(bucket) };
+  return { face: R.upload(face), kit: R.upload(kit), hat: R.upload(hat), apron: R.upload(apron), basket: R.upload(basket), horse: R.upload(horse), hleg: R.upload(hleg), cart: R.upload(cart), wheel: R.upload(wheel), leg: R.upload(leg.smooth()), body: R.upload(body.smooth()), skirt: R.upload(skirt.smooth()), head: R.upload(head.smooth()), hair: R.upload(hair.smooth()), blade: R.upload(blade), dog: R.upload(dog), dogH: R.upload(dogH), hen: R.upload(hen), linen: R.upload(linen), bucket: R.upload(bucket) };
 }
 
 function atmos(R) {
@@ -326,7 +326,7 @@ const SKIN = ['#e0b090', '#c8946e', '#8a5a3a', '#f0c8a8'].map(hex), HAIR = ['#2a
 export function drawSoldier(w, h, o) {
   const R = SC.R, M = SC.M, dl = Math.max(0, R.detail), C = M.v[dl] || (M.v[dl] = village(R, dl)), night = !!o.night, t = o.t;
   const pos = walkAt(o.d), ph = o.d / STRIDE * Math.PI, bob = Math.abs(Math.cos(ph)) * 0.05 - 0.02, H = pos.h;   // tunga steg; stövlarna sjunker lite i leran
-  look(R, { sun: night ? 0.05 : 1, wet: 0.6, amb: night ? 0.42 : dl >= 3 ? 1.3 : 1.2, sunDir: night ? MOONDIR : SUNDIR, wind: [t, night ? 0.06 : 0.11] });
+  look(R, { sun: night ? 0.05 : 1, wet: 0.6, amb: night ? 0.42 : dl >= 3 ? 0.98 : 1.1, sunDir: night ? MOONDIR : SUNDIR, wind: [t, night ? 0.06 : 0.11] });
   const cm = o.cam, yaw = (o.camH ?? H) + Math.PI + cm.yaw, cp = Math.cos(cm.pitch), tgt = [pos.x, 1.35, pos.z];
   const eye = [tgt[0] + Math.sin(yaw) * cp * cm.dist, Math.max(0.3, tgt[1] + Math.sin(cm.pitch) * cm.dist), tgt[2] + Math.cos(yaw) * cp * cm.dist];
   const fog = night ? [0.04, 0.05, 0.09] : [0.74, 0.7, 0.62], cam = { eye, tgt, fov: 0.9 };

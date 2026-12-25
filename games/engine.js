@@ -50,6 +50,20 @@ export class Mesh {
   }
   // Fyrhörning; c2 = färg för c och d (övergång från a–b till c–d, t.ex. himlen).
   quad(a, b, c, d, col, c2 = col) { return this.tri(a, b, c, col, col, c2).tri(a, c, d, col, c2, c2); }
+  // Mjuka normaler (0.3.31): hörn på samma plats får medelvärdet av ytornas normaler när vinkeln mellan dem är mindre än deg
+  // grader – cylindrar och klot blir runda i ljuset, lådornas kanter förblir skarpa. Anropas efter att modellen byggts.
+  smooth(deg = 50) {
+    const d = this.d, n = d.length / 10, ct = Math.cos(deg * Math.PI / 180), map = new Map(), out = new Float32Array(n * 3);
+    const key = (i) => `${Math.round(d[i * 10] * 500)},${Math.round(d[i * 10 + 1] * 500)},${Math.round(d[i * 10 + 2] * 500)}`;
+    for (let i = 0; i < n; i++) { const k = key(i); const a = map.get(k); if (a) a.push(i); else map.set(k, [i]); }
+    for (const g of map.values()) for (const i of g) {
+      let x = 0, y = 0, z = 0; const ax = d[i * 10 + 3], ay = d[i * 10 + 4], az = d[i * 10 + 5];
+      for (const j of g) { const bx = d[j * 10 + 3], by = d[j * 10 + 4], bz = d[j * 10 + 5]; if (ax * bx + ay * by + az * bz >= ct) { x += bx; y += by; z += bz; } }
+      const l = Math.hypot(x, y, z) || 1; out[i * 3] = x / l; out[i * 3 + 1] = y / l; out[i * 3 + 2] = z / l;
+    }
+    for (let i = 0; i < n; i++) { d[i * 10 + 3] = out[i * 3]; d[i * 10 + 4] = out[i * 3 + 1]; d[i * 10 + 5] = out[i * 3 + 2]; }
+    return this;
+  }
   // Grässtrå som böjer sig i vinden (R.setWind): bas a–b, topp c; färg från roten till toppen. Normalen pekar uppåt (mjukt ljus).
   // Rita med { two: true, noshadow: true }. Hörnens aT 40–60 = hur mycket vinden får flytta dem.
   blade(a, b, c, col, top, k = 1) {
@@ -79,6 +93,20 @@ export class Mesh {
     }
     return this;
   }
+  // Elliptisk cylinder (0.3.31): radie rx × rz nertill, k × det upptill – för bålar och lemmar som inte är runda.
+  ell(x, y, z, rx, rz, h, col, n = 12, k = 1, top = col) {
+    for (let i = 0; i < n; i++) {
+      const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2, P = (a, kk, yy) => [x + Math.cos(a) * rx * kk, yy, z + Math.sin(a) * rz * kk];
+      this.quad(P(a0, 1, y), P(a0, k, y + h), P(a1, k, y + h), P(a1, 1, y), col); this.tri([x, y + h, z], P(a1, k, y + h), P(a0, k, y + h), top); this.tri([x, y, z], P(a0, 1, y), P(a1, 1, y), col);
+    }
+    return this;
+  }
+  // Klot eller ellipsoid (0.3.31): mitt x, y, z och radier; seg = antal led runt om.
+  ball(x, y, z, rx, ry, rz, col, seg = 10, col2 = col) {
+    const st = Math.max(3, seg >> 1), P = (i, j) => { const th = j / st * Math.PI, ph = i / seg * Math.PI * 2; return [x + Math.sin(th) * Math.cos(ph) * rx, y + Math.cos(th) * ry, z + Math.sin(th) * Math.sin(ph) * rz]; };
+    for (let j = 0; j < st; j++) for (let i = 0; i < seg; i++) { const c = j < st / 2 ? col2 : col; if (j > 0) this.tri(P(i, j), P(i + 1, j), P(i + 1, j + 1), c); if (j < st - 1) this.tri(P(i, j), P(i + 1, j + 1), P(i, j + 1), c); }
+    return this;
+  }
   // Platt skiva på marken (för skuggor och ringar), ri > 0 ger en ring.
   disc(x, y, z, r, col, n = 12, ri = 0) {
     for (let i = 0; i < n; i++) {
@@ -102,6 +130,34 @@ export const TEX = { dirt: 1, asphalt: 2, concrete: 3, metal: 4, facade: 5, bric
 export const SPR = { boom: 8, smoke: 16, flash: 24, spark: 25 };
 const SPRITE = 100, AW = 256, AH = 128, TS = 32;
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+// Högupplöst atlas för HD och uppåt (0.3.31, användaren: "närmast fotorealistiskt, inte Minecraft"): samma rutor och
+// mönster som makeAtlas men 128 × 128 per ruta med mjuk brusstruktur (fbm), avrundade fogar och korn; spriterna förstoras mjukt.
+export function makeAtlasHi(lo) {
+  const K = 4, T = TS * K, W = AW * K, H = AH * K, d = new Uint8Array(W * H * 4);
+  const hh = (x, y, s = 0) => { let h = (x * 374761393 + y * 668265263 + s * 2147483647) >>> 0; h = ((h ^ (h >>> 13)) * 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const vn = (x, y, s) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), P = T / 8;   // brus som går runt rutan (sömlöst)
+    const w = (a, b) => hh(((a % P) + P) % P, ((b % P) + P) % P, s); return (w(xi, yi) * (1 - u) + w(xi + 1, yi) * u) * (1 - v) + (w(xi, yi + 1) * (1 - u) + w(xi + 1, yi + 1) * u) * v; };
+  const fbm = (x, y, s = 0) => { let a = 0, k = 0.5, f = 1; for (let o = 0; o < 4; o++) { const P = T / 8 * f; a += k * vn((x / 8) * f % P, (y / 8) * f % P, s + o); k *= 0.5; f *= 2; } return a; };
+  const cl = (v) => Math.max(0, Math.min(255, Math.round(v)));
+  const each = (t, f) => { for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const v = cl(f(x, y)), i = (((t >> 3) * T + y) * W + (t & 7) * T + x) * 4; d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255; } };
+  const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  // spriterna (och allt utom ytorna): mjuk förstoring av den vanliga atlasen
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const gx = Math.min(AW - 1.001, Math.max(0, (x + 0.5) / K - 0.5)), gy = Math.min(AH - 1.001, Math.max(0, (y + 0.5) / K - 0.5)), x0 = Math.floor(gx), y0 = Math.floor(gy), fx = gx - x0, fy = gy - y0;
+    const tx0 = Math.floor(x0 / TS), tx1 = Math.floor((x0 + 1) / TS), ty0 = Math.floor(y0 / TS), ty1 = Math.floor((y0 + 1) / TS), x1 = tx1 === tx0 ? x0 + 1 : x0, y1 = ty1 === ty0 ? y0 + 1 : y0;   // inte över rutkanten
+    for (let c = 0; c < 4; c++) { const g = (a, b) => lo.data[(b * AW + a) * 4 + c]; d[(y * W + x) * 4 + c] = Math.round((g(x0, y0) * (1 - fx) + g(x1, y0) * fx) * (1 - fy) + (g(x0, y1) * (1 - fx) + g(x1, y1) * fx) * fy); }
+  }
+  each(0, (x, y) => 122 + (fbm(x, y, 1) - 0.5) * 70 + (hh(x, y) - 0.5) * 22 + (hh(x >> 3, y >> 3, 5) > 0.92 ? 28 * sm(0.92, 1, hh(x >> 3, y >> 3, 5)) : 0));   // jord: mjuka fläckar, korn och småsten
+  each(1, (x, y) => { const g = hh(x, y, 2), agg = g > 0.86 ? 26 : g < 0.08 ? -22 : 0; return 126 + (fbm(x, y, 3) - 0.5) * 34 + agg + (hh(x, y, 9) - 0.5) * 12; });   // asfalt: ballast och slitage
+  each(2, (x, y) => { const u = x % 64, v = y % 64, e = Math.min(u, v, 63 - u, 63 - v), seam = e < 1.5 ? -46 : e < 3 ? 14 * (1 - (e - 1.5) / 1.5) : 0; return 134 + seam + (fbm(x, y, 4) - 0.5) * 30 + (hh(x, y, 4) - 0.5) * 10; });   // betong: plattor med mjuka fogar
+  each(3, (x, y) => { const u = x % 64, v = y % 64, e = Math.min(u, v, 63 - u, 63 - v), riv = [[8, 8], [55, 8], [8, 55], [55, 55]].some(([a, b]) => Math.hypot(u - a, v - b) < 2.6); return (e < 1.2 ? 80 : e < 3 ? 160 : 128) + (riv ? 50 : 0) + (fbm(x * 0.5, y * 4, 6) - 0.5) * 22 + (hh(x, y, 6) - 0.5) * 6; });   // metall: borstad, plåtar med nitar
+  each(4, (x, y) => { const u = x % 32, v = y % 32; const inW = u >= 5 && u <= 26 && v >= 6 && v <= 23; if (inW) return 60 + hh(x >> 5, y >> 5, 7) * 40 + (v < 9 ? 20 : 0) + (u === 15 || u === 16 ? 40 : 0); if (v >= 24 && v <= 26 && u >= 3 && u <= 28) return 165; return 126 + (fbm(x, y, 8) - 0.5) * 22 + (hh(x, y, 8) - 0.5) * 8; });   // fasad: fönster med karm, bänk och mittpost
+  each(5, (x, y) => { const row = Math.floor(y / 16), off = row % 2 ? 16 : 0, bx = Math.floor((x + off) / 32), u = (x + off) % 32, v = y % 16, e = Math.min(u, 31 - u, v * 2, (15 - v) * 2); const mortar = sm(0, 3.5, e);
+    return mortar * (100 + hh(bx, row, 10) * 44 + (fbm(x, y, 11) - 0.5) * 26 + (hh(x, y, 12) - 0.5) * 14 - (v < 2 ? 0 : v > 13 ? 10 : 0)) + (1 - mortar) * (150 + (hh(x, y, 13) - 0.5) * 20); });   // tegel: rundade fogar, olika stenar, korn
+  each(6, (x, y) => (sm(0.45, 0.55, (((x + y) / 64) % 2) / 2 + 0.25) > 0.5 ? 196 : 58) + (fbm(x, y, 14) - 0.5) * 24);   // varningsränder (slitna)
+  each(7, (x, y) => { const u = x % 16, v = y % 16, e = Math.min(u, v); return e < 2.5 ? 150 + (fbm(x, y, 15) - 0.5) * 30 : 40 + (hh(x, y, 15) - 0.5) * 8; });   // galler
+  return { w: W, h: H, data: d };
+}
 export function makeAtlas(seed = 7) {
   const d = new Uint8Array(AW * AH * 4);
   let r = seed >>> 0 || 1; const rnd = () => { r ^= r << 13; r >>>= 0; r ^= r >> 17; r ^= r << 5; r >>>= 0; return r / 4294967296; };
@@ -388,7 +444,17 @@ export function createRenderer(canvas) {
   gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, atlas.w, atlas.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, atlas.data);
   // skarp atlas för gen 6–8: rutorna förstoras 4 × med närmaste pixel och filtreras linjärt – klara texlar med mjuka kanter
   const sharp = (() => { const k = 4, W = atlas.w * k, H = atlas.h * k, d = new Uint8Array(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = ((y >> 2) * atlas.w + (x >> 2)) * 4, o = (y * W + x) * 4; d[o] = atlas.data[i]; d[o + 1] = atlas.data[i + 1]; d[o + 2] = atlas.data[i + 2]; d[o + 3] = atlas.data[i + 3]; } return { w: W, h: H, data: d }; })();
-  const texFilter = (f) => { gl.bindTexture(gl.TEXTURE_2D, tex); const a = f === gl.LINEAR ? sharp : atlas; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, a.w, a.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, a.data); for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val); };
+  let hiA = null, texMode = '';
+  // f: 'near' (Retro), 'sharp' (Klassisk: förstorade texlar), 'hi' (HD och uppåt: högupplöst och mjuk, med mipmap i WebGL 2)
+  const texFilter = (f) => {
+    if (f === gl.NEAREST) f = 'near'; else if (f === gl.LINEAR) f = 'sharp';
+    if (f === texMode) return; texMode = f;
+    gl.bindTexture(gl.TEXTURE_2D, tex); if (f === 'hi' && !hiA) hiA = makeAtlasHi(atlas);
+    const a = f === 'hi' ? hiA : f === 'sharp' ? sharp : atlas; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, a.w, a.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, a.data);
+    const mip = f === 'hi' && isGL2, mn = f === 'near' ? gl.NEAREST : mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR, mg = f === 'near' ? gl.NEAREST : gl.LINEAR;
+    if (mip) { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 2); gl.generateMipmap(gl.TEXTURE_2D); } else if (isGL2) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 0);
+    for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, mn], [gl.TEXTURE_MAG_FILTER, mg], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val);
+  };
   texFilter(gl.NEAREST);
   gl.uniform1i(U.uTex, 0); gl.uniform1i(U.uShadow, 2);
   A.forEach((a) => gl.enableVertexAttribArray(a));
@@ -495,8 +561,9 @@ export function createRenderer(canvas) {
       hd = st === 'gen7' || st === 'gen8' || st === 'gen9'; ambSet();
       tier = TIER[st] && !q ? 'gen7' : st;   // utan WebGL 2 blir Hög och Mobil max som HD
       const want = st === 'gen6' || hd;
+      texFilter(hd ? 'hi' : want ? 'sharp' : 'near');
       if (want === ps2) return;
-      ps2 = want; texFilter(ps2 ? gl.LINEAR : gl.NEAREST); gl.uniform1f(U.uPS2, ps2 ? 1 : 0); gl.uniform1f(U.uQ, ps2 ? 1 : 0);
+      ps2 = want; gl.uniform1f(U.uPS2, ps2 ? 1 : 0); gl.uniform1f(U.uQ, ps2 ? 1 : 0);
       if (!ps2) freeFb();
     },
     get maxLights() { return q ? q.lights : 8; },

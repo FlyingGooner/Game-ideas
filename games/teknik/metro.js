@@ -10,8 +10,14 @@ import { Mesh, model, TEX, SPR, spriteMesh, hex, rng, stage, look, lights, skyDo
 
 const SEG = 80, BLOCK = 60, AV = 10, SW = 6, X0 = AV + SW;   // kvarterets längd, kvarter, halva avenyn, trottoar, husliv
 const WALK_X = AV + 3.1, STRIDE = 1.45;
-const SUNDIR = [0.92, 0.2, 0.12], MOONDIR = [-0.4, 0.8, 0.45];   // låg kvällssol längs tvärgatorna
-const SUN = (() => { const l = Math.hypot(...SUNDIR); return SUNDIR.map((x) => x / l); })();
+// Tid på dygnet (0.3.31): 0 sol, 1 solnedgång (lågt längs tvärgatorna), 2 natt, 3 mulet (grått, blött, dis)
+const nrm = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
+const TOD = [
+  { dir: nrm([0.55, 0.72, 0.42]), sun: 1, amb: 1.05, wet: 0.35, fog: [0.72, 0.78, 0.86], fd: [90, 330], far: [0.62, 0.68, 0.78, 1], sprite: [1, 0.97, 0.88], ss: 34, lit: 0.55 },
+  { dir: nrm([0.95, 0.1, 0.08]), sun: 1, amb: 0.95, wet: 0.45, fog: [0.86, 0.6, 0.42], fd: [70, 300], far: [0.55, 0.42, 0.4, 1], sprite: [1, 0.62, 0.3], ss: 70, lit: 0.4 },
+  { dir: nrm([-0.4, 0.8, 0.45]), sun: 0.05, amb: 0.5, wet: 0.75, fog: [0.05, 0.05, 0.08], fd: [60, 260], far: [0.05, 0.06, 0.1, 1], lit: 0 },
+  { dir: nrm([0.3, 0.9, 0.3]), sun: 0.22, amb: 0.95, wet: 0.85, fog: [0.52, 0.57, 0.56], fd: [45, 250], far: [0.48, 0.53, 0.53, 1], lit: 0.5 },
+];
 const pick = (r, a) => a[Math.floor(r() * a.length)];
 const hash = (i) => { let x = (i * 2654435761) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x ^= x >>> 13; return x >>> 0; };
 export const walkAtCity = (d) => ({ x: WALK_X, z: d, h: 0 });
@@ -32,7 +38,8 @@ function building(m, x0, x1, z0, z1, h, kind, r, dl, front, side) {
     g.box(cx, h, cz, w * 0.7, 2.5, d * 0.7, '#3a3e44'); if (dl >= 2) g.box(cx, h + 2.5, cz, 0.4, 8 + r() * 8, 0.4, '#5a5e64');   // maskinrum och mast
     return;
   }
-  g.with(tex, () => g.box(cx, 0, cz, w, h, d, col));
+  const fh0 = kind === 'brick' ? 3.1 : 3.5;
+  g.with(dl >= 2 && front && kind === 'stone' ? TEX.dirt : tex, () => g.box(cx, 0, cz, w, h, d, col));   // stenhus med riktiga fönster: slät sten i stället för fönstermönstret
   // fönster mot avenyn (och tvärgatan) som geometri: mörkt glas med karm, en del tända, luftkonditionering
   const fh = kind === 'brick' ? 3.1 : 3.5, nf = Math.floor((h - 4.5) / fh), wantWin = dl >= 2 && front;
   if (wantWin) {
@@ -75,7 +82,7 @@ function segment(R, dl, v) {
   // gatan: asfalt i bitar, vägmarkeringar, övergångsställen, brunnslock, lagningar
   road.with(TEX.asphalt, () => { for (let z = 0; z < SEG; z += 10) { road.quad([-AV, 0, z], [-AV, 0, z + 10], [AV, 0, z + 10], [AV, 0, z], '#3a3c40'); } for (let x = AV; x < 200; x += 20) for (const sx of [1, -1]) { const a = sx > 0 ? x : -x - 20; road.quad([a, 0, BLOCK], [a, 0, SEG], [a + 20, 0, SEG], [a + 20, 0, BLOCK], '#3a3c40'); } });
   for (const x of [-3.3, 3.3]) for (let z = 2; z < BLOCK - 2; z += 9) road.quad([x - 0.08, 0.012, z], [x - 0.08, 0.012, z + 4.5], [x + 0.08, 0.012, z + 4.5], [x + 0.08, 0.012, z], '#d8d8d0');   // vita streck
-  for (const z of [BLOCK + 1, SEG - 4]) for (let x = -AV + 0.5; x < AV - 0.5; x += 1.2) road.quad([x, 0.013, z], [x, 0.013, z + 3], [x + 0.6, 0.013, z + 3], [x + 0.6, 0.013, z], '#e0e0d8');   // övergångsställen
+  for (const z of [BLOCK + 1, SEG - 4]) { for (let x = -AV + 0.5; x < AV - 0.5; x += 1.4) road.quad([x, 0.013, z + 0.35], [x, 0.013, z + 2.65], [x + 0.75, 0.013, z + 2.65], [x + 0.75, 0.013, z + 0.35], '#d8b43a'); for (const zz of [z, z + 2.85]) road.quad([-AV, 0.013, zz], [-AV, 0.013, zz + 0.15], [AV, 0.013, zz + 0.15], [AV, 0.013, zz], '#e8e8e0'); }   // övergångsställen: gula ränder mellan vita linjer
   road.quad([-AV + 0.3, 0.012, BLOCK - 0.6], [-AV + 0.3, 0.012, BLOCK - 0.2], [AV - 0.3, 0.012, BLOCK - 0.2], [AV - 0.3, 0.012, BLOCK - 0.6], '#e8e8e0');   // stopplinje
   for (let k = 0; k < [1, 2, 3, 5, 7][dl]; k++) { const x = (r() - 0.5) * AV * 1.6, z = r() * BLOCK; road.with(TEX.asphalt, () => road.quad([x - 1, 0.008, z - 1.5], [x - 1, 0.008, z + 1.5], [x + 1.4, 0.008, z + 1.5], [x + 1.4, 0.008, z - 1.5], '#2a2c30')); }   // lagningar
   for (let k = 0; k < 2; k++) { const x = (r() - 0.5) * AV * 1.2, z = 6 + r() * (BLOCK - 12); road.with(TEX.grate, () => road.cyl(x, 0.005, z, 0.45, 0.02, '#2a2a2c', 12)); steam.push([x, 0.1, z, 0.6 + r() * 0.6]); }   // ångbrunnar
@@ -116,7 +123,7 @@ function segment(R, dl, v) {
   for (const sx of [-1, 1]) {
     const cx = sx * (AV + 0.8);
     for (let z = 6; z < BLOCK; z += 22) { g.with(TEX.metal, () => { g.cyl(cx, 0.16, z, 0.09, 7.5, '#2a3a2e', 8, 0.06); g.box(cx - sx * 0.9, 7.5, z, 1.9, 0.1, 0.12, '#2a3a2e'); g.box(cx - sx * 1.7, 7.25, z, 0.6, 0.25, 0.32, '#3a3a3a'); }); lit.box(cx - sx * 1.7, 7.2, z, 0.5, 0.06, 0.26, '#fff0d0'); lamps.push([cx - sx * 1.7, 7, z]); }
-    if (dl >= 1) for (let z = 15; z < BLOCK - 4; z += 14 + r() * 6) { g.box(cx + sx * 0.4, 0.165, z, 1.2, 0.02, 1.2, '#3a2e22'); g.cyl(cx + sx * 0.4, 0.16, z, 0.12, 3, '#3a2e24', 7, 0.09); for (let k = 0; k < [0, 3, 5, 7, 9][dl]; k++) { const a = r() * 6.3, dd = r() * 0.9, s = 0.9 + r() * 0.7; g.box(cx + sx * 0.4 + Math.cos(a) * dd, 2.8 + r() * 1.6, z + Math.sin(a) * dd, s * 1.4, s, s * 1.4, pick(r, ['#4a6a2e', '#5a7a32', '#6a8a38', '#8a8a30', '#a8882a']), '#7a9a40', 0.7); } }   // träd
+    if (dl >= 1) for (let z = 15; z < BLOCK - 4; z += 14 + r() * 6) { g.box(cx + sx * 0.4, 0.165, z, 1.2, 0.02, 1.2, '#3a2e22'); g.cyl(cx + sx * 0.4, 0.16, z, 0.12, 3, '#3a2e24', 7, 0.09); for (let k = 0; k < [2, 4, 6, 9, 12][dl]; k++) { const a = r() * 6.3, dd = r() * 0.9, s = 0.7 + r() * 0.5, c = pick(r, ['#4a6a2e', '#5a7a32', '#6a8a38', '#7a8a34', '#8a8a30']); g.ball(cx + sx * 0.4 + Math.cos(a) * dd, 3.4 + r() * 1.6, z + Math.sin(a) * dd, s * 1.2, s, s * 1.2, c, [6, 7, 8, 10, 12][dl], '#8aa848'); } }   // träd
     if (dl >= 1) { const z = 3 + r() * 6; g.cyl(cx, 0.16, z, 0.16, 0.6, '#c8a020', 8, 0.14); g.cyl(cx, 0.76, z, 0.1, 0.12, '#c8a020', 8, 0.04); g.box(cx, 0.45, z, 0.46, 0.1, 0.1, '#b89018'); }   // brandpost
     if (dl >= 2) for (let k = 0; k < 2; k++) { const z = 10 + r() * 40; g.with(TEX.grate, () => g.cyl(cx, 0.16, z, 0.3, 0.9, '#2a4a32', 9, 0.32)); }   // papperskorgar
     if (dl >= 2 && r() < 0.7) { const z = 20 + r() * 30; for (let k = 0; k < 3; k++) g.box(cx, 0.16, z + k * 0.55, 0.45, 1.1, 0.5, pick(r, ['#c82a22', '#2a4ac8', '#e8e8e0', '#2a8a3a', '#e8a020']), '#3a3a3a'); }   // tidningslådor
@@ -144,7 +151,7 @@ function vehicles(R) {
     else { m.box(0, 0.32 + hgt * 0.42, -len * 0.05 + cab, wid * 0.86, hgt * 0.46, len * 0.48, col, col, 0.82); for (const s of [-1, 1]) m.box(s * wid * 0.43, 0.36 + hgt * 0.47, -len * 0.05 + cab, 0.03, hgt * 0.3, len * 0.42, gl); m.box(0, 0.36 + hgt * 0.47, -len * 0.05 + cab + len * 0.24, wid * 0.76, hgt * 0.32, 0.03, gl); m.box(0, 0.36 + hgt * 0.47, -len * 0.05 + cab - len * 0.24, wid * 0.76, hgt * 0.3, 0.03, gl); }
     for (const s of [-1, 1]) for (const z of [len * 0.32, -len * 0.32]) { m.box(s * wid * 0.47, 0.02, z, 0.24, 0.6, 0.62, '#111114'); m.box(s * wid * 0.5, 0.2, z, 0.02, 0.25, 0.25, '#9a9ea4'); }   // hjul och fälgar
     m.box(0, 0.22, len / 2, wid * 0.98, 0.18, 0.08, d); m.box(0, 0.22, -len / 2, wid * 0.98, 0.18, 0.08, d);   // stötfångare
-    if (kind === 'taxi') { m.box(0, 0.32 + hgt * 0.88, -len * 0.05 + cab, 0.6, 0.18, 0.22, '#f0e8c0'); m.box(0, 0.38, 0, wid + 0.02, 0.1, len * 0.8, '#1a1a1a'); for (let k = -3; k <= 3; k++) m.box(wid / 2 + 0.01, 0.38, k * 0.25, 0.01, 0.1, 0.12, k % 2 ? '#f0f0f0' : '#1a1a1a'); }   // taklykta och rutig rand
+    if (kind === 'taxi') { m.box(0, 0.32 + hgt * 0.88, -len * 0.05 + cab, 1.0, 0.36, 0.3, '#1a1a1e'); for (const sz of [-1, 1]) m.box(0, 0.32 + hgt * 0.88 + 0.06, -len * 0.05 + cab + sz * 0.155, 0.9, 0.24, 0.01, '#2a5ae0'); m.box(0, 0.38, 0, wid + 0.02, 0.1, len * 0.8, '#1a1a1a'); for (let k = -3; k <= 3; k++) m.box(wid / 2 + 0.01, 0.38, k * 0.25, 0.01, 0.1, 0.12, k % 2 ? '#f0f0f0' : '#1a1a1a'); }   // taklykta och rutig rand
     for (const s of [-1, 1]) m.box(s * wid * 0.52, 0.32 + hgt * 0.42, len * 0.12, 0.08, 0.08, 0.14, d);   // backspeglar
     return m;
   };
@@ -157,44 +164,46 @@ function vehicles(R) {
 // Personen: ullrock, halsduk, jeans, vita skor, kort hår och skäggstubb, hörlurar runt halsen, kaffemugg i handen.
 // Lemmar som cylindrar (fler sidor ju högre nivå); byggs per nivå.
 function hero(R, dl) {
-  const n = [5, 6, 8, 10, 14][dl], COAT = '#2a3448', SK = '#d0a080', HR = '#2a1e16', JE = '#2e3a52';
+  const n = [6, 8, 12, 16, 20][dl], COAT = '#2a3448', SK = '#d0a080', HR = '#2a1e16', JE = '#2e3a52';
   const thigh = new Mesh(), shin = new Mesh(), body = new Mesh(), coat = new Mesh(), arm = new Mesh(), fore = new Mesh(), head = new Mesh();
   thigh.cyl(0, -0.46, 0, 0.075, 0.46, JE, n, 0.09);
   shin.cyl(0, -0.44, 0, 0.06, 0.44, JE, n, 0.072); shin.box(0, -0.5, 0.04, 0.11, 0.09, 0.27, '#f0f0ec', '#f4f4f0', 0.9); shin.box(0, -0.505, 0.04, 0.115, 0.025, 0.28, '#c8c8c4');   // jeans, vita skor med sula
-  body.cyl(0, 0.92, 0, 0.17, 0.58, COAT, n, 0.21); body.cyl(0, 1.48, 0, 0.055, 0.08, SK, n);   // rock (bål) och hals
+  body.ell(0, 0.92, 0, 0.17, 0.12, 0.5, COAT, n, 1.25); body.ball(0, 1.4, 0, 0.215, 0.07, 0.15, COAT, n); body.cyl(0, 1.44, 0, 0.055, 0.1, SK, n);   // rock (bål med rundade axlar) och hals
   body.cyl(0, 1.36, 0, 0.11, 0.14, '#8a8a8e', n, 0.12); if (dl >= 2) body.box(0.05, 1.1, 0.14, 0.07, 0.36, 0.03, '#8a8a8e');   // halsduk med hängande ände
   if (dl >= 1) { body.box(0, 1.3, 0.15, 0.2, 0.18, 0.04, '#1e2636', '#1e2636', 0.6); for (let k = 0; k < 3; k++) body.box(0.06, 1.02 + k * 0.1, 0.205, 0.025, 0.025, 0.01, '#141414'); }   // slag och knappar
   if (dl >= 2) { for (const s of [-1, 1]) body.cyl(s * 0.11, 1.5, 0.03, 0.035, 0.05, '#1a1a1a', 8); body.box(0, 1.49, -0.04, 0.24, 0.025, 0.04, '#1a1a1a'); }   // hörlurar runt halsen
-  coat.cyl(0, -0.48, 0, 0.23, 0.48, COAT, n, 0.18); if (dl >= 1) coat.box(0, -0.48, 0.2, 0.012, 0.48, 0.02, '#1e2636');   // rockens nedre del (pendlar), sprund
+  coat.ell(0, -0.5, 0, 0.23, 0.16, 0.5, COAT, n, 0.78); if (dl >= 1) coat.box(0, -0.48, 0.2, 0.012, 0.48, 0.02, '#1e2636');   // rockens nedre del (pendlar), sprund
   arm.cyl(0, -0.3, 0, 0.052, 0.3, COAT, n, 0.06);
   fore.cyl(0, -0.27, 0, 0.045, 0.27, COAT, n, 0.05); fore.cyl(0, -0.33, 0, 0.042, 0.07, SK, n, 0.045);
-  head.cyl(0, 1.53, 0, 0.088, 0.2, SK, n, 0.095, SK); head.cyl(0, 1.7, -0.005, 0.098, 0.06, HR, n, 0.088, HR); head.box(0, 1.6, -0.075, 0.19, 0.14, 0.05, HR);   // huvud, hår
-  if (dl >= 1) { for (const s of [-1, 1]) { head.box(s * 0.035, 1.635, 0.083, 0.026, 0.012, 0.01, '#1a1410'); head.box(s * 0.035, 1.656, 0.08, 0.034, 0.008, 0.01, HR); head.box(s * 0.095, 1.62, 0, 0.02, 0.05, 0.035, SK); } head.box(0, 1.6, 0.093, 0.025, 0.045, 0.025, '#c0906c'); head.box(0, 1.565, 0.088, 0.05, 0.01, 0.008, '#8a4a3a'); }   // ögon, bryn, öron, näsa, mun
-  if (dl >= 2) head.box(0, 1.555, 0.06, 0.17, 0.06, 0.05, '#4a3a30', '#4a3a30', 0.8);   // skäggstubb
+  head.ball(0, 1.62, 0, 0.086, 0.112, 0.098, SK, n); head.ball(0, 1.665, -0.012, 0.092, 0.085, 0.1, HR, n); head.ball(0, 1.53, 0.035, 0.065, 0.045, 0.06, SK, n);   // huvud, hår, haka
+  if (dl >= 1) { for (const s of [-1, 1]) { head.box(s * 0.035, 1.635, 0.094, 0.024, 0.012, 0.01, '#1a1410'); head.box(s * 0.035, 1.658, 0.092, 0.032, 0.008, 0.01, HR); head.ball(s * 0.088, 1.62, 0, 0.015, 0.03, 0.022, SK, 8); } head.ball(0, 1.6, 0.098, 0.014, 0.028, 0.02, '#c0906c', 8); head.box(0, 1.565, 0.088, 0.045, 0.01, 0.008, '#8a4a3a'); }   // ögon, bryn, öron, näsa, mun
+  if (dl >= 2) head.ball(0, 1.54, 0.04, 0.072, 0.05, 0.062, '#5a4436', n);   // skäggstubb
   const cup = new Mesh(); cup.cyl(0, 0, 0, 0.038, 0.13, '#f0ece4', n, 0.044); cup.cyl(0, 0.13, 0, 0.046, 0.018, '#1a1a1a', n); cup.cyl(0, 0.04, 0, 0.042, 0.04, '#8a5a32', n, 0.044);   // kaffemugg med lock och hylsa
   const bag = new Mesh(); bag.box(0, 0.8, -0.2, 0.3, 0.38, 0.12, '#3a2a1e', '#4a3a2a', 0.95); bag.box(0, 1.1, -0.06, 0.04, 0.4, 0.3, '#2a1e14');   // axelväska av läder och rem
-  const up = (m) => R.upload(m);
+  const up = (m) => R.upload(m.smooth(dl >= 1 ? 55 : 0.1));
   return { thigh: up(thigh), shin: up(shin), body: up(body), coat: up(coat), arm: up(arm), fore: up(fore), head: up(head), cup: up(cup), bag: up(bag) };
 }
 // Fotgängare (färgas per person): ben, kropp med rock, huvud, hår.
 function walkers(R) {
   const leg = new Mesh(), body = new Mesh(), head = new Mesh(), hair = new Mesh(), face = new Mesh(), bag = new Mesh();
   leg.cyl(0, -0.86, 0, 0.065, 0.86, '#ffffff', 7, 0.08); leg.box(0, -0.88, 0.03, 0.1, 0.08, 0.24, '#202020');
-  body.cyl(0, 0.5, 0, 0.2, 0.98, '#ffffff', 8, 0.2); body.cyl(-0.22, 0.86, 0, 0.05, 0.58, '#ffffff', 6); body.cyl(0.22, 0.86, 0, 0.05, 0.58, '#ffffff', 6);
-  head.cyl(0, 1.48, 0, 0.085, 0.21, '#ffffff', 8, 0.09, '#ffffff'); hair.cyl(0, 1.66, -0.01, 0.095, 0.06, '#ffffff', 8, 0.08); hair.box(0, 1.55, -0.07, 0.18, 0.14, 0.05, '#ffffff');
-  for (const s of [-1, 1]) face.box(s * 0.033, 1.6, 0.082, 0.024, 0.012, 0.01, '#1a1410');
+  body.ell(0, 0.5, 0, 0.2, 0.14, 0.92, '#ffffff', 12, 1.05); body.ball(0, 1.4, 0, 0.21, 0.07, 0.15, '#ffffff', 12); body.cyl(-0.23, 0.86, 0, 0.05, 0.56, '#ffffff', 8, 0.06); body.cyl(0.23, 0.86, 0, 0.05, 0.56, '#ffffff', 8, 0.06);
+  head.ball(0, 1.6, 0, 0.085, 0.11, 0.096, '#ffffff', 12); hair.ball(0, 1.645, -0.012, 0.091, 0.085, 0.1, '#ffffff', 12);
+  for (const s of [-1, 1]) face.box(s * 0.033, 1.615, 0.093, 0.022, 0.011, 0.01, '#1a1410');
   bag.box(0.26, 0.6, 0, 0.08, 0.3, 0.36, '#2a2a2a'); bag.box(0.26, 0.9, 0, 0.02, 0.3, 0.02, '#1a1a1a');
-  return { leg: R.upload(leg), body: R.upload(body), head: R.upload(head), hair: R.upload(hair), face: R.upload(face), bag: R.upload(bag) };
+  return { leg: R.upload(leg.smooth()), body: R.upload(body.smooth()), head: R.upload(head.smooth()), hair: R.upload(hair.smooth()), face: R.upload(face), bag: R.upload(bag) };
 }
 function sky(R) {
-  const d = new Mesh(), n = new Mesh(), far = new Mesh(), r = rng(31);
-  skyDome(d, [[-40, '#8a8a90'], [0, '#f0c088'], [25, '#e8b890'], [70, '#a8b4c8'], [240, '#5a78a8']]);   // gyllene kvällshimmel
-  for (let i = 0; i < 26; i++) { const a = r() * Math.PI * 2, dd = 200 + r() * 50, y = 80 + r() * 80, w = 40 + r() * 60; d.box(Math.cos(a) * dd, y, Math.sin(a) * dd, w, 4 + r() * 6, w * 0.5, '#f0d0b0', '#f8e0c8', 0.8); }   // moln i kvällsljus
+  const d = new Mesh(), set = new Mesh(), over = new Mesh(), n = new Mesh(), far = new Mesh(), r = rng(31);
+  skyDome(d, [[-40, '#a8b4c4'], [0, '#c8dcee'], [40, '#8ab4e0'], [240, '#3a6ab8']]);   // klarblå himmel
+  skyDome(set, [[-40, '#6a5060'], [0, '#ff9a4a'], [14, '#f8a868'], [45, '#c88a9a'], [110, '#6a6a9a'], [240, '#2a3a6a']]);   // solnedgång: orange vid horisonten, rosa och lila upptill
+  skyDome(over, [[-40, '#8a908e'], [0, '#c8ccc8'], [60, '#b0b6b4'], [240, '#8a9294']]);   // mulet
+  for (let i = 0; i < 26; i++) { const a = r() * Math.PI * 2, dd = 200 + r() * 50, y = 80 + r() * 80, w = 40 + r() * 60, cw = Math.cos(a) * dd, sw = Math.sin(a) * dd, hh = 4 + r() * 6; d.box(cw, y, sw, w, hh, w * 0.5, '#e8eef4', '#ffffff', 0.8); set.box(cw, y * 0.7, sw, w * 1.3, hh * 0.6, w * 0.4, '#c86a5a', '#ffb070', 0.8); }   // moln
   skyDome(n, [[-40, '#0a0c14'], [0, '#2a2030'], [30, '#141a2c'], [240, '#06080e']]);   // natthimmel med stadens sken
   // silhuetten längst bort: höga torn åt båda hållen längs avenyn (följer kameran)
   for (let i = 0; i < 90; i++) { const a = r() * Math.PI * 2, dd = 230 + r() * 25, w = 8 + r() * 18, h = 30 + r() * r() * 160; far.box(Math.cos(a) * dd, -5, Math.sin(a) * dd, w, h, w, '#ffffff'); }
   far.box(0, -5, 240, 16, 220, 16, '#ffffff'); far.box(0, 215, 240, 9, 30, 9, '#ffffff', '#ffffff', 0.5); far.box(0, 245, 240, 1, 40, 1, '#ffffff');   // ett högt torn med spira rakt fram
-  return { d: R.upload(d), n: R.upload(n), far: R.upload(far) };
+  return { d: R.upload(d), set: R.upload(set), over: R.upload(over), n: R.upload(n), far: R.upload(far) };
 }
 
 const SC = stage((R) => ({ veh: vehicles(R), wk: walkers(R), sky: sky(R), spr: R.upload(spriteMesh()), rain: R.upload(rainMesh({ seed: 4, n: 300 })), seg: [], hero: [] }));
@@ -203,14 +212,14 @@ const CLOTH = ['#2a2a2e', '#5a4a3a', '#7a2a2a', '#2a3a5a', '#8a7a62', '#3a4a3a',
 const PANTS = ['#1a1a1e', '#2a3a52', '#3a3a3a', '#5a4a3a', '#2a2a3a'].map(hex), SKIN = ['#e0b090', '#c8946e', '#8a5a3a', '#f0c8a8', '#5a3a26'].map(hex), HAIR = ['#2a1e16', '#6a4a2a', '#c8a060', '#1a1a1a', '#8a8a8a'].map(hex);
 
 export function drawCity(w, h, o) {
-  const R = SC.R, M = SC.M, dl = Math.max(0, R.detail), night = !!o.night, t = o.t;
+  const R = SC.R, M = SC.M, dl = Math.max(0, R.detail), tod = o.tod ?? (o.night ? 2 : 0), T0 = TOD[tod], night = tod === 2, t = o.t, SUN = T0.dir;
   const S = (M.seg[dl] || (M.seg[dl] = [0, 1, 2, 3].map((v) => segment(R, dl, v)))), HE = M.hero[dl] || (M.hero[dl] = hero(R, dl));
   const pos = walkAtCity(o.d), ph = o.d / STRIDE * Math.PI, bob = Math.abs(Math.cos(ph)) * 0.035 - 0.01, H = 0;
-  look(R, { sun: night ? 0.05 : 1, wet: night ? 0.75 : 0.45, amb: night ? 0.5 : dl >= 3 ? 1.15 : 1.1, sunDir: night ? MOONDIR : SUNDIR });
+  look(R, { sun: T0.sun, wet: T0.wet, amb: T0.amb * (dl >= 3 ? 1.05 : 1), sunDir: T0.dir });
   const cm = o.cam, yaw = H + Math.PI + cm.yaw, cp = Math.cos(cm.pitch), tgt = [pos.x, 1.4, pos.z];
   const eye = [tgt[0] + Math.sin(yaw) * cp * cm.dist, Math.max(0.3, tgt[1] + Math.sin(cm.pitch) * cm.dist), tgt[2] + Math.cos(yaw) * cp * cm.dist];
-  const fog = night ? [0.05, 0.05, 0.08] : [0.78, 0.7, 0.62], cam = { eye, tgt, fov: 0.95 };
-  const vp = R.frame(w, h, cam, fog, night ? [60, 260] : [80, 300]);
+  const fog = T0.fog, cam = { eye, tgt, fov: 0.95 };
+  const vp = R.frame(w, h, cam, fog, T0.fd);
   const i0 = Math.floor(pos.z / SEG), back = 2, ahead = [2, 3, 3, 4, 4][dl];
   const segs = []; for (let i = i0 - back; i <= i0 + ahead; i++) segs.push([i, S[hash(i) % 4]]);
   // ljus: gatlyktor, metrolampor, skyltfönster (natt) och billyktor
@@ -226,10 +235,10 @@ export function drawCity(w, h, o) {
     if (night && dl >= 1) L.push([lane, 0.7, z - ve.len / 2 - 3, 9, 1.1, 1.05, 0.95]);
   }
   lights(R, L, tgt);
-  R.draw(night ? M.sky.n : M.sky.d, model(eye[0], 0, eye[2]), { unlit: true, nofog: true });
-  R.draw(M.sky.far, model(eye[0], 0, eye[2]), { unlit: true, nofog: true, tint: night ? [0.05, 0.06, 0.1, 1] : [0.62, 0.62, 0.68, 1] });
+  R.draw([M.sky.d, M.sky.set, M.sky.n, M.sky.over][tod], model(eye[0], 0, eye[2]), { unlit: true, nofog: true });
+  R.draw(M.sky.far, model(eye[0], 0, eye[2]), { unlit: true, nofog: true, tint: T0.far });
   if (night) for (let i = 0; i < 120; i++) { const a = i * 2.39, dd = 238, y = 10 + (i * 37) % 120; R.sprite(M.spr, eye[0] + Math.cos(a) * dd, y, eye[2] + Math.sin(a) * dd, 1.6, SPR.flash, { add: true, nofog: true, alpha: 0.5, tint: [1, 0.85, 0.55, 1] }); }   // fönster i silhuetten
-  else R.sprite(M.spr, eye[0] + SUN[0] * 240, SUN[1] * 240, eye[2] + SUN[2] * 240, 50, SPR.flash, { add: true, nofog: true, tint: [1, 0.85, 0.6, 1] });
+  else if (T0.sprite) { R.sprite(M.spr, eye[0] + SUN[0] * 240, SUN[1] * 240, eye[2] + SUN[2] * 240, T0.ss, SPR.flash, { add: true, nofog: true, tint: [...T0.sprite, 1] }); if (tod === 1) R.sprite(M.spr, eye[0] + SUN[0] * 240, SUN[1] * 240, eye[2] + SUN[2] * 240, 160, SPR.flash, { add: true, nofog: true, alpha: 0.35, tint: [1, 0.5, 0.2, 1] }); }   // solen (stor och orange i solnedgången)
   const gl = dl >= 3 ? (dl >= 4 ? 0.65 : 0.45) : 0;
   for (const [i, s] of segs) {
     const Mm = model(0, 0, i * SEG);
@@ -237,7 +246,7 @@ export function drawCity(w, h, o) {
     if (s.wet) R.draw(s.wet, Mm, dl >= 3 ? { gloss: 1 } : {});
     if (s.g) R.draw(s.g, Mm);
     if (s.win) R.draw(s.win, Mm, dl >= 3 ? { gloss: 0.85 } : {});
-    if (s.lit) R.draw(s.lit, Mm, night ? { unlit: true } : { unlit: true, tint: [0.35, 0.36, 0.4, 0.55] });
+    if (s.lit) R.draw(s.lit, Mm, night ? { unlit: true } : { unlit: true, tint: [0.35, 0.36, 0.4, T0.lit] });
     if (s.sign) R.draw(s.sign, Mm, night ? { unlit: true } : {});
   }
   // trafikljus: grönt/gult/rött i cykel om 24 s; avenyn och tvärgatan omvänt
@@ -288,8 +297,8 @@ export function drawCity(w, h, o) {
     for (let j = 0; j < np; j++) { const f = ((t * 0.18 + j / np + x * 0.13) % 1 + 1) % 1; R.sprite(M.spr, x + Math.sin(t * 0.6 + j) * 0.4 + f * 1.5, y + f * 6 * k, z + i * SEG + f * 0.8, (0.8 + f * 3.5) * k, SPR.smoke, { alpha: (night ? 0.3 : 0.4) * (1 - f) * (f < 0.1 ? f * 10 : 1), tint: night ? [0.6, 0.62, 0.7, 1] : [0.95, 0.9, 0.85, 1] }); }
   }
   // ljusstrålar längs tvärgatorna (dag, HD och uppåt) och duggregn på natten
-  if (!night && dl >= 2) for (const [i] of segs) { if (Math.abs(i * SEG + BLOCK + 10 - pos.z) > 160) continue; for (let k = 0; k < 3; k++) R.sprite(M.spr, 40 - k * 25, 6 + k * 2, i * SEG + BLOCK + 10, 30 - k * 5, SPR.smoke, { add: true, alpha: 0.05, tint: [1, 0.8, 0.5, 1] }); }
-  if (night && dl >= 1) drawRain(R, M.rain, eye, t, { alpha: dl >= 3 ? 0.14 : 0.1, layers: dl >= 3 ? [[20, 0], [24, 13]] : [[20, 0]] });
+  if (tod === 1 && dl >= 2) for (const [i] of segs) { if (Math.abs(i * SEG + BLOCK + 10 - pos.z) > 160) continue; for (let k = 0; k < 3; k++) R.sprite(M.spr, 40 - k * 25, 6 + k * 2, i * SEG + BLOCK + 10, 30 - k * 5, SPR.smoke, { add: true, alpha: 0.05, tint: [1, 0.8, 0.5, 1] }); }
+  if ((night || tod === 3) && dl >= 1) drawRain(R, M.rain, eye, t, { alpha: dl >= 3 ? 0.14 : 0.1, layers: dl >= 3 ? [[20, 0], [24, 13]] : [[20, 0]] });
   // duvor och löv på trottoaren (Hög och uppåt)
   if (dl >= 3) for (let k = 0; k < (dl >= 4 ? 10 : 5); k++) { const z = Math.floor(pos.z / 30) * 30 + (k * 13.7) % 60, x = AV + 1 + (k * 2.3) % 4.5; R.sprite(M.spr, x, 0.24, z, 0.22, SPR.spark, { tint: [0.45, 0.46, 0.5, 1], alpha: 0.95 }); }
   R.finish();
