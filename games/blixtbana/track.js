@@ -28,10 +28,31 @@ export const TRACKS = [
     f: (u) => { const a = u * TAU, r = 165 * (1 + 0.14 * Math.cos(4 * a) + 0.1 * Math.sin(a)); return [Math.cos(a) * r, Math.sin(a) * r * 0.95, 8 + 6 * Math.sin(4 * a + 0.7)]; },
     pads: [[0.06, 0], [0.31, -2], [0.56, 2], [0.81, 0]], pit: [0.9, 0.95], sky: 4, col: '#c8ff3d' },
 ];
+// Större och mer omväxlande banor (0.3.25, användaren: "världarna ska vara större, nu är det väldigt repetitivt"):
+// kurvorna skalas 1,7 × i sidled och 1,4 × i höjd; hi = höga broar [från, till, höjd] (andel av varvet) där banan lyfter
+// över staden, tun = tunnlar [från, till] med ljusringar. Inga broar vid åttans korsning (u ≈ 0 och 0,5).
+const SCALE = 1.7, YS = 1.4;
+const EXTRA = {
+  ring: { hi: [[0.28, 0.42, 22]], tun: [[0.6, 0.7]] },
+  dal: { hi: [[0.55, 0.68, 18]], tun: [[0.06, 0.14]] },
+  atta: { hi: [[0.15, 0.32, 12]], tun: [[0.62, 0.7]] },
+  smedja: { hi: [[0.44, 0.58, 20]], tun: [[0.74, 0.82]] },
+  basar: { hi: [[0.17, 0.3, 16]], tun: [[0.6, 0.7]] },
+};
+for (const t of TRACKS) Object.assign(t, EXTRA[t.id] || {});
+// Punkten på banan för u i [0, 1): skalad kurva plus broarna.
+export function shape(tr, u) {
+  const p = tr.f(u); let y = p[2] * YS;
+  for (const [a, b, h] of tr.hi || []) if (u > a && u < b) { const k = Math.sin(Math.PI * (u - a) / (b - a)); y += h * k * k; }
+  return [p[0] * SCALE, p[1] * SCALE, y];
+}
+// Ligger sträckan s (m) i en tunnel / på en hög bro?
+export const inTunnel = (T, s) => { const u = (((s / T.L) % 1) + 1) % 1; return (T.tr.tun || []).some(([a, b]) => u > a && u < b); };
+export const onBridge = (T, s) => { const u = (((s / T.L) % 1) + 1) % 1; return (T.tr.hi || []).some(([a, b]) => u > a + 0.02 && u < b - 0.02); };
 // Bygg banan: jämnt fördelade punkter var ds:e meter, riktning, högervektor, kurvatur (+ = högersväng) och lutning.
 export function build(tr) {
   const N0 = 4000, P = []; let L = 0;
-  for (let i = 0; i <= N0; i++) { const p = tr.f(i / N0); if (i) L += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]); P.push(p); }
+  for (let i = 0; i <= N0; i++) { const p = shape(tr, i / N0); if (i) L += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]); P.push(p); }
   const n = Math.round(L / CONFIG.ds), ds = L / n, X = new Float32Array(n), Z = new Float32Array(n), Y = new Float32Array(n), FX = new Float32Array(n), FZ = new Float32Array(n), K = new Float32Array(n);
   let j = 0, acc = 0;
   for (let i = 0; i < n; i++) {

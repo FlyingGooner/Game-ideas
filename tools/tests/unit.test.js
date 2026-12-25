@@ -194,7 +194,7 @@ T.test('Stålfront: spelaren styr som en stridsvagn (svänga, fram, bak)', () =>
 T.test('Blixtbana: banorna är slutna, breda nog och korsar sig bara på olika höjd', () => {
   for (const tr of BX.TRACKS) {
     const T2 = BX.build(tr); let km = 0, ymin = 1e9; for (const k of T2.K) km = Math.max(km, Math.abs(k)); for (const y of T2.Y) ymin = Math.min(ymin, y);
-    T.ok(T2.L > 1000 && T2.L < 2000, tr.id + ' längd ' + T2.L.toFixed(0)); T.ok(1 / km > 35, tr.id + ' snävaste kurvan ' + (1 / km).toFixed(0) + ' m'); T.ok(ymin >= 0, tr.id + ' ovan mark');
+    T.ok(T2.L > 1600 && T2.L < 3200, tr.id + ' längd ' + T2.L.toFixed(0)); T.ok(1 / km > 35, tr.id + ' snävaste kurvan ' + (1 / km).toFixed(0) + ' m'); T.ok(ymin >= 0, tr.id + ' ovan mark');
     const a = BX.at(T2, 0), b = BX.at(T2, T2.L - 0.01); T.ok(Math.hypot(a.x - b.x, a.z - b.z) < 3, tr.id + ' sluten');
     for (let i = 0; i < T2.n; i += 3) for (let j = i + 40; j < T2.n; j += 3) { if (T2.n - (j - i) < 40) continue; const d = Math.hypot(T2.X[i] - T2.X[j], T2.Z[i] - T2.Z[j]); if (d < 2 * BX.CONFIG.hw + 6) T.ok(Math.abs(T2.Y[i] - T2.Y[j]) > 8, tr.id + ' korsar sig på samma höjd'); }
     for (const [f, d] of tr.pads) T.ok(f >= 0 && f < 1 && Math.abs(d) < BX.CONFIG.hw - 1, tr.id + ' boostplatta på banan');
@@ -203,9 +203,9 @@ T.test('Blixtbana: banorna är slutna, breda nog och korsar sig bara på olika h
 T.test('Blixtbana: datorn kör klart på alla banor utan att alla tappar energin', () => {
   for (let ti = 0; ti < BX.TRACKS.length; ti++) for (const seed of [3, 7]) {
     const r = BX.create({ track: ti, seed, level: 3, ai: [true] });
-    while (r.t < 400 && r.finished + r.cars.filter((c) => c.out).length < BX.CONFIG.cars) { r.events.length = 0; BX.step(r, 1 / 30); }
+    while (r.t < 800 && r.finished + r.cars.filter((c) => c.out).length < BX.CONFIG.cars) { r.events.length = 0; BX.step(r, 1 / 30); }
     T.ok(r.finished >= 4, `bana ${ti} frö ${seed}: ${r.finished} i mål`);
-    const times = r.cars.filter((c) => c.done).map((c) => c.time); T.ok(Math.min(...times) > 40 && Math.max(...times) < 120, 'rimliga tider ' + times.map((x) => x.toFixed(0)).join(' '));
+    const times = r.cars.filter((c) => c.done).map((c) => c.time); T.ok(Math.min(...times) > 60 && Math.max(...times) < 220, 'rimliga tider ' + times.map((x) => x.toFixed(0)).join(' '));
   }
 });
 T.test('Blixtbana: styrning, vägg, boost och laddfält', () => {

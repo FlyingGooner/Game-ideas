@@ -112,7 +112,7 @@ T.test('Blixtbana: start, knappar, vänd sidorna, mål och rekord', async () => 
   void b; ev(key, 'pointerdown', 11); T.eq(r.input.steer, 1, 'höger'); ev(key, 'pointerup', 11); T.eq(r.input.steer, 0, 'släppt');
   me.cd = 0; me.energy = 80; ev(q('.bl-key.b'), 'pointerdown', 12); await T.wait(80); T.ok(me.boostT > 0, 'boost'); ev(q('.bl-key.b'), 'pointerup', 12);
   const L = (() => { let x = 0; for (const c of r.cars) x = Math.max(x, c.s); return x; })(); void L;
-  me.lap = 2; me.s = 1150; me.ai = true;
+  me.lap = 2; me.s = self.GI.game.trackL - 50; me.ai = true;   // banorna är längre sedan 0.3.25
   await T.until(() => self.GI.game.phase === 'end', 'resultatet', 12000);
   T.ok(JSON.parse(localStorage.getItem('gi.data')).rec.blixtbana, 'rekordet sparat');
   await click('.bl-panel [data-bl=menu]', 300); await T.until(() => self.GI.S.phase === 'menu', 'menyn');

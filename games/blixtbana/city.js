@@ -23,7 +23,7 @@ const pick = (r, a) => a[Math.floor(r() * a.length)];
 
 // Ett hus i distriktets stil. b = { x, z, w, h, face (mot banan, eller null) }. m = meshar.
 export function building(dist, m, b, r, L) {
-  const { g, lights, holo, flick } = m, [n0, n1, n2] = L.neon, base = -0.6;
+  const { g, lights, holo, flick } = m, [n0, n1, n2] = L.neon, base = -0.6; let top = b.h, w0 = b.w;
   const windows = (h, w, step, chance, cols) => {
     for (let y = 3; y < h - 2; y += step) for (let f = 0; f < 4; f++) {
       if (r() > chance) continue;
@@ -38,7 +38,7 @@ export function building(dist, m, b, r, L) {
     dq(into === holo ? lights : into, [sx - wx, y, sz - wz], [sx + wx, y, sz + wz], [sx + wx, y + hgt, sz + wz], [sx - wx, y + hgt, sz - wz], c);
   };
   if (dist === 0) {   // Korpspiran: svart glas och borstad titan, toppar som lutar mot banan, hisschakt med ljusspår
-    const col = pick(r, ['#0a0c14', '#0e1018', '#121420']), h = b.h * 1.25;
+    const col = pick(r, ['#0a0c14', '#0e1018', '#121420']), h = b.h * 1.25; top = h;
     g.with(TEX.metal, () => g.box(b.x, base, b.z, b.w, h * 0.7, b.w, col, '#08090e'));
     const fx = b.face != null ? Math.sin(b.face) : 0, fz = b.face != null ? Math.cos(b.face) : 0;
     for (let k = 1; k <= 3; k++) { const o = k * b.w * 0.07; g.with(TEX.metal, () => g.box(b.x + fx * o, base + h * (0.6 + k * 0.1), b.z + fz * o, b.w * (1 - k * 0.12), h * 0.1, b.w * (1 - k * 0.12), col, '#08090e')); }   // lutar in mot banan
@@ -51,17 +51,19 @@ export function building(dist, m, b, r, L) {
     if (r() < 0.25) { const hy = base + h + 3, hs = 12 + r() * 14; for (const [ax, az] of [[1, 0], [0, 1]]) dq(holo, [b.x - ax * hs, hy, b.z - az * hs], [b.x + ax * hs, hy, b.z + az * hs], [b.x + ax * hs, hy + hs * 2.5, b.z + az * hs], [b.x - ax * hs, hy + hs * 2.5, b.z - az * hs], pick(r, [n0, n1])); }   // 3D-hologram 30–70 m
   } else if (dist === 1) {   // Kanalkorridoren: betong, bostadsmoduler, kallt vitt ljus
     const col = pick(r, ['#2a2e34', '#24282e', '#30343a']);
-    g.with(TEX.concrete, () => g.box(b.x, base, b.z, b.w, b.h * 0.8, b.w, col, '#16181c'));
-    windows(b.h * 0.8, b.w, 2.8, 0.5, ['#e8f4ff', '#a8c8d8', '#6a7a88', n0]);
+    const h = b.h * 0.8; top = h;
+    g.with(TEX.concrete, () => g.box(b.x, base, b.z, b.w, h, b.w, col, '#16181c'));
+    windows(h, b.w, 2.8, 0.5, ['#e8f4ff', '#a8c8d8', '#6a7a88', n0]);
+    if (h > 34) { const h2 = h * (0.25 + r() * 0.25), w2 = b.w * 0.62; g.with(TEX.concrete, () => g.box(b.x, base + h, b.z, w2, h2, w2, col, '#16181c')); for (let y = 2; y < h2 - 1; y += 2.8) if (r() < 0.5) lights.box(b.x, base + h + y, b.z, w2 + 0.08, 0.45, w2 * 0.6, '#e8f4ff'); top = h + h2; w0 = w2; }   // indraget torn
     sign(6 + r() * 12, 6, n0);
   } else if (dist === 2) {   // Kraftringen: låga, breda datahallar och logistikcenter med ljuslister, kylfläktar på taket
-    const w = b.w * 1.4, h = Math.min(26, b.h * 0.4) + 6;
+    const w = b.w * 1.4, h = Math.min(26, b.h * 0.4) + 6; top = h + 0.8; w0 = w * 0.4;
     g.with(TEX.metal, () => g.box(b.x, base, b.z, w, h, w, '#3a3e48', '#20232a'));
     for (let y = 2; y < h; y += 4) lights.box(b.x, base + y, b.z, w + 0.1, 0.2, w + 0.1, r() < 0.5 ? n1 : '#b8c0cc');
     for (let k = 0; k < 3; k++) { const fx = b.x + (k - 1) * w * 0.28; g.cyl(fx, base + h, b.z, w * 0.11, 0.8, '#2a2c34', 10); lights.disc(fx, base + h + 0.85, b.z, w * 0.09, '#5a1a1a', 10); }
     sign(4, 5, n0);
   } else if (dist === 3) {   // Smedjekärnan: rött tegel inkapslat i stålburar, gjutjärn, sotgrått
-    const h = Math.min(40, b.h * 0.55) + 8, col = pick(r, ['#6a2e22', '#7a3a28', '#5a2a20']);
+    const h = Math.min(40, b.h * 0.55) + 8, col = pick(r, ['#6a2e22', '#7a3a28', '#5a2a20']); top = h;
     g.with(TEX.brick, () => g.box(b.x, base, b.z, b.w, h, b.w, col, '#2a2420'));
     for (let k = -1; k <= 1; k += 2) for (const ax of [0, 1]) { const o = k * (b.w / 2 + 0.6); g.box(ax ? b.x + o : b.x, base, ax ? b.z : b.z + o, ax ? 0.3 : b.w + 1.4, h + 2, ax ? b.w + 1.4 : 0.3, '#2a2c30', '#2a2c30', 1); }   // stålbur
     for (let y = 6; y < h + 2; y += 6) for (const [sx, sz] of [[b.w + 1.5, 0.35], [0.35, b.w + 1.5]]) g.box(b.x, base + y, b.z, sx, 0.3, sz, '#33353a');
@@ -70,7 +72,7 @@ export function building(dist, m, b, r, L) {
     if (r() < 0.5) { const cx = b.x + (r() - 0.5) * b.w * 0.5, ch = h + 20 + r() * 30; g.with(TEX.brick, () => g.cyl(cx, base + h, b.z, 1.6, ch - h, '#4a2a22', 10, 1.2)); lights.cyl(cx, base + ch - 3, b.z, 1.35, 0.5, n0, 10); m.smoke.push([cx, base + ch, b.z, 1.2]); }   // skorsten (serverkylare) med ljusring och rök
     sign(5 + r() * 8, 5, n1);
   } else {   // Skuggbasaren: containerbostäder staplade upp till 20 våningar, tvättlinor, kabelhärvor, trasiga skyltar
-    const floors = Math.min(20, Math.floor(b.h / 2.6) + 2), cw = b.w;
+    const floors = Math.min(20, Math.floor(b.h / 2.6) + 2), cw = b.w; top = floors * 2.6; w0 = cw * 0.8;
     for (let f = 0; f < floors; f++) {
       const off = (r() - 0.5) * 1.6, col = pick(r, ['#6a4a1a', '#2a4a5a', '#5a2a22', '#3a4a2a', '#4a4a4a', '#7a6a2a']), y = base + f * 2.6;
       g.with(TEX.metal, () => g.box(b.x + off, y, b.z - off * 0.5, cw * (0.8 + r() * 0.3), 2.5, cw * 0.9, col, '#202020'));
@@ -79,6 +81,22 @@ export function building(dist, m, b, r, L) {
     }
     if (b.face != null) sign(4 + r() * 14, 4 + r() * 3, pick(r, L.neon), flick);   // trasig, flimrande skylt
   }
+  // Gemensamt (0.3.25, mer variation): butiker i gatuplan, saker på taket och antenner med blinkande toppljus
+  if (dist !== 2) for (let f = 0; f < 4; f++) {
+    if (r() < 0.35) continue;
+    const o = b.w / 2 + 0.06, c = pick(r, ['#ffcf7a', '#ff7ad0', '#7affe0', '#ff9a4a', '#a0b8ff', n2]), sw = b.w * (0.35 + r() * 0.5);
+    const [x, z, sx, sz] = f === 0 ? [b.x, b.z + o, sw, 0.05] : f === 1 ? [b.x + o, b.z, 0.05, sw] : f === 2 ? [b.x, b.z - o, sw, 0.05] : [b.x - o, b.z, 0.05, sw];
+    lights.box(x, base + 0.3, z, sx, 2.4, sz, c);   // skyltfönster
+    lights.box(x, base + 2.9, z, sx > 1 ? sx * 1.05 : 0.7, 0.35, sz > 1 ? sz * 1.05 : 0.7, pick(r, [n0, n1, '#ffffff']));   // markis med ljuslist
+  }
+  const ty = base + top, nC = 1 + Math.floor(r() * 4);
+  for (let k = 0; k < nC; k++) {
+    const ox = (r() - 0.5) * w0 * 0.6, oz = (r() - 0.5) * w0 * 0.6, kind = r();
+    if (kind < 0.45) g.with(TEX.metal, () => g.box(b.x + ox, ty, b.z + oz, 1.4 + r() * 1.8, 0.9 + r(), 1.2 + r() * 1.4, '#3a3c44', '#24262c'));   // ventilation
+    else if (kind < 0.7) g.cyl(b.x + ox, ty, b.z + oz, 1 + r() * 0.8, 2 + r() * 2, '#4a3a2e', 10);   // vattentank
+    else { const ah = 4 + r() * 12; g.box(b.x + ox, ty, b.z + oz, 0.18, ah, 0.18, '#5a5c64'); lights.box(b.x + ox, ty + ah, b.z + oz, 0.45, 0.45, 0.45, '#ff2a2a'); }   // antenn
+  }
+  if (top > 50 && r() < 0.5) lights.box(b.x, ty + 0.05, b.z, w0 * 0.9, 0.12, w0 * 0.9, pick(r, [n0, n1]));   // ljuslist på takkanten
 }
 
 // Föremål längs banan och distriktets landmärken. ctx = { T, tr, hw, P, clear, r, L, m }.
@@ -113,21 +131,21 @@ export function dress(dist, ctx) {
   }
   // Distriktens egna saker
   if (dist === 1) {   // kanalen: oljesvart vatten, kajer, broar, pråmar med bostadsmoduler och dimbankar
-    water.quad([-420, -0.5, -CANAL], [-420, -0.5, CANAL], [420, -0.5, CANAL], [420, -0.5, -CANAL], '#05080a');
-    for (const sg of [1, -1]) g.with(TEX.concrete, () => g.box(0, -6, sg * (CANAL + 1), 840, 6.1, 2, '#3a3e44'));
-    for (let x = -400; x <= 400; x += 80) { if (!clear(x, 0, 10)) continue; g.with(TEX.concrete, () => g.box(x, -0.6, 0, 6, 0.8, CANAL * 2 + 4, '#3a3e44')); lights.box(x - 3, 0.2, 0, 0.1, 0.1, CANAL * 2 + 4, n0); lights.box(x + 3, 0.2, 0, 0.1, 0.1, CANAL * 2 + 4, n0); }   // broar
-    for (let k = 0; k < 14; k++) { const x = (r() - 0.5) * 760, z = (r() - 0.5) * (CANAL * 1.2); if (!clear(x, z, 14)) continue; g.with(TEX.metal, () => g.box(x, -0.6, z, 14, 1.4, 5, '#1a1e22')); for (let j = 0; j < 3; j++) { g.box(x - 4 + j * 4, 0.8, z, 3.4, 2.4, 3.6, pick(r, ['#2a3a44', '#3a3a3a', '#44403a'])); lights.box(x - 4 + j * 4, 1.6, z + 1.82, 1.2, 0.7, 0.04, '#e8f4ff'); } m.drones.push([x, 6 + r() * 4, z]); }   // pråmar; drönare som skannar vattnet
-    for (let x = -400; x <= 400; x += 30) fogM.quad([x, 0.4, -CANAL], [x + 30, 0.4, -CANAL], [x + 30, 0.4, CANAL], [x, 0.4, CANAL], '#6a8a94');   // låg dimma över vattnet
+    water.quad([-720, -0.5, -CANAL], [-720, -0.5, CANAL], [720, -0.5, CANAL], [720, -0.5, -CANAL], '#05080a');
+    for (const sg of [1, -1]) g.with(TEX.concrete, () => g.box(0, -6, sg * (CANAL + 1), 1440, 6.1, 2, '#3a3e44'));
+    for (let x = -680; x <= 680; x += 80) { if (!clear(x, 0, 10)) continue; g.with(TEX.concrete, () => g.box(x, -0.6, 0, 6, 0.8, CANAL * 2 + 4, '#3a3e44')); lights.box(x - 3, 0.2, 0, 0.1, 0.1, CANAL * 2 + 4, n0); lights.box(x + 3, 0.2, 0, 0.1, 0.1, CANAL * 2 + 4, n0); }   // broar
+    for (let k = 0; k < 24; k++) { const x = (r() - 0.5) * 1300, z = (r() - 0.5) * (CANAL * 1.2); if (!clear(x, z, 14)) continue; g.with(TEX.metal, () => g.box(x, -0.6, z, 14, 1.4, 5, '#1a1e22')); for (let j = 0; j < 3; j++) { g.box(x - 4 + j * 4, 0.8, z, 3.4, 2.4, 3.6, pick(r, ['#2a3a44', '#3a3a3a', '#44403a'])); lights.box(x - 4 + j * 4, 1.6, z + 1.82, 1.2, 0.7, 0.04, '#e8f4ff'); } m.drones.push([x, 6 + r() * 4, z]); }   // pråmar; drönare som skannar vattnet
+    for (let x = -680; x <= 680; x += 30) fogM.quad([x, 0.4, -CANAL], [x + 30, 0.4, -CANAL], [x + 30, 0.4, CANAL], [x, 0.4, CANAL], '#6a8a94');   // låg dimma över vattnet
   }
   if (dist === 2) {   // vindkraftverk med kolfiberblad, transformatorstationer med ljusbågar, en järnväg för godståg
-    for (let k = 0; k < 9; k++) { const a = r() * Math.PI * 2, d = 120 + r() * 120, x = Math.cos(a) * d * 1.4, z = Math.sin(a) * d; if (!clear(x, z, 25)) continue; g.cyl(x, -0.6, z, 1.6, 60, '#b8c0cc', 10, 0.9); m.turb.push([x, 60, z, r() * Math.PI, 1, r() * 6]); lights.box(x, 61, z, 0.6, 0.6, 0.6, n0); }
-    for (let k = 0; k < 10; k++) { const x = (r() - 0.5) * 600, z = (r() - 0.5) * 600; if (!clear(x, z, 18)) continue; for (let j = 0; j < 4; j++) { const tx = x + (j % 2) * 6 - 3, tz = z + (j >> 1) * 6 - 3; g.with(TEX.grate, () => g.box(tx, -0.6, tz, 3.4, 4, 3.4, '#4a4e58', '#2a2c34')); g.cyl(tx, 3.4, tz, 0.3, 2.4, '#8a8e98', 6); } m.arcs.push([x, 5.5, z]); }
-    const rz = 300; g.box(0, -0.6, rz, 840, 0.4, 4, '#2a2a30'); for (const o of [-0.8, 0.8]) lights.box(0, -0.15, rz + o, 840, 0.06, 0.08, '#4a4a58');
+    for (let k = 0; k < 15; k++) { const a = r() * Math.PI * 2, d = 200 + r() * 200, x = Math.cos(a) * d * 1.4, z = Math.sin(a) * d; if (!clear(x, z, 25)) continue; g.cyl(x, -0.6, z, 1.6, 60, '#b8c0cc', 10, 0.9); m.turb.push([x, 60, z, r() * Math.PI, 1, r() * 6]); lights.box(x, 61, z, 0.6, 0.6, 0.6, n0); }
+    for (let k = 0; k < 16; k++) { const x = (r() - 0.5) * 1000, z = (r() - 0.5) * 1000; if (!clear(x, z, 18)) continue; for (let j = 0; j < 4; j++) { const tx = x + (j % 2) * 6 - 3, tz = z + (j >> 1) * 6 - 3; g.with(TEX.grate, () => g.box(tx, -0.6, tz, 3.4, 4, 3.4, '#4a4e58', '#2a2c34')); g.cyl(tx, 3.4, tz, 0.3, 2.4, '#8a8e98', 6); } m.arcs.push([x, 5.5, z]); }
+    const rz = 520; g.box(0, -0.6, rz, 1440, 0.4, 4, '#2a2a30'); for (const o of [-0.8, 0.8]) lights.box(0, -0.15, rz + o, 1440, 0.06, 0.08, '#4a4a58');
     m.train.push([rz, 1]); m.train.push([rz, -1]);
   }
   if (dist === 3) {   // kranar med neonkablar och gnistregn från svetsrobotar
-    for (let k = 0; k < 8; k++) {
-      const x = (r() - 0.5) * 560, z = (r() - 0.5) * 560; if (!clear(x, z, 22)) continue;
+    for (let k = 0; k < 14; k++) {
+      const x = (r() - 0.5) * 950, z = (r() - 0.5) * 950; if (!clear(x, z, 22)) continue;
       const h = 34 + r() * 20, a = r() * Math.PI * 2, jx = Math.cos(a), jz = Math.sin(a);
       g.with(TEX.grate, () => g.box(x, -0.6, z, 2, h, 2, '#8a6a2a', '#8a6a2a'));
       for (let j = -6; j < 26; j += 2) g.box(x + jx * j, h - 0.6, z + jz * j, 1.2, 1.2, 1.2, '#8a6a2a');   // utliggare
@@ -136,10 +154,10 @@ export function dress(dist, ctx) {
     }
   }
   if (dist === 0) {   // svävande luftskepp med strålkastare (dynamiska), fler hologram
-    m.ships.push([0, 90, 0, 220, 0.02]); m.ships.push([0, 120, 0, 300, -0.014]);
+    m.ships.push([0, 90, 0, 370, 0.02]); m.ships.push([0, 120, 0, 500, -0.014]); m.ships.push([0, 105, 0, 260, 0.017]);
   }
   // strålkastare som sveper genom molnen (alla distrikt)
-  for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 + r(), d = 200 + r() * 60; m.search.push([Math.cos(a) * d, Math.sin(a) * d, r() * 6, 0.25 + r() * 0.3]); }
+  for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 + r(), d = 340 + r() * 100; m.search.push([Math.cos(a) * d, Math.sin(a) * d, r() * 6, 0.25 + r() * 0.3]); }
 
   // Landmärke i linje med den längsta raksträckan (syns långt bort och visar var kurvan kommer)
   let best = [0, 0], run = 0, start = 0;

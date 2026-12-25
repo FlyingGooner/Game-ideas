@@ -26,6 +26,8 @@
 - Matchen sparas hela tiden. Stänger du appen fortsätter den där du var nästa gång (pausad). ❚❚ eller Bakåt pausar. Avslutar du räknas matchen inte.
 
 ## Blixtbana
+
+Varje bana har en hög bro med utsikt över staden och en tunnel.
 - Racing i hög fart genom neonstäder, tre varv mot fem datorförare. Farkosten gasar själv.
 - Styrning (välj i panelen före loppet): **Knappar** – ◀ ▶ på ena sidan och BOOST på den andra. **En hand** – allt i ett hörn, tummen kan glida mellan knapparna. **Vänd sidorna** byter sida.
 - Boost kostar energi. Väggar och krockar tar energi. Det gröna laddfältet längs vänsterkanten laddar, gula pilar ger gratis boost. Tar energin slut är du ute.

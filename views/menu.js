@@ -27,7 +27,7 @@ function settings() {
   return [el('h2', { class: 'sheet-title', text: 'Inställningar' }),
     el('section', { class: 'card' }, el('h2', { text: 'Grafik' }),
       // Tydliga grafiknivåer (0.3.20, användaren): namn, vad den är gjord för och bara den valda beskrivs
-      chips('Grafiknivå', 'gen', s.gen, [['gen5', 'Retro (PS1)'], ['gen6', 'Klassisk (PS2)'], ['gen7', 'HD'], ...(hasWebGL2() ? [['gen8', 'Hög · 30 bilder/s'], ['gen9', 'Mobil max · 30 bilder/s']] : [])]),
+      chips('Grafiknivå', 'gen', s.gen, [['gen5', 'Retro (PS1)'], ['gen6', 'Klassisk (PS2)'], ['gen7', 'HD'], ...(hasWebGL2() ? [['gen8', 'Hög'], ['gen9', 'Mobil max']] : [])]),
       el('p', { class: 'muted small', text: GEN_INFO[s.gen] || GEN_INFO.gen6 }),
       hasWebGL2() ? null : el('p', { class: 'muted small', text: 'Hög och Mobil max kräver WebGL 2, som den här webbläsaren saknar.' }),
       chips('Bilder/s', 'fps', s.fps, [[30, '30'], [60, '60'], [0, 'Obegränsad']]),

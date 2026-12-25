@@ -26,6 +26,8 @@
 - The match is saved all the time. If you close the app it continues where you were next time (paused). ❚❚ or Back pauses. If you quit, the match does not count.
 
 ## Blixtbana
+
+Every track has a high bridge overlooking the city and a tunnel.
 - High-speed racing through neon cities, three laps against five computer drivers. The craft accelerates by itself.
 - Controls (choose in the panel before the race): **Buttons** – ◀ ▶ on one side and BOOST on the other. **One hand** – everything in one corner, your thumb can slide between the buttons. **Flip sides** swaps them.
 - Boost costs energy. Walls and crashes drain energy. The green charging strip along the left edge recharges, yellow arrows give a free boost. If your energy runs out, you are out.

@@ -69,6 +69,8 @@ Eget racingspel i hög fart med svävare (inspirerat av genren, inga namn, banor
 
 - Bilder/s väljs fritt på alla grafiknivåer (0.3.23, användaren): att välja nivå ändrar inte bilder/s. Blixtbanas knappar: ◀ ▶ min(144 px, 36 % av höjden), BOOST min(184 px, 46 %).
 
+- Större och mindre repetitiva världar i Blixtbana (0.3.25, användaren): banorna 1,7 × större (1,4 × i höjd), en hög bro och en tunnel med ljusringar per bana (`hi`/`tun` i `track.js`), staden ±720 m med fler hus på djupet (140 + 70 per detaljnivå), butiker i gatuplan, saker på taken, antenner, indragna torn, huvudgator med bilar, pyloner med stag på broarna. Grafiknivåerna heter bara Hög och Mobil max (bilder/s väljs nedanför).
+
 ## Ett spel
 En ES-modul i `games/` som läggs till i `GAMES` (`games/index.js`), `ASSETS` i `sw.js` och här:
 - `id`, `name`, `genre`, `blurb`, `color` (fackets färg)

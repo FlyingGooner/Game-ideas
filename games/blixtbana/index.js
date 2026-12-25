@@ -71,25 +71,45 @@ function world(R, ti) {
   }
   for (let s = tr.pit[0] * T.L; s < tr.pit[1] * T.L; s += 2) pit.quad(P(s, -hw + 2.6, 0.04), P(s + 1.6, -hw + 2.6, 0.04), P(s + 1.6, -hw + 0.4, 0.04), P(s, -hw + 0.4, 0.04), '#5bff9b');
   // marken: mörka gator med ett rutnät av gatljus
-  g.quad([-420, -0.6, -420], [-420, -0.6, 420], [420, -0.6, 420], [420, -0.6, -420], L.ground);
-  for (let x = -400; x <= 400; x += 40) { lights.quad([x - 0.15, -0.55, -400], [x - 0.15, -0.55, 400], [x + 0.15, -0.55, 400], [x + 0.15, -0.55, -400], '#2a2238'); lights.quad([-400, -0.55, x + 0.15], [400, -0.55, x + 0.15], [400, -0.55, x - 0.15], [-400, -0.55, x - 0.15], '#2a2238'); }
+  g.quad([-720, -0.6, -720], [-720, -0.6, 720], [720, -0.6, 720], [720, -0.6, -720], L.ground);
+  for (let x = -680; x <= 680; x += 40) { const c = x % 120 === 0 ? '#3a3050' : '#2a2238', ww = x % 120 === 0 ? 0.4 : 0.15; lights.quad([x - ww, -0.55, -680], [x - ww, -0.55, 680], [x + ww, -0.55, 680], [x + ww, -0.55, -680], c); lights.quad([-680, -0.55, x + ww], [680, -0.55, x + ww], [680, -0.55, x - ww], [-680, -0.55, x - ww], c); }
+  m.streets = []; for (let x = -600; x <= 600; x += 120) m.streets.push([0, x], [1, x]);   // huvudgator med bilar (ritas i drawCity)
   // skyskrapor längs banan: håll avstånd till vägen (alla delar av banan), täta och höga närmast
   const grid = new Map(), cell = 20, key = (x, z) => `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
   for (let i = 0; i < T.n; i++) { const k = key(T.X[i], T.Z[i]); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); }
   const clear = (x, z, rad) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const i of grid.get(`${Math.floor(x / cell) + a},${Math.floor(z / cell) + b}`) || []) if (Math.hypot(T.X[i] - x, T.Z[i] - z) < rad) return false; return true; };
   const blds = [];
   for (let s = 0; s < T.L; s += R.detail >= 3 ? 9 : 11) for (const sg of [1, -1]) {
-    if (r() < 0.25) continue;
+    if (r() < 0.25 || (B.onBridge(T, s) && r() < 0.8) || B.inTunnel(T, s)) continue;   // utsikt från broarna, inga hus vid tunnlarna
     const w = 7 + r() * 9, dd = hw + 5 + w / 2 + r() * 10, p = B.at(T, s), x = p.x + p.rx * sg * dd, z = p.z + p.rz * sg * dd;
     if (blocked(dist, x, z, w) || !clear(x, z, w * 0.75 + hw + 3) || blds.some((b) => Math.abs(b.x - x) < (b.w + w) / 2 + 1 && Math.abs(b.z - z) < (b.w + w) / 2 + 1)) continue;
     blds.push({ x, z, w, h: 18 + r() * r() * 90 + p.y, face: Math.atan2(-p.rx * sg, -p.rz * sg) });
   }
-  const far = 50 + 30 * Math.max(0, R.detail);   // fler hus längre bort på högre nivåer (tätare stad)
+  const far = 140 + 70 * Math.max(0, R.detail);   // fler hus längre bort på högre nivåer (tätare stad)
   for (let i = 0; i < far; i++) {   // fler längre bort (stadens djup)
-    const x = (r() - 0.5) * 720, z = (r() - 0.5) * 720, w = 10 + r() * 16;
+    const x = (r() - 0.5) * 1250, z = (r() - 0.5) * 1250, w = 10 + r() * 16;
     if (!blocked(dist, x, z, w) && clear(x, z, w + hw + 12) && !blds.some((b) => Math.abs(b.x - x) < (b.w + w) / 2 && Math.abs(b.z - z) < (b.w + w) / 2)) blds.push({ x, z, w, h: 30 + r() * 110 });
   }
   for (const b of blds) building(dist, m, b, r, L);
+  // Tunnlar (0.3.25): betongvalv var 4:e meter med ljusringar i distriktets neon, väggar med paneler
+  for (let s = 0; s < T.L; s += 4) {
+    if (!B.inTunnel(T, s)) continue;
+    const k = Math.floor(s / 4), a = P(s, hw + 1.2), b = P(s, -hw - 1.2), c = P(s + 4, -hw - 1.2), d = P(s + 4, hw + 1.2), H = 7.5, upY = (p, y) => [p[0], p[1] + y, p[2]];
+    g.with(TEX.concrete, () => { g.quad(upY(d, H), upY(c, H), upY(b, H), upY(a, H), '#2a2c34'); g.quad(upY(a, H), upY(b, H), upY(c, H), upY(d, H), '#2a2c34'); for (const [p0, p1] of [[a, d], [c, b]]) { g.quad(p0, p1, upY(p1, H), upY(p0, H), '#30323a'); g.quad(p1, p0, upY(p0, H), upY(p1, H), '#30323a'); } });
+    if (k % 3 === 0) { const c0 = k % 6 === 0 ? n0 : n1; for (const [p0, p1] of [[a, b]]) { lights.quad(upY(p0, H - 0.05), upY(p1, H - 0.05), upY(P(s + 0.5, -hw - 1.2), H - 0.05), upY(P(s + 0.5, hw + 1.2), H - 0.05), c0); for (const p of [p0, p1]) lights.box(p[0], p[1], p[2], 0.25, H, 0.25, c0); } }
+    if (k % 2 === 0) for (const sg of [1, -1]) { const p = P(s + 2, sg * (hw + 1.1), 3.2); lights.box(p[0], p[1], p[2], 0.15, 0.4, 0.15, '#d8e4ff'); }
+  }
+  // Höga broar: pyloner med stag och varningsljus där banan lyfter över staden
+  for (let s = 0; s < T.L; s += 70) {
+    if (!B.onBridge(T, s)) continue;
+    const p = B.at(T, s);
+    for (const sg of [1, -1]) {
+      const q = P(s, sg * (hw + 2.5)), top = p.y + 16;
+      g.with(TEX.metal, () => g.box(q[0], -0.6, q[2], 1.2, top + 0.6, 1.2, '#3a3c46'));
+      lights.box(q[0], top, q[2], 0.6, 0.6, 0.6, '#ff2a2a');
+      for (const ds of [-24, -12, 12, 24]) { const e = P(s + ds, sg * (hw + 0.4), 0.2); const n = 10; for (let j = 0; j < n; j++) { const f = j / n; lights.box(q[0] + (e[0] - q[0]) * f, top + (e[1] - top) * f, q[2] + (e[2] - q[2]) * f, 0.08, 0.08, 0.08, '#8a90a8'); } }
+    }
+  }
   dress(dist, { T, tr, hw, P, clear, r, L, m });
   for (const [cx, top, cz, ang, len] of m.gantry) { g.at(cx, top, cz, ang); g.box(0, 0, 0, 0.7, 1, len, '#1e2028'); lights.at(cx, top, cz, ang); lights.box(0, -0.15, 0, 0.75, 0.25, len - 1, L.neon[0]); lights.box(0, 0.6, 0, 0.75, 0.12, len - 1, L.neon[1]); g.at(); lights.at(); }   // portaler över banan
   // himlen kring kameran: glöd vid horisonten och megatorn i silhuett med glesa ljus
@@ -110,7 +130,7 @@ function useWorld(ti) { const k = ti * 8 + Math.max(0, R.detail); if (!WORLD[k])
 function newView() {
   const r = rng(77), traffic = [];
   // floder av flygande trafik i fasta banor mellan skyskraporna: röda bakljus åt ena hållet, vita strålkastare åt andra
-  const lanes = [[240, 34], [300, 48], [360, 62], [200, 80]];
+  const lanes = [[400, 34], [500, 48], [600, 62], [340, 80], [700, 40]];   // 1,7 × större stad (0.3.25)
   for (const [rad, y] of lanes) for (const dir of [1, -1]) for (let i = 0; i < 14; i++) traffic.push({ rad: rad + dir * 3, y: y + dir * 1.5, a: r() * Math.PI * 2, w: dir * (16 + r() * 6) / rad, c: dir > 0 ? [1, 0.25, 0.2] : [0.9, 0.95, 1] });
   return { cam: null, parts: [], shake: 0, traffic, fov: 1, flash: 0 };
 }
@@ -191,11 +211,19 @@ function drawWorld(v, r, w, h, t) {
 // Neo-Tunas rörliga delar: vindkraftverk, strålkastare i molnen, rök, hissar, godståg, luftskepp, drönare, blixtar och gnistor
 function drawCity(W, v, r, t, cam) {
   const m = W.m, L = W.L, me = r.cars[0], T = W.T, q0 = carPose(T, me), n0 = hex(L.neon[0]), n1 = hex(L.neon[1]);
+  // bilar på huvudgatorna nere i staden: vita strålkastare åt ena hållet, röda bakljus åt andra (bara nära kameran)
+  if (m.streets) for (const [ax, c] of m.streets) {
+    const cc = ax ? cam.eye[0] : cam.eye[2]; if (Math.abs(c - (ax ? cam.eye[2] : cam.eye[0])) > 260) continue;
+    for (let j = 0; j < 10; j++) for (const dir of [1, -1]) {
+      const u = ((t * 14 * dir + j * 53 + c * 0.7) % 520 + 520) % 520 - 260 + cc, o = dir * 1.6, x = ax ? u : c + o, z = ax ? c + o : u;
+      R.sprite(M.spr, x, -0.2, z, 1.1, SPR.spark, { tint: dir > 0 ? [1, 0.95, 0.8, 1] : [1, 0.15, 0.1, 1], add: true });
+    }
+  }
   for (const [x, y, z, ry, sc, ph] of m.turb) R.draw(M.blade, model(x, y, z, ry, sc, t * 0.5 + ph));
   drawBeams(R, M.cone, m.search, t);
   for (const [x, y, z, k] of m.smoke) for (let j = 0; j < 4; j++) { const f = ((t * 0.12 + j / 4 + x * 0.001) % 1 + 1) % 1; R.sprite(M.spr, x + f * 6 * k, y + f * 22 * k, z, (2 + f * 9) * k, SPR.smoke, { alpha: 0.5 * (1 - f), tint: [...n0.map((c) => c * 0.5 + 0.25), 0.5] }); }   // upplyst rök
   for (const [x, z, h, ph, c] of m.elev) R.sprite(M.spr, x, (Math.sin(t * 0.25 + ph) * 0.5 + 0.5) * h, z, 1.6, SPR.spark, { tint: [...hex(c), 1], add: true });
-  for (const [rz, dir] of m.train) { const x = ((t * 22 * dir) % 1100 + 1650) % 1100 - 550; R.draw(M.train, model(x, -0.2, rz + dir * 1.5, 0, 1)); R.sprite(M.spr, x - 5, 1.6, rz + dir * 1.5, 2.5, SPR.flash, { tint: [1, 0.9, 0.7, 1], add: true }); }
+  for (const [rz, dir] of m.train) { const x = ((t * 22 * dir) % 1600 + 2400) % 1600 - 800; R.draw(M.train, model(x, -0.2, rz + dir * 1.5, 0, 1)); R.sprite(M.spr, x - 5, 1.6, rz + dir * 1.5, 2.5, SPR.flash, { tint: [1, 0.9, 0.7, 1], add: true }); }
   for (const [x0, y, z0, rad, w] of m.ships) { const a = t * w, x = x0 + Math.cos(a) * rad, z = z0 + Math.sin(a) * rad; R.draw(M.ship, model(x, y, z, -a, 1, Math.PI / 2)); R.draw(M.cone, model(x, y - 4, z, a, 0.5, Math.PI - 0.5), { unlit: true, alpha: 0.05, add: true }); R.sprite(M.spr, x, y - 6, z, 4, SPR.flash, { tint: [1, 0.3, 0.3, 1], add: true, alpha: 0.5 + 0.5 * Math.sin(t * 4) }); }
   for (const [x, y, z] of m.drones) { const dx = Math.sin(t * 0.7 + x) * 6; R.draw(M.drone, model(x + dx, y, z, t)); R.draw(M.cone, model(x + dx, y, z, 0, [0.45, 0.06, 0.45], Math.PI), { unlit: true, alpha: 0.07, add: true }); }
   for (const [x, y, z] of m.arcs) if (Math.sin(t * 13 + x) > 0.93) R.sprite(M.spr, x + Math.random() * 3, y + Math.random() * 2, z, 4 + Math.random() * 3, SPR.spark, { tint: [0.7, 0.6, 1, 1], add: true });   // ljusbågar
@@ -388,6 +416,7 @@ function start(api) {
     if (v.flash > 0) { c.fillStyle = `rgba(255,220,140,${v.flash * 0.6})`; c.fillRect(0, 0, w, h); }
   }
   return {
+    get race() { return r; }, get trackL() { return r ? B.trackOf(r).L : 0; },   // för testerna
     step(dt) {
       if (!r) return;
       const me = r.cars[0];
