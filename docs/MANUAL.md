@@ -25,6 +25,12 @@
 - Styrkänslighet: reglaget före matchen (1–10). Högre svänger snabbare.
 - Matchen sparas hela tiden. Stänger du appen fortsätter den där du var nästa gång (pausad). ❚❚ eller Bakåt pausar. Avslutar du räknas matchen inte.
 
+## Tekniklabbet
+
+Facket längst till höger är en tech demo: en knekt i harnesk går genom en medeltida by och stannar aldrig. Knapparna nertill byter scen, Dag/Natt, grafiknivå och upplösning direkt, och uppe till vänster ser du bilder/s, ms per bild och 1 % sämsta. Dra med ett finger för att vrida kameran, nyp med två för att zooma. Ju högre nivå, desto fler människor, bilar, ljus och detaljer – och på dagen blänker den låga höstsolen i hans harnesk. **Kör benchmark** mäter alla scener och nivåer (cirka 2 minuter) och visar vad telefonen klarar i 30 eller 60 bilder/s.
+
+Bilder/s syns också i spelen: Inställningar → Grafik → Visa bilder/s.
+
 ## Blixtbana
 
 Varje bana har en hög bro med utsikt över staden och en tunnel.

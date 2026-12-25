@@ -170,7 +170,7 @@ const TIER = {
 };
 const NL = 24;   // punktljus (spelen skickar högst R.maxLights: 24 i Mobil max, 16 i gen 8, annars 8)
 const VS = `attribute vec3 aP; attribute vec3 aN; attribute vec3 aC; attribute float aT;
-uniform mat4 uVP; uniform mat4 uM; uniform vec2 uSnap; uniform vec3 uSun; uniform vec3 uEye; uniform vec2 uFog; uniform float uUnlit; uniform vec4 uTint; uniform float uTS; uniform float uFrame; uniform float uPS2;
+uniform mat4 uVP; uniform mat4 uM; uniform vec2 uSnap; uniform vec3 uSun; uniform vec3 uEye; uniform vec2 uFog; uniform float uUnlit; uniform vec4 uTint; uniform float uTS; uniform float uFrame; uniform float uPS2; uniform float uAmbV;
 uniform vec4 uLP[${NL}]; uniform vec3 uLC[${NL}];
 varying vec3 vC; varying float vF; varying vec3 vUV; varying float vT; varying vec3 vW; varying vec3 vN; varying vec4 vTint; varying float vUnlit;
 void main() {
@@ -179,7 +179,7 @@ void main() {
   gl_Position = p;
   vec3 n = normalize((uM * vec4(aN, 0.0)).xyz);
   vW = w.xyz; vN = n; vTint = uTint; vUnlit = uUnlit;
-  float l = mix(0.42 + 0.78 * max(dot(n, uSun), 0.0), 1.0, uUnlit);
+  float l = mix((0.42 + 0.78 * max(dot(n, uSun), 0.0)) * uAmbV, 1.0, uUnlit);   // uAmbV: dag/natt (setAmb)
   vec3 pl = vec3(0.0);   // Retro: färgade punktljus per hörn, som PS1-spelen (0.3.22; de 8 närmaste)
   if (uPS2 < 0.5 && uUnlit < 0.5) for (int i = 0; i < 8; i++) { vec3 L = uLP[i].xyz - w.xyz; float d = length(L), r = uLP[i].w; if (r <= 0.0 || d >= r) continue; float at = 1.0 - d / r; pl += uLC[i] * at * at * (max(dot(n, L / d), 0.0) * 0.8 + 0.2); }
   vC = uPS2 > 0.5 ? aC : mix(aC * (l + pl * 1.2), uTint.rgb, uTint.a);
@@ -369,7 +369,7 @@ export function createRenderer(canvas) {
   const link = (vs, fs, bind) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); if (bind) bind.forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; };
   const prog = link(VS, FS, ['aP', 'aN', 'aC', 'aT']);
   gl.useProgram(prog);
-  const U = {}; for (const n of ['uVP', 'uM', 'uSnap', 'uSun', 'uEye', 'uFog', 'uUnlit', 'uTint', 'uFogC', 'uA', 'uTS', 'uFrame', 'uAdd', 'uSpr', 'uTex', 'uPS2', 'uQ', 'uSunF', 'uCam', 'uFogF', 'uLP', 'uLC', 'uAmb', 'uG8', 'uShadow', 'uLVP', 'uSTexel', 'uWet', 'uSunI', 'uGloss', 'uPBR', 'uPCF', 'uSSR']) U[n] = gl.getUniformLocation(prog, n);
+  const U = {}; for (const n of ['uVP', 'uM', 'uSnap', 'uSun', 'uEye', 'uFog', 'uUnlit', 'uTint', 'uFogC', 'uA', 'uTS', 'uFrame', 'uAdd', 'uSpr', 'uTex', 'uPS2', 'uQ', 'uSunF', 'uCam', 'uFogF', 'uLP', 'uLC', 'uAmb', 'uG8', 'uShadow', 'uLVP', 'uSTexel', 'uWet', 'uSunI', 'uGloss', 'uPBR', 'uPCF', 'uSSR', 'uAmbV']) U[n] = gl.getUniformLocation(prog, n);
   const A = ['aP', 'aN', 'aC', 'aT'].map((n) => gl.getAttribLocation(prog, n));
   const atlas = makeAtlas(), tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, atlas.w, atlas.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, atlas.data);
@@ -382,8 +382,8 @@ export function createRenderer(canvas) {
   gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CCW);
   gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);   // alfa i bilden lämnas (gen 8: blankhet)
   gl.uniform1f(U.uWet, 0.5); gl.uniform1f(U.uSunI, 1);
-  const sun = [0.45, 0.8, 0.4], sl = Math.hypot(...sun); gl.uniform3f(U.uSun, sun[0] / sl, sun[1] / sl, sun[2] / sl); gl.uniform3f(U.uSunF, sun[0] / sl, sun[1] / sl, sun[2] / sl);
-  gl.uniform3f(U.uAmb, 0.36, 0.3, 0.3);
+  const sun = [0.45, 0.8, 0.4]; let sl = Math.hypot(...sun); gl.uniform3f(U.uSun, sun[0] / sl, sun[1] / sl, sun[2] / sl); gl.uniform3f(U.uSunF, sun[0] / sl, sun[1] / sl, sun[2] / sl);
+  gl.uniform3f(U.uAmb, 0.36, 0.3, 0.3); gl.uniform1f(U.uAmbV, 1);
   let vp = null, bound = null, fogNow = [30, 70], camR = [1, 0, 0], camU = [0, 1, 0], camF = [0, 0, 1], ps2 = false, hd = false, g8 = false, q = null, camNow = null, fovNow = 0.9;
   // glödpasset: program, en fyrkant över hela skärmen och tre bildbuffertar (bilden, två små för suddet)
   let post = null, fb = null;
@@ -426,7 +426,8 @@ export function createRenderer(canvas) {
     gl.bindTexture(gl.TEXTURE_2D, tex);
     return fb.ok;
   };
-  let glowOn = false, caNow = 0, tier = 'gen5';
+  let glowOn = false, caNow = 0, tier = 'gen5', ambK = 1;
+  const ambSet = () => { gl.uniform3f(U.uAmb, (hd ? 0.4 : 0.36) * ambK, (hd ? 0.33 : 0.3) * ambK, (hd ? 0.32 : 0.3) * ambK); gl.uniform1f(U.uAmbV, Math.min(1.35, 0.55 + ambK * 0.45)); };
   // gen 8: skuggkartan (2048², djup), program för skugga, SSAO, sudd och slutbild; kastare sparas från förra bilden
   let G8 = null; const casters = [];
   const initG8 = () => {
@@ -478,7 +479,7 @@ export function createRenderer(canvas) {
         } else { gl.uniform1f(U.uPBR, 0); gl.uniform1f(U.uSSR, 0); }
         g8 = !!q; gl.uniform1f(U.uG8, g8 ? 1 : 0);
       }
-      hd = st === 'gen7' || st === 'gen8' || st === 'gen9'; gl.uniform3f(U.uAmb, hd ? 0.4 : 0.36, hd ? 0.33 : 0.3, hd ? 0.32 : 0.3);
+      hd = st === 'gen7' || st === 'gen8' || st === 'gen9'; ambSet();
       tier = TIER[st] && !q ? 'gen7' : st;   // utan WebGL 2 blir Hög och Mobil max som HD
       const want = st === 'gen6' || hd;
       if (want === ps2) return;
@@ -491,6 +492,10 @@ export function createRenderer(canvas) {
     // Våta ytor (gen 8): 0 = torrt, 1 = blankt efter regn. Solens styrka 0–1 (Blixtbana: mulen natt, inget hårt solljus).
     setWet(x) { gl.uniform1f(U.uWet, Math.max(0, Math.min(1, x))); },
     setSun(x) { gl.uniform1f(U.uSunI, Math.max(0, Math.min(1, x))); },
+    // Omgivningsljusets styrka (Tekniklabbet: dag ≈ 1,7, natt ≈ 0,45; spelen 1). Gäller alla nivåer, även Retro.
+    // Solens riktning (mot solen, normaliseras); skuggorna följer med. Spelen: [0.45, 0.8, 0.4]. Tekniklabbet: låg höstsol.
+    setSunDir(v) { if (v[0] === sun[0] && v[1] === sun[1] && v[2] === sun[2]) return; sun[0] = v[0]; sun[1] = v[1]; sun[2] = v[2]; sl = Math.hypot(...sun); gl.uniform3f(U.uSun, sun[0] / sl, sun[1] / sl, sun[2] / sl); gl.uniform3f(U.uSunF, sun[0] / sl, sun[1] / sl, sun[2] / sl); },
+    setAmb(k) { k = Math.max(0.1, Math.min(3, k)); if (k !== ambK) { ambK = k; ambSet(); } },
     // Färgfransar ytterst i bilden (gen 8), 0–1: spelet skalar med farten och boost.
     speedFx(x) { caNow = Math.max(0, Math.min(1, x)); },
     get style() { return tier; },

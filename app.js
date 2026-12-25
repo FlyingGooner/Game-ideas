@@ -74,6 +74,8 @@ function api(g) {
     clearMatch,
     opt: (k, d) => ((S.d.opt[g.id] || {})[k] ?? d),
     setOpt: (k, v) => { (S.d.opt[g.id] || (S.d.opt[g.id] = {}))[k] = v; save(S.d); },
+    // Tekniklabbet: utan gräns för bilder/s under benchmark, och ny storlek när grafiknivån byts
+    uncap: (on) => { uncapped = !!on; }, resize: () => resize(),
   };
 }
 const MATCH = 'gi.match';
@@ -84,7 +86,7 @@ function startGame(g) {
   try { inst = g.start(api(g)); } catch (e) { inst = null; S.game = null; show('menu'); snackbar('Spelet kunde inte starta: ' + String((e && e.message) || e).slice(0, 120), null, null, 8000); }
 }
 const saveNow = () => { if (inst && inst.save) inst.save(); };
-function stopGame() { if (inst) { try { inst.stop(); } catch { /* stängs ändå */ } inst = null; } $('game-root').replaceChildren(); show('menu'); }
+function stopGame() { uncapped = false; if (inst) { try { inst.stop(); } catch { /* stängs ändå */ } inst = null; } $('game-root').replaceChildren(); show('menu'); }
 
 /* ---------- Faser: intro → titel → meny ---------- */
 function show(phase) {
@@ -121,6 +123,7 @@ $('screen').addEventListener('pointercancel', () => { sw = null; });
 /* ---------- Slingan (30, 60 eller obegränsat bilder/s enligt inställningen; inget när appen är dold) ---------- */
 let lastFrame = 0, lastStep = 0; const R_SIZE = { w: 0, h: 0 };
 // Mätaren (Inställningar → Visa bilder/s): bilder/s och ms per bild det senaste halva sekunden, och upplösningen som ritas.
+let uncapped = false;
 const meter = { el: null, n: 0, t: 0, sum: 0, prev: 0 };
 function tickMeter(now, w, h) {
   if (!S.d.settings.meter) { if (meter.el) { meter.el.remove(); meter.el = null; } return; }
@@ -159,7 +162,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (S.bench && !document.hidden) { benchFrame(now); return; }
   if (S.bench) return;
-  const fps = S.d.settings.fps;
+  const fps = uncapped ? 0 : S.d.settings.fps;
   if (document.hidden || (fps && now - lastFrame < 1000 / fps - 2)) return;
   lastFrame = now;
   const t = (now - t0) / 1000, w = bg.width, h = bg.height;

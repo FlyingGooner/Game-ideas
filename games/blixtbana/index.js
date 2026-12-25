@@ -242,7 +242,9 @@ function drawCity(W, v, r, t, cam) {
 let demo = null;
 function preview(ctx, w, h, t, api) {
   if (!ensure(api.canvas)) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h); return; }
-  if (!demo || demo.r.finished >= B.CONFIG.cars - 1 || t - demo.t0 > 120) demo = { r: B.create({ track: Math.floor(Math.random() * B.TRACKS.length), seed: (Math.random() * 1e9) >>> 0, level: 3, ai: [true] }), v: newView(), last: t, t0: t, focus: Math.floor(Math.random() * 6), ft: 9 };
+  if (api.bench && (!demo || demo.bench !== api.bench)) demo = { r: B.create({ track: 0, seed: 4242, level: 3, ai: [true] }), v: newView(), last: t, t0: t, focus: 0, ft: 1e9, bench: api.bench };   // benchmark: alltid samma lopp
+  else if (!api.bench && demo && demo.bench) demo = null;
+  if (!demo || (!demo.bench && (demo.r.finished >= B.CONFIG.cars - 1 || t - demo.t0 > 120))) demo = { r: B.create({ track: Math.floor(Math.random() * B.TRACKS.length), seed: (Math.random() * 1e9) >>> 0, level: 3, ai: [true] }), v: newView(), last: t, t0: t, focus: Math.floor(Math.random() * 6), ft: 9 };
   const d = demo, dt = Math.min(0.1, t - d.last); d.last = t;
   if (d.r.t < B.CONFIG.count) d.r.t = B.CONFIG.count;   // ingen nedräkning i demon
   d.r.events.length = 0; B.step(d.r, dt); effects(d.v, d.r); stepView(d.v, dt);

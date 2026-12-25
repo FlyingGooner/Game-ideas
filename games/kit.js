@@ -23,8 +23,9 @@ export function stage(build) {
 
 // Början på varje bild: grafiknivån från inställningarna och spelets ljusstämning.
 // o: { sun (0–1, solens styrka i Hög/Mobil max), wet (0–1, blöta ytor), speed (0–1, färgfransar i fart) }
+const SUN0 = [0.45, 0.8, 0.4];
 export function look(R, o = {}) {
-  R.setStyle(gfx.gen); R.setSun(o.sun ?? 1); R.setWet(o.wet ?? 0.5); R.speedFx(o.speed ?? 0);
+  R.setStyle(gfx.gen); R.setSun(o.sun ?? 1); R.setAmb(o.amb ?? 1); R.setSunDir(o.sunDir || SUN0); R.setWet(o.wet ?? 0.5); R.speedFx(o.speed ?? 0);
 }
 // Punktljus [[x, y, z, räckvidd, r, g, b], …]: de närmaste punkten at väljs, så många som grafiknivån orkar (8/16/24).
 export function lights(R, list, at) {

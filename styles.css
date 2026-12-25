@@ -381,3 +381,14 @@ html.rot .sheet-body, html.rot .sf-panel, html.rot .bl-panel, html.rot dialog { 
 .bl-joy { touch-action: none; }   /* samma storlek och utseende som Stålfronts joystick */
 .bl-joy.left { left: calc(18px + var(--safe-l, 0px)); right: auto; } .bl-joy.right { left: auto; right: calc(18px + var(--safe-r, 0px)); }
 .bl-joy.on, .bl-joy.on .sf-knob { border-color: #e0482c; } .bl-joy[hidden] { display: none; }
+
+/* Tekniklabbet (0.3.27): ytan för kameran (dra/nyp) under allt annat, mätare uppe till vänster, knappar nertill, resultat i en panel */
+.td-hud { position: absolute; left: calc(12px + var(--safe-l, 0px)); top: 10px; white-space: pre; font: 700 .95rem/1.35 ui-monospace, monospace; color: #36d6e7; text-shadow: 0 0 6px #000, 0 0 2px #000; pointer-events: none; }
+.td-bar { position: absolute; left: 0; right: 0; bottom: calc(8px + var(--safe-b, 0px)); display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 0 10px; }
+.td-bar .chip { background: rgba(5,6,26,.75); color: #fff; border-color: rgba(54,214,231,.5); }
+.td-bar .chip.on { background: #36d6e7; color: #05061a; }
+.td-bar .td-run { border-color: #ffd23f; color: #ffd23f; }
+.td-res .td-row { margin: 4px 0; font-size: .9rem; } .td-ok { color: #5bff9b; font-weight: 700; } .td-bad { color: #ff5b4a; font-weight: 700; }
+.td-res .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+.td-touch { position: absolute; inset: 0; touch-action: none; }
+.td-bar .chip { min-height: 30px; padding: 3px 10px; font-size: .8rem; }

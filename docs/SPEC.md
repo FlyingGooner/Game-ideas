@@ -71,6 +71,16 @@ Eget racingspel i hög fart med svävare (inspirerat av genren, inga namn, banor
 
 - Större och mindre repetitiva världar i Blixtbana (0.3.25, användaren): banorna 1,7 × större (1,4 × i höjd), en hög bro och en tunnel med ljusringar per bana (`hi`/`tun` i `track.js`), staden ±720 m med fler hus på djupet (140 + 70 per detaljnivå), butiker i gatuplan, saker på taken, antenner, indragna torn, huvudgator med bilar, pyloner med stag på broarna. Grafiknivåerna heter bara Hög och Mobil max (bilder/s väljs nedanför).
 
+## Tekniklabbet (fack 6, längst till höger)
+
+Tech demo och benchmark (0.3.27, användaren). `games/teknik/index.js` (skärm, mätare, benchmark) och `soldier.js` (scenen).
+- **Knekten och byn** (användarens scenbeskrivning "Den medeltida byn och knekten", egen design): en knekt i mörkgrå gambeson med stygn, ringbrynja, bröstharnesk och axelskydd i hamrat stål, yllekappa över vänster axel (HD och uppåt), hillebard över höger axel, bälte med svärd, dolk, pung och träflaska, andedräkt i kylan, tunga steg. **Ingen hjälm** (användaren; specens kittelhatt utelämnad). Han går en slingrande väg (≈ 650 m) genom en by med korsvirkeshus och halmtak (mossa, flagnad lerklining från Hög), lerig gata med hjulspår, vattenpölar, halm och småsten, torg med brunn, marknadsstånd och brasa, kapell med klocktorn, smedja med ässja och gnistor, tvättlinor, hund, höns vid gärdsgård, rovor, åkrar, väderkvarn och en borg i fjärran. Dag = sen höstdag med låg sol (`R.setSunDir`), söndertrasade moln, ljusstrålar, markdimma, löv, damm och aska; natt = måne, stjärnor, facklor, lyktor och eldsken i fönstren. Skärpedjup (oskärpa) är medvetet utelämnat: användaren vill ha klar bild.
+- **Live:** grafiknivå (Retro–Mobil max) och upplösning (Auto, 50, 75, 100 % av skärmens) byts direkt utan att inställningen ändras. Mätare uppe till vänster: bilder/s, ms per bild, 1 % sämsta, nivå, upplösning och scen.
+- **Kameran:** dra med ett finger för att vrida runt soldaten, nyp med två för att zooma (1,4–30 m); hjulet zoomar på datorn.
+- **Mer ju högre nivå:** staden (4×4 → 8×9 kvarter), fönster som band → enskilda rutor, butiker, balkonger, träd, sandsäckar, barriärer, pölar, trafikljus, saker på taken; människor 0/8/18/34/60 och bilar som kör 0/4/8/14/22; ljus: gatlyktor (natt), skyltar och trafikljus från Klassisk, bilarnas strålkastare som ljuskällor i Hög och uppåt. Solen blänker i västens plåtar på dagen från Klassisk, skarpare och starkare ju högre nivå; västen, fönster och pölar speglar i Hög och Mobil max.
+- **Benchmark:** soldaten (dag eller natt som valt), Neo-Tuna och Stålfront × alla nivåer, 2 s uppvärmning + 6 s mätning utan gräns för bilder/s, alltid samma sträcka/match/lopp. Resultat: medel, 1 % sämsta, upplösning och omdöme (60 bilder/s om 1 % ≥ 55, 30 om ≥ 27, annars För tungt), poäng = medel bilder/s × 10, kan kopieras. Inget skickas någonstans.
+- Motorn: `R.setAmb(k)` styr omgivningsljuset (dag/natt), `look(R, { amb })`.
+
 ## Ett spel
 En ES-modul i `games/` som läggs till i `GAMES` (`games/index.js`), `ASSETS` i `sw.js` och här:
 - `id`, `name`, `genre`, `blurb`, `color` (fackets färg)

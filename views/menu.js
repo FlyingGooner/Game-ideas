@@ -10,7 +10,7 @@ const chips = (label, act, cur, list) => el('div', { class: 'chips', role: 'grou
   list.map(([v, l]) => el('button', { type: 'button', class: 'chip' + (cur === v ? ' on' : ''), 'data-act': act, 'data-v': String(v), 'aria-pressed': String(cur === v), text: l })));
 const clock = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 function recordCard() {
-  const rows = GAMES.map((g) => { const r = S.d.rec[g.id]; return el('p', {}, el('b', { text: g.name }), el('span', { class: 'muted', text: r ? ` · vinster ${r.wins} · förluster ${r.losses}` + (r.best ? ` · snabbaste seger ${clock(r.best)}` : '') : ' · inte spelat än' })); });
+  const rows = GAMES.filter((g) => !g.tool).map((g) => { const r = S.d.rec[g.id]; return el('p', {}, el('b', { text: g.name }), el('span', { class: 'muted', text: r ? ` · vinster ${r.wins} · förluster ${r.losses}` + (r.best ? ` · snabbaste seger ${clock(r.best)}` : '') : ' · inte spelat än' })); });
   return el('section', { class: 'card' }, el('h2', { text: 'Rekord' }), ...rows);
 }
 const sw = (act, on, label) => el('label', { class: 'check' }, el('input', { type: 'checkbox', role: 'switch', 'data-on': act, checked: on ? true : null }), el('span', { text: label }));

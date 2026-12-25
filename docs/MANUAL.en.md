@@ -25,6 +25,12 @@
 - Steering sensitivity: the slider before the match (1–10). Higher turns faster.
 - The match is saved all the time. If you close the app it continues where you were next time (paused). ❚❚ or Back pauses. If you quit, the match does not count.
 
+## Tech lab
+
+The rightmost slot is a tech demo: a foot soldier in armour walks through a medieval village and never stops. The buttons at the bottom switch scene, Day/Night, graphics level and resolution instantly, and the top left shows frames per second, ms per frame and 1 % lows. Drag with one finger to turn the camera, pinch with two to zoom. The higher the level, the more people, cars, lights and details – and in daylight the low autumn sun glints on his breastplate. **Run benchmark** measures every scene and level (about 2 minutes) and shows what the phone manages at 30 or 60 fps.
+
+Frames per second can also be shown in the games: Settings → Graphics → Show fps.
+
 ## Blixtbana
 
 Every track has a high bridge overlooking the city and a tunnel.
