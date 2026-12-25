@@ -197,6 +197,27 @@ function resize() {
   bctx.imageSmoothingEnabled = !px; pctx.imageSmoothingEnabled = !px;
 }
 addEventListener('resize', resize); portrait.addEventListener?.('change', resize);
+// Vriden sida (html.rot): webbläsaren scrollar då längs skärmens axel, inte sidans – så ark och paneler går inte att
+// scrolla med fingret. Här scrollar vi själva: fingrets rörelse i skärmens x är sidans y (med lite glid efteråt).
+const scroller = { el: null, x: 0, y: 0, moved: false, v: 0, t: 0, raf: 0 };
+const canScroll = (n) => { for (; n && n !== document.body; n = n.parentElement) { if (n.matches?.('input[type=range], canvas')) return null; const st = getComputedStyle(n); if (/(auto|scroll)/.test(st.overflowY) && n.scrollHeight > n.clientHeight + 1) return n; } return null; };
+document.addEventListener('touchstart', (e) => {
+  cancelAnimationFrame(scroller.raf); scroller.el = rotated() && e.touches.length === 1 ? canScroll(e.target) : null;
+  if (scroller.el) { const t = e.touches[0]; Object.assign(scroller, { x: t.clientX, y: t.clientY, moved: false, v: 0, t: performance.now() }); }
+}, { passive: true });
+document.addEventListener('touchmove', (e) => {
+  const sc = scroller; if (!sc.el || !rotated()) return;
+  const t = e.touches[0], dx = t.clientX - sc.x, now = performance.now();
+  if (!sc.moved && Math.abs(dx) < 6 && Math.abs(t.clientY - sc.y) < 6) return;
+  sc.moved = true; e.preventDefault();
+  sc.el.scrollTop += dx; sc.v = dx / Math.max(1, now - sc.t); sc.x = t.clientX; sc.y = t.clientY; sc.t = now;
+}, { passive: false });
+document.addEventListener('touchend', () => {
+  const sc = scroller; if (!sc.el || !sc.moved) { sc.el = null; return; }
+  const el = sc.el; let v = sc.v * 16, last = performance.now(); sc.el = null;
+  const glide = (now) => { const dt = Math.min(40, now - last) / 16; last = now; el.scrollTop += v * dt; v *= Math.pow(0.94, dt); if (Math.abs(v) > 0.3) scroller.raf = requestAnimationFrame(glide); };
+  scroller.raf = requestAnimationFrame(glide);
+});
 function look() {   // scanlines och pixlar enligt inställningarna
   document.body.classList.toggle('crt-on', S.d.settings.crt && (S.d.settings.gen === 'gen5' || S.d.settings.gen === 'gen6'));   // scanlines bara i 5:e–6:e (i HD såg de ut som ett suddigt glas)
   document.body.classList.toggle('pixel', S.d.settings.res === 'low' && S.d.settings.gen === 'gen5');

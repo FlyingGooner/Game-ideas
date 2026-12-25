@@ -60,6 +60,8 @@ Eget racingspel i hög fart med svävare (inspirerat av genren, inga namn, banor
 - **Ljud**: egen racingmusik (132 slag/min, a-moll), turbin efter farten, boost, platta, skrap, krock, nedräkning, varv.
 - Vinst = första plats (rekordet: vinster, förluster, snabbaste seger). Bästa varv per bana i `opt` (hundradelar). Loppet sparas i `gi.match` och fortsätter efter omstart.
 
+- Vriden sida (0.3.14, användaren: menyn gick inte att scrolla): i `html.rot` scrollar webbläsaren längs skärmens axel, så `app.js` scrollar ark och paneler själv (fingrets x = sidans y, med glid); `touch-action: none` på dem.
+
 ## Ett spel
 En ES-modul i `games/` som läggs till i `GAMES` (`games/index.js`), `ASSETS` i `sw.js` och här:
 - `id`, `name`, `genre`, `blurb`, `color` (fackets färg)

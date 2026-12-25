@@ -376,3 +376,4 @@ body.bench .meter { display: none; }
 .bl-pad[hidden], .bl-zone[hidden] { display: none; }
 .bl-key.b.ready { color: #ffd23f; border-color: #ffd23f; box-shadow: 0 0 14px rgba(255,210,63,.45); } .bl-key.b:not(.ready) { opacity: .5; } .bl-key.b.active { background: rgba(255,210,63,.35); opacity: 1; }
 .bl-boost[hidden] { display: none; }
+html.rot .sheet-body, html.rot .sf-panel, html.rot .bl-panel, html.rot dialog { touch-action: none; }   /* vriden sida: app.js scrollar själv */
