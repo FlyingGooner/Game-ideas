@@ -9,9 +9,10 @@ import { STALFRONT } from '../stalfront/index.js';
 import { BLIXTBANA } from '../blixtbana/index.js';
 import { el, rotated } from '../../ui.js';
 import { ensure as ensureS, drawSoldier, walkAt } from './soldier.js';
+import { ensureCity, drawCity } from './metro.js';
 
-const SOLDAT = { preview: null };
-const SCENES = [['Byn', SOLDAT], ['Neo-Tuna', BLIXTBANA], ['Stålfront', STALFRONT]];
+const SOLDAT = { preview: null }, STAD = { preview: null };
+const SCENES = [['Byn', SOLDAT], ['Storstaden', STAD], ['Neo-Tuna', BLIXTBANA], ['Stålfront', STALFRONT]];
 const RES = [[0, 'Auto'], [0.5, '50 %'], [0.75, '75 %'], [1, '100 %']];
 const NAME = { gen5: 'Retro', gen6: 'Klassisk', gen7: 'HD', gen8: 'Hög', gen9: 'Mobil max' };
 const WARM = 2, SECS = 6;
@@ -50,7 +51,7 @@ function start(api) {
     if (barOff) { panel.replaceChildren(el('button', { type: 'button', class: 'chip td-show', 'data-td': 'show', text: 'Visa inställningar' })); panel.hidden = !!run; return; }
     panel.replaceChildren(
       grp('Scen', ...SCENES.map(([n], i) => chip('scene', i, n, i === scene))),
-      ...(scene === 0 ? [grp('Tid på dygnet', chip('night', night ? 0 : 1, night ? 'Natt' : 'Dag', true))] : []),
+      ...(scene <= 1 ? [grp('Tid på dygnet', chip('night', night ? 0 : 1, night ? 'Natt' : 'Dag', true))] : []),
       grp('Grafiknivå', ...gens().map((g) => chip('gen', g, NAME[g], g === gen))),
       grp('Upplösning (andel av skärmens pixlar)', ...RES.map(([k, l]) => chip('res', k, l, k === resK))),
       grp('Mer', el('button', { type: 'button', class: 'chip td-run', 'data-td': 'bench', text: 'Kör benchmark' }), el('button', { type: 'button', class: 'chip', 'data-td': 'hide', text: 'Dölj' }), el('button', { type: 'button', class: 'chip', 'data-td': 'exit', text: 'Till menyn' })));
@@ -114,8 +115,10 @@ function start(api) {
         const bd = run ? (t - run.t0) * 1.45 : d0, H = walkAt(bd).h;   // benchmark: alltid samma sträcka
         camH = camH == null ? H : camH + Math.atan2(Math.sin(H - camH), Math.cos(H - camH)) * Math.min(1, dt * 2.5);
         drawSoldier(W, H0(), { d: bd, t, night, cam, camH });
+      } else if (scene === 1) {
+        if (ensureCity(api.canvas)) drawCity(W, H0(), { d: run ? (t - run.t0) * 1.45 : d0, t, night, cam });
       } else SCENES[scene][1].preview(NOCTX, W, H0(), t, { canvas: api.canvas, bench: run ? run.id * 10 + run.i : 0 });
-      if (run && t - run.t0 >= WARM + SECS) { const s = stats(run.times); run.out.push({ scene: SCENES[scene][0] + (scene === 0 ? (night ? ' · natt' : ' · dag') : ''), gen, avg: s.avg, low: s.low, w: W, h: Hh }); run.i++; benchNext(); }
+      if (run && t - run.t0 >= WARM + SECS) { const s = stats(run.times); run.out.push({ scene: SCENES[scene][0] + (scene <= 1 ? (night ? ' · natt' : ' · dag') : ''), gen, avg: s.avg, low: s.low, w: W, h: Hh }); run.i++; benchNext(); }
       if (now - hudT > 250) {
         hudT = now; const s = stats(times.slice(-90));
         hud.textContent = (run ? `BENCHMARK ${run.i + 1}/${SCENES.length * gens().length} · ${Math.max(0, Math.ceil(WARM + SECS - (t - run.t0)))} s\n` : '')
@@ -128,6 +131,6 @@ function start(api) {
 
 export const TEKNIK = {
   id: 'teknik', name: 'Tekniklabbet', genre: 'Tech demo · benchmark', color: '#36d6e7', slot: 5, tool: true,
-  blurb: 'En knekt går genom en medeltida by, dag eller natt. Byt grafiknivå och upplösning direkt, se bilder/s och kör benchmark.',
+  blurb: 'En knekt går genom en medeltida by, eller en person genom en storstad, dag eller natt. Byt grafiknivå och upplösning direkt, se bilder/s och kör benchmark.',
   preview, start,
 };

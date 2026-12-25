@@ -27,7 +27,7 @@
 
 ## Tech lab
 
-The rightmost slot is a tech demo: a foot soldier in armour walks through a medieval village and never stops. The buttons at the bottom are grouped: Scene, Time of day (Day/Night), Graphics level and Resolution (the share of the screen's pixels that is drawn – Auto follows the graphics level). Hide removes them. The top left shows frames per second, ms per frame and 1 % lows. Drag with one finger to turn the camera, pinch with two to zoom. The higher the level, the more people, cars, lights and details – and in daylight the low autumn sun glints on his breastplate. **Run benchmark** measures every scene and level (about 2 minutes) and shows what the phone manages at 30 or 60 fps.
+The rightmost slot is a tech demo: a foot soldier in armour walks through a medieval village and never stops. The City scene shows a person walking through a big city with high-rises, taxis and steam from the manholes; in High and Mobile max the city is reflected in the wet asphalt. The buttons at the bottom are grouped: Scene, Time of day (Day/Night), Graphics level and Resolution (the share of the screen's pixels that is drawn – Auto follows the graphics level). Hide removes them. The top left shows frames per second, ms per frame and 1 % lows. Drag with one finger to turn the camera, pinch with two to zoom. The higher the level, the more people, cars, lights and details – and in daylight the low autumn sun glints on his breastplate. **Run benchmark** measures every scene and level (about 2 minutes) and shows what the phone manages at 30 or 60 fps.
 
 Frames per second can also be shown in the games: Settings → Graphics → Show fps.
 

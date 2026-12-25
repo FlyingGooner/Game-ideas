@@ -27,7 +27,7 @@
 
 ## Tekniklabbet
 
-Facket längst till höger är en tech demo: en knekt i harnesk går genom en medeltida by och stannar aldrig. Knapparna nertill är grupperade: Scen, Tid på dygnet (Dag/Natt), Grafiknivå och Upplösning (hur stor andel av skärmens pixlar som ritas – Auto följer grafiknivån). Dölj tar bort dem. Uppe till vänster ser du bilder/s, ms per bild och 1 % sämsta. Dra med ett finger för att vrida kameran, nyp med två för att zooma. Ju högre nivå, desto fler människor, bilar, ljus och detaljer – och på dagen blänker den låga höstsolen i hans harnesk. **Kör benchmark** mäter alla scener och nivåer (cirka 2 minuter) och visar vad telefonen klarar i 30 eller 60 bilder/s.
+Facket längst till höger är en tech demo: en knekt i harnesk går genom en medeltida by och stannar aldrig. Scenen Storstaden visar en person som går genom en storstad med höghus, taxibilar och ånga ur gatubrunnarna; i Hög och Mobil max speglar sig staden i den blöta asfalten. Knapparna nertill är grupperade: Scen, Tid på dygnet (Dag/Natt), Grafiknivå och Upplösning (hur stor andel av skärmens pixlar som ritas – Auto följer grafiknivån). Dölj tar bort dem. Uppe till vänster ser du bilder/s, ms per bild och 1 % sämsta. Dra med ett finger för att vrida kameran, nyp med två för att zooma. Ju högre nivå, desto fler människor, bilar, ljus och detaljer – och på dagen blänker den låga höstsolen i hans harnesk. **Kör benchmark** mäter alla scener och nivåer (cirka 2 minuter) och visar vad telefonen klarar i 30 eller 60 bilder/s.
 
 Bilder/s syns också i spelen: Inställningar → Grafik → Visa bilder/s.
 
