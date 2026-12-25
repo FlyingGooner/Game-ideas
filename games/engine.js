@@ -1,4 +1,5 @@
-// games/engine.js – den gemensamma 3D-motorn för alla spel (WebGL 1, inga bibliotek). PS1-stil: plana ytor med enkelt
+// games/engine.js – den gemensamma 3D-motorn för alla spel (WebGL 1, inga bibliotek). Två stilar: PS2 (förval, se Ritaren)
+// och PS1: plana ytor med enkelt
 // solljus per hörn, tät dimma, hörn som "darrar" (avrundas till skärmens låga upplösning), 15-bitars färger med
 // rastrering, små pixeltexturer (32 px, närmaste pixel, affin mappning som ger PS1:s typiska "vågiga" texturer) och
 // platta sprites mot kameran (explosioner i 8 bilder, rök, mynningsflammor). Texturerna ritas i koden (makeAtlas).
@@ -150,18 +151,26 @@ export function makeAtlas(seed = 7) {
 }
 
 /* ---------- Ritaren ---------- */
+// Grafikgenerationen som användaren valt (Inställningar → Grafik); appen sätter gfx.gen, spelen läser den varje bild.
+export const gfx = { gen: 'gen6' };
+// Stilar (setStyle): 'gen5' = PS1-stil och 'gen6'/'gen7' = PS2-stil (förval gen6 sedan 0.3.10, användaren: "höja grafiken till
+// PS2-nivå" och "välja konsolgeneration på grafiken").
+// PS1: solljus per hörn, hörn som darrar, affina texturer med närmaste pixel, 15-bitars färger med raster.
+// PS2: ljus per pixel med upp till 8 punktljus (bränder, explosioner …), högdagrar på metall och våt asfalt,
+// perspektivriktiga och mjukt filtrerade texturer med finare detalj, dimma per pixel och ett glödpass (bloom) efteråt.
 // Texturkoordinaterna räknas från modellens egna koordinater (plant efter ytans riktning), så att inga uv behövs.
-// Affin mappning: uv·w interpoleras och delas med w i pixeln – texturen följer skärmen, inte perspektivet (som PS1).
+const NL = 8;   // punktljus
 const VS = `attribute vec3 aP; attribute vec3 aN; attribute vec3 aC; attribute float aT;
-uniform mat4 uVP; uniform mat4 uM; uniform vec2 uSnap; uniform vec3 uSun; uniform vec3 uEye; uniform vec2 uFog; uniform float uUnlit; uniform vec4 uTint; uniform float uTS; uniform float uFrame;
-varying vec3 vC; varying float vF; varying vec3 vUV; varying float vT;
+uniform mat4 uVP; uniform mat4 uM; uniform vec2 uSnap; uniform vec3 uSun; uniform vec3 uEye; uniform vec2 uFog; uniform float uUnlit; uniform vec4 uTint; uniform float uTS; uniform float uFrame; uniform float uPS2;
+varying vec3 vC; varying float vF; varying vec3 vUV; varying float vT; varying vec3 vW; varying vec3 vN; varying vec4 vTint; varying float vUnlit;
 void main() {
   vec4 w = uM * vec4(aP, 1.0); vec4 p = uVP * w;
-  p.xy = floor(p.xy / p.w * uSnap + 0.5) / uSnap * p.w;
+  if (uPS2 < 0.5) p.xy = floor(p.xy / p.w * uSnap + 0.5) / uSnap * p.w;
   gl_Position = p;
   vec3 n = normalize((uM * vec4(aN, 0.0)).xyz);
+  vW = w.xyz; vN = n; vTint = uTint; vUnlit = uUnlit;
   float l = mix(0.42 + 0.78 * max(dot(n, uSun), 0.0), 1.0, uUnlit);
-  vC = mix(aC * l, uTint.rgb, uTint.a);
+  vC = uPS2 > 0.5 ? aC : mix(aC * l, uTint.rgb, uTint.a);
   vF = clamp((distance(w.xyz, uEye) - uFog.x) / (uFog.y - uFog.x), 0.0, 1.0);
   vec2 uv = vec2(0.0); vT = 0.0;
   if (aT > 99.5) { uv = vec2(aP.x + 0.5, 0.5 - aP.y); vT = uFrame + 1.0; }
@@ -169,62 +178,166 @@ void main() {
     vec3 a = abs(aN); vT = aT;
     uv = (a.y > a.x && a.y > a.z ? aP.xz : a.x > a.z ? vec2(aP.z, -aP.y) : vec2(aP.x, -aP.y)) * uTS;
   }
-  vUV = vec3(uv * p.w, p.w);
+  vUV = uPS2 > 0.5 ? vec3(uv, 1.0) : vec3(uv * p.w, p.w);
 }`;
 const FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
 #endif
-varying vec3 vC; varying float vF; varying vec3 vUV; varying float vT; uniform vec3 uFogC; uniform float uA; uniform float uAdd; uniform float uSpr; uniform sampler2D uTex;
+varying vec3 vC; varying float vF; varying vec3 vUV; varying float vT; varying vec3 vW; varying vec3 vN; varying vec4 vTint; varying float vUnlit;
+uniform vec3 uFogC; uniform float uA; uniform float uAdd; uniform float uSpr; uniform sampler2D uTex; uniform float uQ;
+uniform vec3 uSunF; uniform vec3 uCam; uniform vec2 uFogF; uniform vec4 uLP[${NL}]; uniform vec3 uLC[${NL}]; uniform vec3 uAmb;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
 void main() {
-  vec3 c = vC; float a = uA;
+  vec3 c = vC; float a = uA, shiny = 0.0;
   if (vT > 0.5) {
     float t = floor(vT + 0.5) - 1.0;
     vec2 f = clamp(fract(vUV.xy / vUV.z), 0.5 / 32.0, 31.5 / 32.0);
     vec4 tx = texture2D(uTex, (vec2(mod(t, 8.0), floor(t / 8.0)) + f) / vec2(8.0, 4.0));
-    if (uSpr > 0.5) { c = vC * tx.rgb; a *= tx.a; if (a < 0.04) discard; } else c = vC * tx.rgb * 2.0;
+    if (uSpr > 0.5) { c = vC * tx.rgb; a *= tx.a; if (a < 0.04) discard; }
+    else {
+      c = vC * tx.rgb * 2.0;
+      if (uQ > 0.5) {
+        c *= 0.9 + 0.2 * vnoise(vUV.xy * 96.0);   // finare detalj än texturen (PS2)
+        shiny = t < 1.5 ? 0.15 : t < 2.5 ? 0.7 * (1.0 - tx.r) + 0.35 : t < 3.5 ? 0.2 : t < 4.5 ? 0.9 : t > 6.5 ? 0.6 : 0.1;   // våt asfalt, metall och galler glänser
+      }
+    }
   }
-  c = uAdd > 0.5 ? c * (1.0 - vF) : mix(c, uFogC, vF);
+  if (uQ > 0.5 && uSpr < 0.5) {
+    if (vUnlit < 0.5) {
+      vec3 n = normalize(vN), V = normalize(uCam - vW), base = c;
+      vec3 light = uAmb + vec3(0.62, 0.56, 0.52) * max(dot(n, uSunF), 0.0), spec = vec3(0.0);
+      for (int i = 0; i < ${NL}; i++) {
+        vec3 L = uLP[i].xyz - vW; float d = length(L), r = uLP[i].w;
+        if (r <= 0.0 || d >= r) continue;
+        L /= d; float att = 1.0 - d / r; att *= att;
+        light += uLC[i] * att * (max(dot(n, L), 0.0) * 0.85 + 0.15);
+        spec += uLC[i] * att * pow(max(dot(n, normalize(L + V)), 0.0), 28.0);
+      }
+      spec += vec3(0.25, 0.22, 0.2) * pow(max(dot(n, normalize(uSunF + V)), 0.0), 40.0);
+      c = base * light + spec * shiny * 1.6;
+    }
+    c = mix(c, vTint.rgb, vTint.a);
+    float fz = clamp((distance(vW, uCam) - uFogF.x) / (uFogF.y - uFogF.x), 0.0, 1.0); fz = fz * fz * (3.0 - 2.0 * fz);
+    c = uAdd > 0.5 ? c * (1.0 - fz) : mix(c, uFogC, fz);
+    gl_FragColor = vec4(c, a);
+    return;
+  }
+  float ff = uQ > 0.5 ? clamp((distance(vW, uCam) - uFogF.x) / (uFogF.y - uFogF.x), 0.0, 1.0) : vF;
+  c = uAdd > 0.5 ? c * (1.0 - ff) : mix(c, uFogC, ff);
+  if (uQ > 0.5) { gl_FragColor = vec4(c, a); return; }
   vec2 q = mod(floor(gl_FragCoord.xy), 2.0);
   float d = (q.x * 2.0 + q.y * 3.0 - mod(q.x + q.y, 2.0) * 2.0) / 4.0 - 0.375;
   gl_FragColor = vec4(floor(c * 31.0 + d + 0.5) / 31.0, a);
+}`;
+// Glödpasset: ljusa delar av bilden ner till en fjärdedel, suddas i två steg och läggs på bilden.
+const PVS = `attribute vec2 aQ; varying vec2 vQ; void main() { vQ = aQ * 0.5 + 0.5; gl_Position = vec4(aQ, 0.0, 1.0); }`;
+const PFS = `precision mediump float; varying vec2 vQ; uniform sampler2D uS; uniform sampler2D uB; uniform vec2 uDir; uniform float uMode;
+void main() {
+  if (uMode < 0.5) { vec3 c = texture2D(uS, vQ).rgb; float b = max(max(c.r, c.g), c.b); gl_FragColor = vec4(c * smoothstep(0.55, 1.0, b), 1.0); }
+  else if (uMode < 1.5) { vec3 c = texture2D(uS, vQ).rgb * 0.227; c += (texture2D(uS, vQ + uDir * 1.38).rgb + texture2D(uS, vQ - uDir * 1.38).rgb) * 0.316; c += (texture2D(uS, vQ + uDir * 3.23).rgb + texture2D(uS, vQ - uDir * 3.23).rgb) * 0.07; gl_FragColor = vec4(c, 1.0); }
+  else { vec3 c = texture2D(uS, vQ).rgb + texture2D(uB, vQ).rgb * 1.1; vec2 v = vQ - 0.5; c *= 1.0 - dot(v, v) * 0.55; gl_FragColor = vec4(c, 1.0); }   // bild + glöd, lätt vinjett
 }`;
 export function createRenderer(canvas) {
   const gl = canvas.getContext('webgl', { antialias: false, alpha: false, depth: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
   if (!gl) return null;
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
-  const prog = gl.createProgram();
-  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  const link = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; };
+  const prog = link(VS, FS);
   gl.useProgram(prog);
-  const U = {}; for (const n of ['uVP', 'uM', 'uSnap', 'uSun', 'uEye', 'uFog', 'uUnlit', 'uTint', 'uFogC', 'uA', 'uTS', 'uFrame', 'uAdd', 'uSpr', 'uTex']) U[n] = gl.getUniformLocation(prog, n);
+  const U = {}; for (const n of ['uVP', 'uM', 'uSnap', 'uSun', 'uEye', 'uFog', 'uUnlit', 'uTint', 'uFogC', 'uA', 'uTS', 'uFrame', 'uAdd', 'uSpr', 'uTex', 'uPS2', 'uQ', 'uSunF', 'uCam', 'uFogF', 'uLP', 'uLC', 'uAmb']) U[n] = gl.getUniformLocation(prog, n);
   const A = ['aP', 'aN', 'aC', 'aT'].map((n) => gl.getAttribLocation(prog, n));
-  // texturatlasen: närmaste pixel, ingen mipmap (skarpa, stora pixlar på avstånd också)
   const atlas = makeAtlas(), tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, atlas.w, atlas.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, atlas.data);
-  for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val);
+  const texFilter = (f) => { gl.bindTexture(gl.TEXTURE_2D, tex); for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val); };
+  texFilter(gl.NEAREST);
   gl.uniform1i(U.uTex, 0);
   A.forEach((a) => gl.enableVertexAttribArray(a));
   gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CCW);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-  const sun = [0.45, 0.8, 0.4], sl = Math.hypot(...sun); gl.uniform3f(U.uSun, sun[0] / sl, sun[1] / sl, sun[2] / sl);
-  let vp = null, bound = null, fogNow = [30, 70], camR = [1, 0, 0], camU = [0, 1, 0], camF = [0, 0, 1];
+  const sun = [0.45, 0.8, 0.4], sl = Math.hypot(...sun); gl.uniform3f(U.uSun, sun[0] / sl, sun[1] / sl, sun[2] / sl); gl.uniform3f(U.uSunF, sun[0] / sl, sun[1] / sl, sun[2] / sl);
+  gl.uniform3f(U.uAmb, 0.36, 0.3, 0.3);
+  let vp = null, bound = null, fogNow = [30, 70], camR = [1, 0, 0], camU = [0, 1, 0], camF = [0, 0, 1], ps2 = false, hd = false;
+  // glödpasset: program, en fyrkant över hela skärmen och tre bildbuffertar (bilden, två små för suddet)
+  let post = null, fb = null;
+  const initPost = () => {
+    if (post) return true;
+    try {
+      const p = link(PVS, PFS), q = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, q); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+      post = { p, q, aQ: gl.getAttribLocation(p, 'aQ'), uS: gl.getUniformLocation(p, 'uS'), uB: gl.getUniformLocation(p, 'uB'), uDir: gl.getUniformLocation(p, 'uDir'), uMode: gl.getUniformLocation(p, 'uMode') };
+      bound = null; gl.useProgram(prog); return true;
+    } catch { post = false; return false; }
+  };
+  const target = (w, h, depth) => {
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val);
+    const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    let rb = null; if (depth) { rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb); }
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return { t, f, rb, w, h, ok };
+  };
+  const freeFb = () => { if (!fb) return; for (const x of [fb.scene, fb.a, fb.b]) { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); if (x.rb) gl.deleteRenderbuffer(x.rb); } fb = null; };
+  const ensureFb = (w, h) => {
+    if (fb && fb.w === w && fb.h === h) return fb.ok;
+    freeFb(); const sw = Math.max(1, w >> 2), shh = Math.max(1, h >> 2);
+    fb = { w, h, scene: target(w, h, true), a: target(sw, shh), b: target(sw, shh) }; fb.ok = fb.scene.ok && fb.a.ok && fb.b.ok;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    return fb.ok;
+  };
+  let glowOn = false;
   const R = {
     gl, canvas,
+    // grafikgeneration: 'gen5' (32-bit, PS1-stil), 'gen6' (128-bit, PS2-stil) eller 'gen7' (HD: som gen6, ljusare skuggor; spelet ritar i högre upplösning)
+    setStyle(st) {
+      hd = st === 'gen7'; gl.uniform3f(U.uAmb, hd ? 0.4 : 0.36, hd ? 0.33 : 0.3, hd ? 0.32 : 0.3);
+      const want = st === 'gen6' || st === 'gen7';
+      if (want === ps2) return;
+      ps2 = want; texFilter(ps2 ? gl.LINEAR : gl.NEAREST); gl.uniform1f(U.uPS2, ps2 ? 1 : 0); gl.uniform1f(U.uQ, ps2 ? 1 : 0);
+      if (!ps2) freeFb();
+    },
+    get style() { return hd ? 'gen7' : ps2 ? 'gen6' : 'gen5'; },
+    // Punktljusen för bilden (PS2): [[x, y, z, räckvidd, r, g, b], …], högst 8 (de närmaste väljs av spelet).
+    lights(list) {
+      const P = new Float32Array(NL * 4), C = new Float32Array(NL * 3);
+      list.slice(0, NL).forEach((l, i) => { P.set([l[0], l[1], l[2], l[3]], i * 4); C.set([l[4], l[5], l[6]], i * 3); });
+      gl.uniform4fv(U.uLP, P); gl.uniform3fv(U.uLC, C);
+    },
     upload(mesh) {
       const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.d), gl.STATIC_DRAW);
+      bound = null;
       return { buf, n: mesh.count };
     },
     // Ny bild: storlek i pixlar, kamera {eye, tgt, fov}, dimmans färg och avstånd. Ger vy·projektion (för toScreen).
+    // I PS2-stil ritas bilden först i en buffert; finish() lägger på glöden och visar den.
     frame(w, h, cam, fogC = [0.1, 0.09, 0.2], fog = [30, 70]) {
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      glowOn = ps2 && initPost() && ensureFb(w, h);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, glowOn ? fb.scene.f : null);
       gl.viewport(0, 0, w, h); gl.clearColor(fogC[0], fogC[1], fogC[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      const view = lookAt(cam.eye, cam.tgt); vp = mul(perspective(cam.fov || 0.9, w / h, 2, 320), view);
+      const view = lookAt(cam.eye, cam.tgt); vp = mul(perspective(cam.fov || 0.9, w / h, ps2 ? 0.8 : 2, 320), view);
       camR = [view[0], view[4], view[8]]; camU = [view[1], view[5], view[9]]; camF = [view[2], view[6], view[10]];   // kamerans axlar (för sprites)
-      gl.uniformMatrix4fv(U.uVP, false, vp); gl.uniform2f(U.uSnap, w / 2, h / 2); gl.uniform3f(U.uEye, ...cam.eye);
-      fogNow = fog; gl.uniform2f(U.uFog, fog[0], fog[1]); gl.uniform3f(U.uFogC, ...fogC);
+      gl.uniformMatrix4fv(U.uVP, false, vp); gl.uniform2f(U.uSnap, w / 2, h / 2); gl.uniform3f(U.uEye, ...cam.eye); gl.uniform3f(U.uCam, ...cam.eye);
+      fogNow = fog; gl.uniform2f(U.uFog, fog[0], fog[1]); gl.uniform2f(U.uFogF, fog[0], fog[1]); gl.uniform3f(U.uFogC, ...fogC);
       return vp;
+    },
+    // Avsluta bilden: i PS2-stil glödpasset (ljusa delar suddas och läggs på) – annars ingenting.
+    finish() {
+      if (!glowOn) return;
+      const P = post; gl.useProgram(P.p); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+      gl.bindBuffer(gl.ARRAY_BUFFER, P.q); for (const a of A) if (a !== P.aQ) gl.disableVertexAttribArray(a); gl.enableVertexAttribArray(P.aQ); gl.vertexAttribPointer(P.aQ, 2, gl.FLOAT, false, 0, 0); bound = null;
+      gl.uniform1i(P.uS, 0); gl.uniform1i(P.uB, 1);
+      const pass = (dst, src, mode, dx, dy) => { gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.f : null); gl.viewport(0, 0, dst ? dst.w : fb.w, dst ? dst.h : fb.h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.t); gl.uniform1f(P.uMode, mode); gl.uniform2f(P.uDir, dx, dy); gl.drawArrays(gl.TRIANGLES, 0, 6); };
+      pass(fb.a, fb.scene, 0, 0, 0);
+      pass(fb.b, fb.a, 1, 1 / fb.a.w, 0); pass(fb.a, fb.b, 1, 0, 1 / fb.a.h);
+      pass(fb.b, fb.a, 1, 2 / fb.a.w, 0); pass(fb.a, fb.b, 1, 0, 2 / fb.a.h);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fb.a.t);
+      pass(null, fb.scene, 2, 0, 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.useProgram(prog); for (const a of A) gl.enableVertexAttribArray(a); if (P.aQ >= 0 && !A.includes(P.aQ)) gl.disableVertexAttribArray(P.aQ);
+      gl.enable(gl.DEPTH_TEST);
     },
     // Rita en uppladdad modell. o: {tint: [r,g,b,a], unlit, alpha, add (ljus som lyser upp), nofog (himlen)}
     draw(m, M, o = {}) {
@@ -237,9 +350,9 @@ export function createRenderer(canvas) {
       gl.uniform1f(U.uUnlit, o.unlit ? 1 : 0); gl.uniform1f(U.uTS, o.ts || 1 / 3); gl.uniform1f(U.uFrame, o.frame || 0); gl.uniform1f(U.uAdd, o.add ? 1 : 0); gl.uniform1f(U.uSpr, o.frame != null ? 1 : 0);
       const a = o.alpha == null ? 1 : o.alpha; gl.uniform1f(U.uA, a);
       if (a < 1 || o.add || o.frame != null) { gl.enable(gl.BLEND); gl.depthMask(false); if (o.add) gl.blendFunc(gl.SRC_ALPHA, gl.ONE); }
-      if (o.nofog) gl.uniform2f(U.uFog, 1e5, 2e5);
+      if (o.nofog) { gl.uniform2f(U.uFog, 1e5, 2e5); gl.uniform2f(U.uFogF, 1e5, 2e5); }
       gl.drawArrays(gl.TRIANGLES, 0, m.n);
-      if (o.nofog) gl.uniform2f(U.uFog, fogNow[0], fogNow[1]);
+      if (o.nofog) { gl.uniform2f(U.uFog, fogNow[0], fogNow[1]); gl.uniform2f(U.uFogF, fogNow[0], fogNow[1]); }
       if (a < 1 || o.add || o.frame != null) { gl.disable(gl.BLEND); gl.depthMask(true); if (o.add) gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); }
     },
     // En sprite (spriteMesh) mot kameran i (x, y, z), storlek s, bild frame i atlasen (SPR). o som draw.

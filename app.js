@@ -5,6 +5,7 @@ import { S, el, btn, snackbar, rotated } from './ui.js';
 import { topLayer, layerDepth, closeTop } from './nav.js';
 import { SFX, unlock, loop, music } from './sound.js';
 import { slots } from './games/index.js';
+import { gfx } from './games/engine.js';
 import { drawBg, drawIntro, drawTitle, drawStatic } from './render.js';
 import { sheetBody, ACTS as MENU_ACTS } from './views/menu.js';
 import { initData, maybeAskBackup, ACTS as DATA_ACTS } from './views/data.js';
@@ -19,7 +20,7 @@ const CONFIG = {
 const $ = (id) => document.getElementById(id);
 const bg = $('bg'), bctx = bg.getContext('2d'), pv = $('preview'), pctx = pv.getContext('2d'), gl = $('gl');
 let t0 = performance.now(), introT0 = 0, inst = null;
-const scale = () => Math.min(CONFIG.res[S.d.settings.res] || 0.5, Math.min(2, self.devicePixelRatio || 1));
+const scale = () => gfx.gen === 'gen7' ? Math.min(2, self.devicePixelRatio || 1) : Math.min(CONFIG.res[S.d.settings.res] || 0.5, Math.min(2, self.devicePixelRatio || 1));   // 7:e generationen: alltid full upplösning
 
 /* ---------- Facken ---------- */
 const all = () => slots();
@@ -118,20 +119,57 @@ $('screen').addEventListener('pointerup', (e) => {
 $('screen').addEventListener('pointercancel', () => { sw = null; });
 
 /* ---------- Slingan (30, 60 eller obegränsat bilder/s enligt inställningen; inget när appen är dold) ---------- */
-let lastFrame = 0, lastStep = 0;
+let lastFrame = 0, lastStep = 0; const R_SIZE = { w: 0, h: 0 };
+// Mätaren (Inställningar → Visa bilder/s): bilder/s och ms per bild det senaste halva sekunden, och upplösningen som ritas.
+const meter = { el: null, n: 0, t: 0, sum: 0, prev: 0 };
+function tickMeter(now, w, h) {
+  if (!S.d.settings.meter) { if (meter.el) { meter.el.remove(); meter.el = null; } return; }
+  if (!meter.el) { meter.el = el('div', { class: 'meter', 'data-no-tr': '', 'aria-hidden': 'true' }); document.body.append(meter.el); meter.t = now; meter.n = 0; }
+  meter.n++; if (meter.prev) meter.sum += now - meter.prev; meter.prev = now;
+  if (now - meter.t >= 500) { const f = meter.n * 1000 / (now - meter.t), ms = meter.sum / Math.max(1, meter.n); meter.el.textContent = `${f.toFixed(0)} fps · ${ms.toFixed(1)} ms · ${GEN_TXT[gfx.gen]} · ${w}×${h}`; meter.t = now; meter.n = 0; meter.sum = 0; }
+}
+const GEN_TXT = { gen5: 'gen 5', gen6: 'gen 6', gen7: 'gen 7' };
+// Benchmark: samma demomatch (Centrum, fast frö) i 12 s per generation, obegränsat bilder/s, i hela skärmen.
+// De två första sekunderna räknas inte (uppvärmning). Resultatet (snitt och sämsta 1 %) visas under Inställningar → Grafik.
+const BENCH = { secs: 12, warm: 2, gens: ['gen5', 'gen6', 'gen7'] };
+function benchStart() {
+  const g = all().find((x) => x && x.id === 'stalfront'); if (!g) return;
+  S.bench = { g, i: 0, t0: 0, times: [], res: [], keep: S.d.settings.gen, run: Date.now() };
+  S.sheet = null; S.sheet2 = null; document.body.classList.add('bench'); benchGen(); render();
+}
+function benchGen() { const b = S.bench; gfx.gen = BENCH.gens[b.i]; resize(); b.t0 = 0; b.times = []; b.last = 0; }
+function benchFrame(now) {
+  const b = S.bench, w = bg.width, h = bg.height;
+  if (!b.t0) b.t0 = now;
+  const el2 = (now - b.t0) / 1000;
+  if (b.last && el2 > BENCH.warm) b.times.push(now - b.last);
+  b.last = now;
+  try { b.g.preview(bctx, w, h, el2, { canvas: gl, bench: b.run * 10 + b.i }); } catch (err) { console.error(err); }
+  bctx.fillStyle = 'rgba(0,0,0,.6)'; bctx.fillRect(0, 0, w, 22 * scale() * 2);
+  bctx.fillStyle = '#36d6e7'; bctx.font = `${Math.round(12 * scale() * 2)}px ui-monospace, monospace`; bctx.fillText(`BENCHMARK ${GEN_TXT[gfx.gen]} · ${Math.max(0, Math.ceil(BENCH.secs - el2))} s · ${w}×${h}`, 8, 16 * scale() * 2);
+  if (el2 < BENCH.secs) return;
+  const ts = b.times.slice().sort((x, y) => x - y), avg = ts.length * 1000 / Math.max(1, ts.reduce((x, y) => x + y, 0)), p99 = ts[Math.floor(ts.length * 0.99)] || 1000;
+  b.res.push({ gen: BENCH.gens[b.i], avg, low: 1000 / p99, w, h });
+  if (++b.i < BENCH.gens.length) { benchGen(); return; }
+  S.benchRes = { res: b.res, ua: navigator.userAgent }; S.bench = null; gfx.gen = S.d.settings.gen; document.body.classList.remove('bench');
+  S.sheet = { kind: 'settings' }; render(); look();
+}
 function frame(now) {
   requestAnimationFrame(frame);
+  if (S.bench && !document.hidden) { benchFrame(now); return; }
+  if (S.bench) return;
   const fps = S.d.settings.fps;
   if (document.hidden || (fps && now - lastFrame < 1000 / fps - 2)) return;
   lastFrame = now;
   const t = (now - t0) / 1000, w = bg.width, h = bg.height;
+  tickMeter(now, S.phase === 'game' && R_SIZE.w ? R_SIZE.w : w, S.phase === 'game' && R_SIZE.h ? R_SIZE.h : h);
   if (S.phase === 'game') {
     const dt = Math.min(0.1, (now - (lastStep || now)) / 1000); lastStep = now;
     if (!inst) return;
     const g = $('game'), r = { width: g.clientWidth, height: g.clientHeight };   // sidans mått (även när den är vriden)
     try {
       if (topLayer(S) === 'game') inst.step(dt);
-      if (topLayer(S) === 'game' || !S.paintedPause) { inst.draw(r.width, r.height, t, scale()); S.paintedPause = topLayer(S) !== 'game'; }
+      if (topLayer(S) === 'game' || !S.paintedPause) { inst.draw(r.width, r.height, t, scale()); R_SIZE.w = Math.round(r.width * scale()); R_SIZE.h = Math.round(r.height * scale()); S.paintedPause = topLayer(S) !== 'game'; }
     } catch (err) {   // fel i spelet: ta bort matchen (annars kommer den tillbaka vid varje start) och gå till menyn
       console.error(err); clearMatch(); S.sheet = null; S.sheet2 = null; S.game = null; render(); snackbar('Spelet stötte på ett fel – matchen togs bort');
     }
@@ -150,7 +188,7 @@ function setRot() { document.documentElement.classList.toggle('rot', portrait.ma
 setRot();
 function resize() {
   setRot();
-  const px = S.d.settings.res === 'low', k = scale(), rot = rotated();
+  const px = S.d.settings.res === 'low' && gfx.gen === 'gen5', k = scale(), rot = rotated();
   bg.width = Math.max(1, Math.round((rot ? innerHeight : innerWidth) * k)); bg.height = Math.max(1, Math.round((rot ? innerWidth : innerHeight) * k));
   const r = { width: pv.clientWidth, height: pv.clientHeight };
   pv.width = Math.max(1, Math.round((r.width || 320) * k)); pv.height = Math.max(1, Math.round((r.height || 240) * k));
@@ -159,7 +197,8 @@ function resize() {
 addEventListener('resize', resize); portrait.addEventListener?.('change', resize);
 function look() {   // scanlines och pixlar enligt inställningarna
   document.body.classList.toggle('crt-on', S.d.settings.crt);
-  document.body.classList.toggle('pixel', S.d.settings.res === 'low');
+  document.body.classList.toggle('pixel', S.d.settings.res === 'low' && S.d.settings.gen === 'gen5');
+  gfx.gen = S.d.settings.gen;
   resize();
 }
 
@@ -202,6 +241,7 @@ function back() { if (!topLayer(S)) return; closeTop(S); render(); }
 
 /* ---------- Knappar ---------- */
 const ACTS = {
+  bench: () => benchStart(),
   settings: () => { if (S.d.settings.sound) SFX.open(); S.sheet = { kind: 'settings' }; render(); },
   close: () => back(),
   reload: () => location.reload(),

@@ -1,6 +1,6 @@
 // games/stalfront/index.js – Stålfront: eget strategispel i stående läge. Ta utposter med din robot, köp enheter och
 // förstör fiendens högkvarter. Simuleringen finns i sim.js, modellerna i models.js, 3D-motorn i games/engine.js.
-import { createRenderer, model, toScreen, SPR } from '../engine.js';
+import { createRenderer, model, toScreen, SPR, gfx } from '../engine.js';
 import * as G from './sim.js';
 import { buildModels, buildCity, TEAM, HORIZON } from './models.js';
 import { el, rotated } from '../../ui.js';
@@ -115,11 +115,27 @@ function stepView(v, s, dt) {
     const a = v.anim.get(e.id) || { ph: 0, x: e.x, z: e.z }; a.ph += Math.hypot(e.x - a.x, e.z - a.z) * 1.6; a.x = e.x; a.z = e.z; v.anim.set(e.id, a);
   }
 }
+// Punktljusen (gen 6–7): bränder, eld, mynningsflammor, robotarnas strålkastare och gatlampor – de 8 närmaste kameran.
+function pointLights(v, s, t) {
+  const c = v.cam.tgt, L = [];
+  for (const f of M.fires || []) L.push([f[0], f[1] + 0.6, f[2], 7 * f[3], 1.6 * (0.85 + 0.15 * Math.sin(t * 13 + f[0])), 0.6, 0.18]);
+  for (const f of v.fx) {
+    const a = f.life / f.max;
+    if (f.k === 'fire') L.push([f.x, f.y + 0.8, f.z, 9 * f.size, 2.4 * a, 1.1 * a, 0.3 * a]);
+    else if (f.k === 'flash') L.push([f.x, f.y, f.z, 6, ...f.col.map((x) => x * 1.6)]);
+  }
+  for (const e of s.ents) if (e.kind === 'mech' && !(e.dead > 0)) L.push([e.x, 2, e.z, 6, ...RGB[e.team].map((x) => x * 0.7)]);
+  for (const [x, z] of M.lampPos) L.push([x, 3.2, z, 6, LAMP[0] * 0.9, LAMP[1] * 0.9, LAMP[2] * 0.9]);
+  const dd = (l) => Math.hypot(l[0] - c[0], l[2] - c[2]) - l[3] * 0.5;
+  return L.filter((l) => dd(l) < 40).sort((a, b) => dd(a) - dd(b)).slice(0, 8);
+}
 function drawWorld(v, s, w, h, t) {
   useMap(s);
   v.wide = w > h * 1.2;
   const k = v.camK ?? 0.4, sh = v.shake * 1.5, cam = sh ? { ...v.cam, eye: v.cam.eye.map((c) => c + (Math.random() - 0.5) * sh) } : v.cam;
+  R.setStyle(gfx.gen);
   const vp = R.frame(w, h, cam, FOG, [36 + 26 * k, 125 + 60 * k]);   // tät, mörk dimma (men så att staden känns stor)
+  if (R.style !== 'gen5') R.lights(pointLights(v, s, t));
   R.draw(M.sky, model(v.cam.eye[0], 0, v.cam.eye[2]), { unlit: true, nofog: true });
   R.draw(M.ground, model());
   R.draw(M.lights, model(), { unlit: true });
@@ -238,6 +254,7 @@ function drawWorld(v, s, w, h, t) {
   // regn runt kameran: två lager som faller med olika fart (lådan upprepas var 16:e meter i höjd)
   if (M.rain) { const cx = Math.round(v.cam.tgt[0] / 40) * 40, cz = Math.round(v.cam.tgt[2] / 40) * 40; for (const [sp, off] of [[14, 0], [11, 8]]) for (const dx of [-40, 0, 40]) for (const dz of [-40, 0, 40]) R.draw(M.rain, model(cx + dx, 16 - ((t * sp + off) % 16) - 2, cz + dz), { unlit: true, alpha: 0.16, add: true }); }
   for (const e of s.ents) if (e.kind === 'mech' && !(e.dead > 0)) R.draw(M.pool, model(e.x, 0, e.z, 0, 2.4), { tint: [...RGB[e.team], 1], unlit: true, alpha: 0.28, add: true });
+  R.finish();
   return vp;
 }
 const mix = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k);
@@ -264,6 +281,8 @@ function follow(v, x, z, dt, camK, yaw = Math.PI) {
 let demo = null;
 function preview(ctx, w, h, t, api) {
   if (!ensure(api.canvas)) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h); return; }
+  if (api.bench && (!demo || demo.bench !== api.bench)) demo = { s: G.create({ ai: [true, true], map: 0, seed: 4242 }), v: newView(), last: t, focus: null, ft: 0, end: 0, bench: api.bench };   // benchmark: alltid samma match
+  else if (!api.bench && demo && demo.bench) demo = null;
   if (!demo || (demo.s.winner >= 0 && t - demo.end > 3)) demo = { s: G.create({ ai: [true, true], map: Math.floor(Math.random() * G.MAPS.length), seed: (Math.random() * 1e9) >>> 0 }), v: newView(), last: t, focus: null, ft: 0, end: 0 };
   const d = demo, dt = Math.min(0.1, t - d.last); d.last = t;
   G.useMap(d.s.map);

@@ -316,3 +316,10 @@ html.rot .sheet-body { max-height: 94vw; }
 .sf-msg span.foe { border-color: #e0482c; color: #ff9a80; text-shadow: 0 0 6px rgba(255,60,30,.5); }
 .sf-joy.on, .sf-joy.on .sf-knob { border-color: #e0482c; }
 .sf-mini { border-color: #5a1c14; }
+
+/* 0.3.10: mätare för bilder/s och benchmark */
+.meter { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(4px + var(--safe-b, 0px)); z-index: 50; pointer-events: none; font: 700 11px/1.2 ui-monospace, "DejaVu Sans Mono", Menlo, monospace; color: #36d6e7; background: rgba(0,0,0,.65); padding: 3px 8px; border-radius: 4px; }
+body.bench #menu, body.bench #title, body.bench .sheet, body.bench #game, body.bench #crt { visibility: hidden; }
+body.bench #bg { z-index: 40; }
+.bench-res p { margin: 4px 0; font-variant-numeric: tabular-nums; }
+body.bench .meter { display: none; }

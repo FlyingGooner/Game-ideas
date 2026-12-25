@@ -39,7 +39,9 @@ T.test('grafik: 60 bilder/s och hög upplösning sparas', async () => {
   await click('#sheet [data-act=fps][data-v="60"]'); await click('#sheet [data-act=res][data-v=high]');
   const d = JSON.parse(localStorage.getItem('gi.data'));
   T.eq(d.settings.fps, 60); T.eq(d.settings.res, 'high'); T.ok(!document.body.classList.contains('pixel'), 'inte pixlig');
-  await click('#sheet [data-act=res][data-v=low]'); T.ok(document.body.classList.contains('pixel'), 'pixlig');
+  await click('#sheet [data-act=res][data-v=low]'); T.ok(!document.body.classList.contains('pixel'), 'gen 6: mjuk, inte pixlig');
+  await click('#sheet [data-act=gen][data-v=gen5]'); T.eq(JSON.parse(localStorage.getItem('gi.data')).settings.gen, 'gen5'); T.ok(document.body.classList.contains('pixel'), 'gen 5: pixlig');   // resten av testerna i gen 5 (lättare utan grafikkort)
+  await click('#sheet [data-on=meter]'); T.ok(q('.meter'), 'mätaren syns'); await click('#sheet [data-on=meter]');
   await click('#sheet [data-act=close]'); await T.until(() => !q('#sheet').open, 'stängt');
 });
 T.test('Stålfront: genomgång, start, köp, paus med Bakåt, avsluta', async () => {

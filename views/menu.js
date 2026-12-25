@@ -25,10 +25,16 @@ function settings() {
   const s = S.d.settings;
   return [el('h2', { class: 'sheet-title', text: 'Inställningar' }),
     el('section', { class: 'card' }, el('h2', { text: 'Grafik' }),
+      chips('Konsolgeneration', 'gen', s.gen, [['gen5', '5:e (32-bit)'], ['gen6', '6:e (128-bit)'], ['gen7', '7:e (HD)']]),
+      el('p', { class: 'muted small', text: '5:e: kantiga pixlar och darrande hörn. 6:e: ljus och skuggor per pixel, glans, mjuka texturer och glöd. 7:e: som 6:e i full upplösning (drar mest batteri).' }),
       chips('Bilder/s', 'fps', s.fps, [[30, '30'], [60, '60'], [0, 'Obegränsad']]),
       chips('Upplösning', 'res', s.res, [['low', 'Låg (retro)'], ['mid', 'Mellan'], ['high', 'Hög']]),
       el('p', { class: 'muted small', text: '30 bilder/s och Låg upplösning sparar mest batteri och ser ut som förr. Obegränsad = så snabbt skärmen hinner.' }),
-      sw('crt', s.crt, 'Scanlines (gammal tv)')),
+      sw('crt', s.crt, 'Scanlines (gammal tv)'),
+      sw('meter', s.meter, 'Visa bilder/s'),
+      S.game ? null : el('div', { class: 'row-btns' }, el('span', { text: 'Benchmark (36 s)' }), btn('Kör benchmark', 'bench', { class: 'btn small' })),
+      el('p', { class: 'muted small', text: 'Samma demomatch i 12 s per generation, så fort telefonen hinner. Skärmen sätter taket (ofta 60 eller 120 bilder/s).' }),
+      S.benchRes ? el('div', { class: 'bench-res' }, S.benchRes.res.map((r) => el('p', {}, el('b', { 'data-no-tr': '', text: r.gen.replace('gen', 'Gen ') }), el('span', { 'data-no-tr': '', text: ` ${r.avg.toFixed(0)} fps · 1 % low ${r.low.toFixed(0)} · ${r.w}×${r.h}` })))) : null),
     el('section', { class: 'card' }, el('h2', { text: 'Ljud och start' }),
       sw('sound', s.sound, 'Ljud'), sw('music', s.music, 'Musik i spelen'), sw('intro', s.intro, 'Intro vid start'),
       el('div', { class: 'row-btns' }, el('span', { text: 'Språk' }), btn('Svenska / English', 'lang', { class: 'btn small' }))),
@@ -48,8 +54,9 @@ function pause(k) {
 export function sheetBody(kind, k = {}) { return kind === 'pause' ? pause(k) : settings(); }
 const flip = (k) => (t, api) => { S.d.settings[k] = t.checked; save(S.d); api.render(); };
 export const ACTS = {
-  sound: flip('sound'), music: flip('music'), intro: flip('intro'), crt: flip('crt'),
+  sound: flip('sound'), music: flip('music'), intro: flip('intro'), crt: flip('crt'), meter: flip('meter'),
   fps: (t, api) => { S.d.settings.fps = Number(t.dataset.v); save(S.d); api.render(); },
+  gen: (t, api) => { S.d.settings.gen = t.dataset.v; save(S.d); api.render(); },
   res: (t, api) => { S.d.settings.res = t.dataset.v; save(S.d); api.render(); },
   settings2: (t, api) => { S.sheet2 = { kind: 'settings' }; api.render(); },
   lang: () => { if (self.I18N && self.I18N.setLang) self.I18N.setLang(self.I18N.lang() === 'en' ? 'sv' : 'en'); },

@@ -26,7 +26,7 @@
 - The match is saved all the time. If you close the app it continues where you were next time (paused). ❚❚ or Back pauses. If you quit, the match does not count.
 
 ## Settings
-- Graphics: Frames/s 30 (saves battery), 60 or Unlimited. Resolution Low (retro, like the old days), Medium or High (sharpest, uses the most battery). Scanlines add stripes like an old TV.
+- Graphics: Console generation 5th (32-bit: chunky pixels, wobbly vertices), 6th (128-bit, default: per-pixel lighting and shadows from fires, flames and lamps, gloss on metal and wet asphalt, smooth textures, glow) or 7th (HD: like 6th at the phone's full resolution). Show frames/s shows a meter at the bottom (frames/s, ms per frame, generation, resolution). Run benchmark plays the same demo match for 12 s per generation, as fast as the phone can go, and shows the average and worst 1 % under Graphics. The screen sets the ceiling (often 60 or 120). Frames/s 30 (saves battery), 60 or Unlimited. Resolution Low (retro, like the old days), Medium or High (sharpest, uses the most battery). Scanlines add stripes like an old TV.
 - Sound, Music in the games, Intro at start and Language (Swedish or English).
 - Records: wins, losses and fastest win per game.
 
