@@ -134,13 +134,17 @@ const mix = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k);
 // Kameran: k = 0 rakt ovanifrån och nära, k = 1 lågt bakom roboten och långt fram (ser längre).
 const CAM = { up: [36, 13], back: [7, 19], ahead: [1.5, 12] };
 const lerp = (a, k) => a[0] + (a[1] - a[0]) * k;
-function follow(v, x, z, dt, camK) {
+// Kameran bakom (yaw = robotens riktning; π = mot fiendens bas, som i demon).
+function follow(v, x, z, dt, camK, yaw = Math.PI) {
   v.camK = v.camK == null ? camK : v.camK + (camK - v.camK) * Math.min(1, dt * 8);
-  const k = v.camK, up = lerp(CAM.up, k), back = lerp(CAM.back, k), tx = x, tz = z - lerp(CAM.ahead, k);
-  if (!v.cam) v.cam = { tgt: [tx, 0, tz], eye: [tx, up, tz + back], fov: 0.95 };
+  if (v.yaw == null || !v.cam) v.yaw = yaw;
+  else { const d = Math.atan2(Math.sin(yaw - v.yaw), Math.cos(yaw - v.yaw)); v.yaw += d * Math.min(1, dt * 4); }
+  const k = v.camK, up = lerp(CAM.up, k), back = lerp(CAM.back, k), ahead = lerp(CAM.ahead, k), fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
+  const tx = x + fx * ahead, tz = z + fz * ahead;
+  if (!v.cam) v.cam = { tgt: [tx, 0, tz], eye: [tx, up, tz], fov: 0.95 };
   const f = Math.min(1, dt * 5), T = v.cam.tgt;
   T[0] += (tx - T[0]) * f; T[2] += (tz - T[2]) * f;
-  v.cam.eye = [T[0], up, T[2] + back];
+  v.cam.eye = [T[0] - fx * back, up, T[2] - fz * back];
 }
 
 /* ---------- Demon i menyns ruta: datorn mot datorn ---------- */
@@ -191,7 +195,7 @@ function start(api) {
     panel.hidden = false;
     panel.replaceChildren(...[el('h2', { class: 'sf-logo', text: 'STÅLFRONT' }),
       el('ul', { class: 'sf-rules' },
-        el('li', { text: 'Dra med tummen för att köra roboten. Den skjuter själv.' }),
+        el('li', { text: 'Dra åt sidan för att svänga, upp för att köra fram och ner för att backa. Roboten skjuter själv.' }),
         el('li', { text: '⇄ växlar mellan gående (tar utposter, starkare) och svävande (snabb).' }),
         el('li', { text: 'Stå på en utpost för att ta den. Utposter ger krediter och skjuter på fienden.' }),
         el('li', { text: 'Köp enheter längst ner: svävare slår flygare, stridsvagnar slår svävare, flygare slår stridsvagnar.' }),
@@ -208,7 +212,7 @@ function start(api) {
   function resume(o) {
     const r = G.restore(o); if (!r) { api.clearMatch(); return false; }
     s = r; diff = s.diff; v = newView(); phase = 'play'; endShown = false; panel.hidden = true;
-    const m = s.mech[0].dead > 0 ? G.HQ[0] : s.mech[0]; v.cam = null; follow(v, m.x, m.z, 1, camK);
+    const m = s.mech[0].dead > 0 ? G.HQ[0] : s.mech[0]; v.cam = null; follow(v, m.x, m.z, 1, camK, s.mech[0].dead > 0 ? Math.PI : s.mech[0].ry);
     return true;
   }
   function end() {
@@ -240,7 +244,7 @@ function start(api) {
   }
   function bindQuit() { root.addEventListener('click', (e) => { if (e.target.closest('[data-sf=quit]')) api.exit(); }); }
   root.addEventListener('click', onClick);
-  /* --- styrspaken: tryck var som helst på planen, dra åt hållet du vill köra --- */
+  /* --- styrspaken: tryck var som helst på planen; åt sidan = svänga, upp/ner = fram/bak --- */
   // två fingrar: dra upp = se längre fram, ner = mer uppifrån
   const pts = new Map();
   ov.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, e.offsetY); if (pts.size === 2) { joy = null; pinch = { y: [...pts.values()].reduce((a, b) => a + b) / 2, k: camK }; } }, true);
@@ -262,11 +266,13 @@ function start(api) {
   const ku = (e) => keys.delete(e.key.toLowerCase());
   addEventListener('keydown', kd); addEventListener('keyup', ku);
   function input() {
-    let mx = 0, mz = 0;
-    if (joy) { const l = Math.hypot(joy.dx, joy.dy); if (l > 8) { const k = Math.min(1, l / 55); mx = joy.dx / l * k; mz = joy.dy / l * k; } }
-    if (keys.has('a') || keys.has('arrowleft')) mx -= 1; if (keys.has('d') || keys.has('arrowright')) mx += 1;
-    if (keys.has('w') || keys.has('arrowup')) mz -= 1; if (keys.has('s') || keys.has('arrowdown')) mz += 1;
-    return { mx, mz };
+    // styrspaken: åt sidan = svänga, upp/ner = fram/bak (var axel har egen dödzon så att rakt fram inte svänger)
+    const axis = (d) => { const a = Math.abs(d) / 55; return a < 0.18 ? 0 : Math.sign(d) * Math.min(1, (a - 0.18) / 0.62); };
+    let turn = 0, thrust = 0;
+    if (joy) { turn = axis(joy.dx); thrust = -axis(joy.dy); }
+    if (keys.has('a') || keys.has('arrowleft')) turn -= 1; if (keys.has('d') || keys.has('arrowright')) turn += 1;
+    if (keys.has('w') || keys.has('arrowup')) thrust += 1; if (keys.has('s') || keys.has('arrowdown')) thrust -= 1;
+    return { turn, thrust };
   }
   /* --- ljud och meddelanden från händelserna --- */
   function react(t) {
@@ -339,7 +345,7 @@ function start(api) {
       stepView(v, s, dt);
       if (msgT > 0 && (msgT -= dt) <= 0) msg.classList.remove('show');
       const m = s.mech[0], at = m.dead > 0 ? G.HQ[0] : m;
-      follow(v, at.x, at.z, dt, camK);
+      follow(v, at.x, at.z, dt, camK, m.dead > 0 ? Math.PI : m.ry);
     },
     draw(w, h, t, px) {
       const vp = drawWorld(v, s, Math.max(1, Math.round(w * px)), Math.max(1, Math.round(h * px)), t);

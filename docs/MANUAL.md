@@ -7,7 +7,7 @@
 
 ## Stålfront
 - Du har en robot nere på kartan, fienden har en uppe. Förstör fiendens högkvarter för att vinna.
-- Dra med tummen var som helst på planen för att köra. Roboten skjuter själv på det som är närmast.
+- Tryck var som helst på planen och dra: åt sidan svänger roboten, uppåt kör den framåt och nedåt backar den. Kameran står bakom roboten. Roboten skjuter själv på det som är närmast. Tangentbord: A/D eller ← → svänger, W/S eller ↑ ↓ kör fram och bak.
 - ⇄ växlar mellan gående (starkare, tar utposter) och svävande (dubbelt så snabb, svagare och tål mindre).
 - Stå på en utpost (den gående roboten) tills ringen är full. Utposter ger fler krediter och skjuter på fiender i närheten. Fiendens enheter kan ta tillbaka dem.
 - Köp enheter med knapparna längst ner. De åker själva längs vägarna mot närmaste utpost som inte är din och sedan mot fiendens högkvarter. Svävare (snabba, skjuter även på flygare) slår flygare, stridsvagnar slår svävare och flygare slår stridsvagnar (som inte kan skjuta uppåt).

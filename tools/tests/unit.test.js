@@ -99,3 +99,14 @@ T.test('Stålfront: en sparad match fortsätter likadant; trasig data avvisas', 
   T.eq(G.restore({ ...snap, ents: [...snap.ents, ...Array.from({ length: 13 }, (_, i) => ({ ...many, id: 5000 + i }))] }), null, 'för många enheter');
   const big = G.restore({ ...snap, credits: [1e9, 5] }); T.eq(big.credits[0], 999, 'tak');
 });
+
+T.test('Stålfront: spelaren styr som en stridsvagn (svänga, fram, bak)', () => {
+  const s = G.create({ seed: 3 }), m = s.mech[0];
+  m.ry = Math.PI; const x0 = m.x, z0 = m.z;
+  G.step(s, 0.5, { turn: 1, thrust: 0 });
+  T.ok(m.ry < Math.PI - 1, 'svänger höger'); T.ok(Math.hypot(m.x - x0, m.z - z0) < 0.01, 'står still medan den svänger');
+  m.ry = Math.PI; const z1 = m.z; G.step(s, 0.5, { turn: 0, thrust: 1 });
+  T.ok(m.z < z1 - 1.5, 'kör framåt (mot fienden)');
+  const z2 = m.z; G.step(s, 0.5, { turn: 0, thrust: -1 });
+  T.ok(m.z > z2 + 0.8 && m.z - z2 < z1 - z2 + 0.01, 'backar långsammare');
+});

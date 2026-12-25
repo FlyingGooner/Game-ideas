@@ -7,7 +7,7 @@
 
 ## Steel Front
 - You have a mech at the bottom of the map, the enemy has one at the top. Destroy the enemy headquarters to win.
-- Drag with your thumb anywhere on the field to drive. The mech fires by itself at whatever is closest.
+- Press anywhere on the field and drag: sideways turns the mech, up drives forward and down reverses. The camera stays behind the mech. It fires by itself at whatever is closest. Keyboard: A/D or ← → turn, W/S or ↑ ↓ drive forward and back.
 - ⇄ switches between walking (stronger, takes outposts) and hovering (twice as fast, weaker and takes more damage).
 - Stand on an outpost (the walking mech) until the ring is full. Outposts give more credits and fire at nearby enemies. Enemy units can take them back.
 - Buy units with the buttons at the bottom. They drive by themselves along the roads to the nearest outpost that is not yours and then to the enemy headquarters. Hovers (fast, also fire at flyers) beat flyers, tanks beat hovers and flyers beat tanks (which cannot fire upwards).

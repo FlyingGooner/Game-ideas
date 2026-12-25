@@ -10,7 +10,7 @@ export const NODES = [HQ[0], HQ[1], ...POSTS];
 export const ROADS = [[0, 3], [0, 5], [0, 2], [3, 2], [5, 2], [3, 6], [5, 4], [2, 1], [2, 4], [2, 6], [6, 1], [4, 1]];
 
 export const KINDS = {
-  mech: { hp: 340, r: 0.9, range: 8, air: true, walk: { spd: 4.3, dmg: 13, rate: 0.3 }, hover: { spd: 9, dmg: 6, rate: 0.3 } },
+  mech: { hp: 340, r: 0.9, range: 8, air: true, walk: { spd: 4.3, dmg: 13, rate: 0.3, turn: 2.6 }, hover: { spd: 9, dmg: 6, rate: 0.3, turn: 3.2 } },
   tank: { hp: 170, r: 0.9, spd: 2.7, dmg: 20, rate: 1.1, range: 6.5, air: false, cost: 35, cap: 0.5 },
   hover: { hp: 80, r: 0.7, spd: 5.3, dmg: 6, rate: 0.45, range: 5.5, air: true, cost: 20, cap: 0.5 },
   flyer: { hp: 80, r: 0.7, spd: 6, dmg: 15, rate: 0.9, range: 6, air: false, cost: 45, cap: 0, fly: true },
@@ -142,7 +142,8 @@ export function step(s, dt, input) {
     s.credits[team] = Math.min(999, s.credits[team] + (CONFIG.income + owned * CONFIG.postIncome) * mult * dt);
   }
   for (const team of [0, 1]) if (s.ai[team]) think(s, team, dt);
-  if (!s.ai[0] && input) { s.mech[0].mx = input.mx || 0; s.mech[0].mz = input.mz || 0; }
+  // spelaren styr som en stridsvagn: turn (-1 vänster … 1 höger), thrust (-1 bakåt … 1 framåt)
+  if (!s.ai[0] && input) { const m = s.mech[0]; if ('turn' in input || 'thrust' in input) { m.tank = true; m.turn = clamp(input.turn || 0, -1, 1); m.thrust = clamp(input.thrust || 0, -1, 1); } else { m.tank = false; m.mx = input.mx || 0; m.mz = input.mz || 0; } }
   for (const e of s.ents.slice()) {
     if (e.hit > 0) e.hit -= dt;
     if (e.kind === 'mech') stepMech(s, e, dt);
@@ -165,8 +166,14 @@ function stepMech(s, m, dt) {
     return;
   }
   if (m.morph > 0) m.morph -= dt;
-  const k = KINDS.mech[m.mode], len = Math.hypot(m.mx, m.mz), sp = k.spd * Math.min(1, len) * (m.morph > 0 ? 0.3 : 1);
-  if (len > 0.05) {
+  const k = KINDS.mech[m.mode], slow = m.morph > 0 ? 0.3 : 1;
+  if (m.tank) {   // svänga på stället, köra fram och bak i den riktning roboten pekar (bakåt går långsammare)
+    m.ry -= m.turn * k.turn * dt;
+    const sp = k.spd * m.thrust * (m.thrust < 0 ? 0.6 : 1) * slow;
+    m.x += Math.sin(m.ry) * sp * dt; m.z += Math.cos(m.ry) * sp * dt;
+    m.moving = Math.abs(m.thrust) > 0.05 || Math.abs(m.turn) > 0.05;
+  } else if (Math.hypot(m.mx, m.mz) > 0.05) {
+    const len = Math.hypot(m.mx, m.mz), sp = k.spd * Math.min(1, len) * slow;
     m.x += m.mx / len * sp * dt; m.z += m.mz / len * sp * dt;
     const want = Math.atan2(m.mx, m.mz); let d = want - m.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); m.ry += d * Math.min(1, dt * 10);
     m.moving = true;
