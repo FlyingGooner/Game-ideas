@@ -30,7 +30,7 @@ function settings() {
       el('p', { class: 'muted small', text: '30 bilder/s och Låg upplösning sparar mest batteri och ser ut som förr. Obegränsad = så snabbt skärmen hinner.' }),
       sw('crt', s.crt, 'Scanlines (gammal tv)')),
     el('section', { class: 'card' }, el('h2', { text: 'Ljud och start' }),
-      sw('sound', s.sound, 'Ljud'), sw('intro', s.intro, 'Intro vid start'),
+      sw('sound', s.sound, 'Ljud'), sw('music', s.music, 'Musik i spelen'), sw('intro', s.intro, 'Intro vid start'),
       el('div', { class: 'row-btns' }, el('span', { text: 'Språk' }), btn('Svenska / English', 'lang', { class: 'btn small' }))),
     recordCard(),
     helpCard(),
@@ -48,7 +48,7 @@ function pause(k) {
 export function sheetBody(kind, k = {}) { return kind === 'pause' ? pause(k) : settings(); }
 const flip = (k) => (t, api) => { S.d.settings[k] = t.checked; save(S.d); api.render(); };
 export const ACTS = {
-  sound: flip('sound'), intro: flip('intro'), crt: flip('crt'),
+  sound: flip('sound'), music: flip('music'), intro: flip('intro'), crt: flip('crt'),
   fps: (t, api) => { S.d.settings.fps = Number(t.dataset.v); save(S.d); api.render(); },
   res: (t, api) => { S.d.settings.res = t.dataset.v; save(S.d); api.render(); },
   settings2: (t, api) => { S.sheet2 = { kind: 'settings' }; api.render(); },

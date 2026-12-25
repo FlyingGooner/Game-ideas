@@ -3,7 +3,7 @@
 import { save, addResult, isWiped } from './store.js';
 import { S, el, btn, snackbar } from './ui.js';
 import { topLayer, layerDepth, closeTop } from './nav.js';
-import { SFX, unlock } from './sound.js';
+import { SFX, unlock, loop, music } from './sound.js';
 import { slots } from './games/index.js';
 import { drawBg, drawIntro, drawTitle, drawStatic } from './render.js';
 import { sheetBody, ACTS as MENU_ACTS } from './views/menu.js';
@@ -59,6 +59,9 @@ function api(g) {
   return {
     root: $('game-root'), canvas: gl,
     sfx: (name, v) => { if (S.d.settings.sound && SFX[name]) SFX[name](v); },
+    // ljud som pågår (turbin) och musiken: anropas varje bild medan de ska höras, tystnar själva annars
+    loop: (name, level, pitch) => { if (S.d.settings.sound) loop(name, level, pitch); },
+    music: () => { if (S.d.settings.sound && S.d.settings.music) music(); },
     unlock, tr: (x) => (self.I18N && self.I18N.tr ? self.I18N.tr(x) : x),
     pause: () => { if (!S.sheet) { saveNow(); S.sheet = { kind: 'pause' }; render(); } },
     exit: () => { if (S.game) { S.sheet = null; S.sheet2 = null; S.game = null; render(); } },

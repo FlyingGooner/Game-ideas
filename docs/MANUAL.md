@@ -24,7 +24,7 @@
 
 ## Inställningar
 - Grafik: Bilder/s 30 (sparar batteri), 60 eller Obegränsad. Upplösning Låg (retro, som förr), Mellan eller Hög (skarpast, drar mest batteri). Scanlines ger ränder som på en gammal tv.
-- Ljud, Intro vid start och Språk (svenska eller engelska).
+- Ljud, Musik i spelen, Intro vid start och Språk (svenska eller engelska).
 - Rekord: vinster, förluster och snabbaste seger per spel.
 
 ## Data

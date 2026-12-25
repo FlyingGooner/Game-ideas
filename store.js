@@ -5,7 +5,7 @@ export const KEY = 'gi.data', FPS = [30, 60, 0], RES = ['low', 'mid', 'high'];
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const int = (v, lo, hi, d = lo) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(hi, Math.max(lo, v))) : d);
 
-export const defaults = () => ({ settings: { sound: true, intro: true, crt: true, fps: 30, res: 'low', backup: { last: null, asked: null, remind: 'month' } }, sel: 0, rec: {}, opt: {} });
+export const defaults = () => ({ settings: { sound: true, music: true, intro: true, crt: true, fps: 30, res: 'low', backup: { last: null, asked: null, remind: 'month' } }, sel: 0, rec: {}, opt: {} });
 const ID = /^[a-z0-9-]{1,24}$/;
 const day = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
 const pick = (v, list, d) => (typeof v === 'string' && list.includes(v) ? v : d);
@@ -17,7 +17,7 @@ export function validate(o) {
   const s = isObj(o.settings) ? o.settings : {};
   const bk = isObj(s.backup) ? s.backup : {};
   // grafik: bildfrekvens 30, 60 eller 0 (obegränsad); upplösning låg (retro), mellan eller hög
-  d.settings = { sound: s.sound !== false, intro: s.intro !== false, crt: s.crt !== false, fps: FPS.includes(s.fps) ? s.fps : 30, res: pick(s.res, RES, s.pixel === false ? 'high' : 'low'),
+  d.settings = { sound: s.sound !== false, music: s.music !== false, intro: s.intro !== false, crt: s.crt !== false, fps: FPS.includes(s.fps) ? s.fps : 30, res: pick(s.res, RES, s.pixel === false ? 'high' : 'low'),
     backup: { last: day(bk.last), asked: day(bk.asked), remind: pick(bk.remind, ['week', 'month', 'off'], 'month') } };
   d.sel = int(o.sel, 0, 99, 0);
   // rekord per spel: vinster, förluster, snabbaste seger (s, 0 = ingen)

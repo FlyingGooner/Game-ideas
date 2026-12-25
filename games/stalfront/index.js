@@ -305,7 +305,10 @@ function start(api) {
   }
   function go() { s = G.create({ level, seed: (Math.random() * 1e9) >>> 0, load }); setFireIcons(); v = newView(); phase = 'play'; endShown = false; panel.hidden = true; api.sfx('start'); foeSays('start'); save(); }
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
-  function foeSays(k) { say(FOE + ': ' + pick(LINES[k]), 'foe'); api.sfx('radio'); }
+  // Repliker: texten på skärmen och en radioröst (motståndaren mörk, din ledning ljusare) med lika många stavelser.
+  const syl = (x) => Math.round(String(x).split(/\s+/).length * 1.6);
+  function foeSays(k) { const l = pick(LINES[k]); say(FOE + ': ' + l, 'foe'); api.sfx('radio'); api.sfx('voiceFoe', syl(l)); }
+  function hqSays(text, cls) { say(text, cls); api.sfx('voiceHq', syl(text)); }
   // Matchen sparas (var 5:e sekund, vid paus och när appen göms) och fortsätter när appen öppnas igen.
   let saveT = 5;
   const save = () => { if (phase === 'play' && s && s.winner < 0) api.saveMatch(G.snapshot(s)); };
@@ -394,13 +397,13 @@ function start(api) {
       else if (e.k === 'zap' && near && t - lastShot > 0.07) { lastShot = t; api.sfx('zap', e.team === 0 ? 1 : 0.7); }
       else if (e.k === 'blast' && near) api.sfx('boom');
       else if (e.k === 'boom' && (near || e.kind === 'hq')) api.sfx(e.kind === 'mech' || e.kind === 'hq' ? 'bigboom' : 'boom');
-      else if (e.k === 'cap') { api.sfx(e.team === 0 ? 'cap' : 'lost'); if (e.team === 0) say('Torn taget!', 'good'); else foeSays('cap'); }
-      else if (e.k === 'towerdown') { if (e.team === 0) say('Ditt torn är sönderskjutet', 'bad'); else if (e.team === 1) foeSays('lost'); }
+      else if (e.k === 'cap') { api.sfx(e.team === 0 ? 'cap' : 'lost'); if (e.team === 0) hqSays('Torn taget!', 'good'); else foeSays('cap'); }
+      else if (e.k === 'towerdown') { if (e.team === 0) hqSays('Ditt torn är sönderskjutet', 'bad'); else if (e.team === 1) foeSays('lost'); }
       else if (e.k === 'boom' && e.kind === 'mech') { if (e.team === 0) { say('Roboten förstörd – tillbaka om 6 s', 'bad'); setTimeout(() => phase === 'play' && foeSays('kill'), 1400); } else say(FOE + ' nedskjuten!', 'good'); }
       else if (e.k === 'respawn') { if (e.team === 0) say('Roboten är tillbaka'); else foeSays('respawn'); }
       else if (e.k === 'pickup' && e.team === 0) { api.sfx('buy'); say(e.type === 'ammo' ? 'Ammunition påfylld' : e.type === 'repair' ? 'Roboten lagad' : 'Dubbel skada i 15 s', 'good'); }
-      else if (e.k === 'buy' && e.team === 0) say(e.kind === 'tank' ? 'Stridsvagn på väg' : 'Drönare vaktar basen');
-      else if (e.k === 'shot' && e.team === 1 && e.kind === 'tank' && t - alarmT > 12 && Math.hypot(e.x - G.HQ[0].x, e.z - G.HQ[0].z) < 16) { alarmT = t; api.sfx('alarm'); say('Fiendens stridsvagnar vid din bas!', 'bad'); }
+      else if (e.k === 'buy' && e.team === 0) hqSays(e.kind === 'tank' ? 'Stridsvagn på väg' : 'Drönare vaktar basen');
+      else if (e.k === 'shot' && e.team === 1 && e.kind === 'tank' && t - alarmT > 12 && Math.hypot(e.x - G.HQ[0].x, e.z - G.HQ[0].z) < 16) { alarmT = t; api.sfx('alarm'); hqSays('Fiendens stridsvagnar vid din bas!', 'bad'); }
     }
   }
   /* --- toppraden, knapparna och kartan --- */
@@ -491,13 +494,24 @@ function start(api) {
   }
   const saved = api.loadMatch();
   if (!(saved && resume(saved))) briefing();
-  let simT = 0;
+  let simT = 0, stepN = null;
+  // Ljud som hör till din robot: tunga steg när den går (två per gångcykel), turbinen när den svävar, och musiken.
+  function sounds() {
+    api.music();
+    const m = s.mech[0]; if (m.dead > 0) return;
+    if (m.mode === 'walk') {
+      const a = v.anim.get(m.id), n = a ? Math.floor(a.ph / Math.PI) : 0;
+      if (stepN !== null && n !== stepN && m.moving) api.sfx('step', 0.8 + Math.random() * 0.3);
+      stepN = n;
+    } else { const sp = Math.min(1, Math.hypot(m.vx || 0, m.vz || 0) / G.KINDS.mech.hover.spd); api.loop('hover', 0.5 + sp * 0.5, sp); }
+  }
   return {
     step(dt) {
       if (phase === 'play') {
         s.events.length = 0; G.step(s, dt, input()); effects(v, s); react(simT += dt);
         if (s.winner >= 0 && !endShown) setTimeout(() => { if (!endShown) end(); }, 1800);
         if ((saveT -= dt) <= 0) { saveT = 5; save(); }
+        sounds();
       } else if (phase === 'end') { s.events.length = 0; G.step(s, dt); effects(v, s); }
       stepView(v, s, dt);
       if (msgT > 0 && (msgT -= dt) <= 0) msg.classList.remove('show');

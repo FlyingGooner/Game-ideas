@@ -7,7 +7,7 @@ I18N.add({
   '▶ Spela': '▶ Play', 'Spelen': 'The games', 'Föregående': 'Previous', 'Nästa': 'Next', 'Inställningar': 'Settings', 'Appversion': 'App version',
   'Det här facket är tomt än så länge': 'This slot is empty for now', '—': '—',
   // Inställningar
-  'Utseende och ljud': 'Look and sound', 'Ljud': 'Sound', 'Intro vid start': 'Intro at start', 'Scanlines (gammal tv)': 'Scanlines (old TV)', 'Retropixlar': 'Retro pixels',
+  'Utseende och ljud': 'Look and sound', 'Ljud': 'Sound', 'Musik i spelen': 'Music in the games', 'Intro vid start': 'Intro at start', 'Scanlines (gammal tv)': 'Scanlines (old TV)', 'Retropixlar': 'Retro pixels',
   'Språk': 'Language', 'Hjälp': 'Help', 'Data': 'Data', 'Alla mina appar': 'All my apps', 'Om': 'About', 'Stäng': 'Close', 'Bekräfta': 'Confirm',
   'Grafik': 'Graphics', 'Bilder/s': 'Frames/s', 'Obegränsad': 'Unlimited', 'Upplösning': 'Resolution', 'Låg (retro)': 'Low (retro)', 'Mellan': 'Medium', 'Hög': 'High',
   '30 bilder/s och Låg upplösning sparar mest batteri och ser ut som förr. Obegränsad = så snabbt skärmen hinner.': '30 frames/s and Low resolution save the most battery and look like the old days. Unlimited = as fast as the screen can keep up.',

@@ -24,7 +24,7 @@
 
 ## Settings
 - Graphics: Frames/s 30 (saves battery), 60 or Unlimited. Resolution Low (retro, like the old days), Medium or High (sharpest, uses the most battery). Scanlines add stripes like an old TV.
-- Sound, Intro at start and Language (Swedish or English).
+- Sound, Music in the games, Intro at start and Language (Swedish or English).
 - Records: wins, losses and fastest win per game.
 
 ## Data

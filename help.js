@@ -18,7 +18,7 @@ export const HELP = {"sv":[["Menyn",[["li","Appen startar med ett kort intro. Tr
 ["li","Styrkänslighet: reglaget före matchen (1–10). Högre svänger snabbare och kräver kortare drag."],
 ["li","Matchen sparas hela tiden. Stänger du appen fortsätter den där du var nästa gång (pausad). ❚❚ eller Bakåt pausar. Avslutar du räknas matchen inte."]]],
 ["Inställningar",[["li","Grafik: Bilder/s 30 (sparar batteri), 60 eller Obegränsad. Upplösning Låg (retro, som förr), Mellan eller Hög (skarpast, drar mest batteri). Scanlines ger ränder som på en gammal tv."],
-["li","Ljud, Intro vid start och Språk (svenska eller engelska)."],
+["li","Ljud, Musik i spelen, Intro vid start och Språk (svenska eller engelska)."],
 ["li","Rekord: vinster, förluster och snabbaste seger per spel."]]],
 ["Data",[["li","Rekord och inställningar sparas bara på den här enheten. Inget skickas någonstans. Backup-filen under Inställningar → Data krypteras med din kod."]]]],"en":[["The menu",[["li","The app starts with a short intro. Tap anywhere to get to the menu (the intro can be turned off under ⚙ Settings)."],
 ["li","Change game with the arrows ‹ ›, by swiping in the screen or by tapping a slot at the bottom. Tap the selected slot again or ▶ Play to start."],
@@ -39,6 +39,6 @@ export const HELP = {"sv":[["Menyn",[["li","Appen startar med ett kort intro. Tr
 ["li","Steering sensitivity: the slider before the match (1–10). Higher turns faster and needs shorter drags."],
 ["li","The match is saved all the time. If you close the app it continues where you were next time (paused). ❚❚ or Back pauses. If you quit, the match does not count."]]],
 ["Settings",[["li","Graphics: Frames/s 30 (saves battery), 60 or Unlimited. Resolution Low (retro, like the old days), Medium or High (sharpest, uses the most battery). Scanlines add stripes like an old TV."],
-["li","Sound, Intro at start and Language (Swedish or English)."],
+["li","Sound, Music in the games, Intro at start and Language (Swedish or English)."],
 ["li","Records: wins, losses and fastest win per game."]]],
 ["Data",[["li","Records and settings are only saved on this device. Nothing is sent anywhere. The backup file under Settings → Data is encrypted with your code."]]]]};
