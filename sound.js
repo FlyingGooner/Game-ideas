@@ -1,7 +1,8 @@
 // sound.js – alla ljud skapas i koden med Web Audio (inga ljudfiler): menyljud, spelens effekter, steg, turbin,
-// radioröster och musik. Som på 90-talets konsoler: låg samplingsfrekvens (22 kHz), lite grövre upplösning och ett
+// radioröster och musik. Sedan 0.3.8 dystopiskt och industriellt (användaren: inspirerat av 80-talets maskinkrigsfilmer –
+// egna melodier och rytmer, inget kopierat): metallslag i en kall hall, tunga maskinpulser, mörka mattor i moll. Som på 90-talets konsoler: låg samplingsfrekvens (22 kHz), lite grövre upplösning och ett
 // lågpassfilter på allt, så att ljudet låter som samplingar från förr.
-let ac = null, noise = null, out = null, musicBus = null;
+let ac = null, noise = null, out = null, musicBus = null, verbM = null, verbF = null;
 function ctx() {
   if (!ac) {
     const A = self.AudioContext || self.webkitAudioContext; if (!A) return null;
@@ -13,6 +14,12 @@ function ctx() {
     const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.min(7000, ac.sampleRate * 0.45); lp.Q.value = 0.5;
     out = ac.createGain(); out.gain.value = 0.9; out.connect(crush).connect(lp).connect(ac.destination);
     musicBus = ac.createGain(); musicBus.gain.value = 0.32; musicBus.connect(out);
+    // efterklang (stor, kall industrihall): impulssvar av brus som klingar av på 2,8 s, räknas fram här
+    const len = Math.floor(ac.sampleRate * 2.8), ir = ac.createBuffer(2, len, ac.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+    const conv = ac.createConvolver(); conv.buffer = ir; const vg = ac.createGain(); vg.gain.value = 0.55; conv.connect(vg).connect(out);
+    verbM = ac.createGain(); verbM.connect(musicBus); const sm = ac.createGain(); sm.gain.value = 0.5; verbM.connect(sm).connect(conv);   // musik med eko
+    verbF = ac.createGain(); verbF.connect(out); const sf = ac.createGain(); sf.gain.value = 0.45; verbF.connect(sf).connect(conv);   // effekter med eko
   }
   if (ac.state === 'suspended') ac.resume().catch(() => {});
   if (!noise) { const n = ac.sampleRate; noise = ac.createBuffer(1, n, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; }
@@ -80,37 +87,63 @@ export function loop(name, level = 0, pitch = 0) {
   L.o1.frequency.setTargetAtTime(f, t, 0.15); L.o2.frequency.setTargetAtTime(f * 1.503, t, 0.15); L.bp.frequency.setTargetAtTime(f * 2, t, 0.15); L.nf.frequency.setTargetAtTime(900 + pitch * 1600, t, 0.2);
 }
 
-/* ---------- Musiken: egen loop i 90-talets techno/industri, 132 slag/min, spelas medan matchen pågår ---------- */
+/* ---------- Musiken: egen mörk industrimarsch, 92 slag/min, spelas medan matchen pågår ---------- */
 // Håll vid liv med music() varje bild (som loop); tystnar själv när matchen pausas eller stängs.
-const BPM = 132, STEP = 60 / BPM / 4;
-// basgång i a-moll (halvtoner från A1), 16 steg per takt; null = paus. Fyra takter: A, A, C, G.
-const BASS = [[0, null, 0, 12, null, 0, 10, null, 0, null, 12, 0, null, 7, 0, 3], [0, null, 0, 12, null, 0, 15, null, 0, 12, null, 0, 10, null, 7, null]];
-const ROOT = [0, 0, 3, -2], PAD = [[0, 3, 7], [0, 3, 7], [3, 7, 10], [-2, 2, 5]];
+// Byggstenar: hjärtslagstrumma, metallslag (städ) med lång efterklang, en pulserande maskinbas, kalla mattor och en
+// långsam egen melodi i d-moll. Fyra takter per varv: Dm, B♭, Gm, A (mörkt, olöst).
+const BPM = 92, STEP = 60 / BPM / 4;
+const ROOT = [5, 1, -2, 0];                                // grundton per takt (halvtoner från A1 = 55 Hz)
+const PAD = [[5, 8, 12], [1, 5, 8], [-2, 1, 5], [0, 4, 7]];   // Dm, B♭, Gm, A
+// melodin: (takt, steg, halvton från A3, längd i steg) – åtta takter, kommer in efter första varvet
+const MEL = [[0, 0, 5, 12], [0, 12, 8, 4], [1, 0, 7, 8], [1, 8, 3, 8], [2, 0, 5, 10], [2, 10, 1, 6], [3, 0, 4, 16],
+  [4, 0, 12, 8], [4, 8, 10, 8], [5, 0, 8, 12], [5, 12, 7, 4], [6, 0, 5, 8], [6, 8, 3, 8], [7, 0, 4, 16]];
 const M = { on: false, last: 0, next: 0, step: 0, timer: 0 };
 const hz = (semi) => 55 * Math.pow(2, semi / 12);
-function musicStep(i, T) {
-  const t = Math.max(0, T - ac.currentTime), bar = Math.floor(i / 16) % 4, k = i % 16, part = Math.floor(i / 64) % 4, B = musicBus;
-  if (k % 4 === 0) { tone(150, 0.22, 0.5, 'sine', t, 42, B); hiss(0.02, 0.15, 3000, 1, t, 'lowpass', B); }   // bastrumma
-  if (k === 4 || k === 12) { hiss(0.16, 0.22, 1700, 1.2, t, 'bandpass', B); tone(190, 0.08, 0.12, 'triangle', t, 140, B); }   // virvel
-  if (part > 0 || bar > 1) { if (k % 4 === 2) hiss(0.09, 0.12, 6500, 0.8, t, 'highpass', B); else if (k % 2) hiss(0.025, 0.05, 7000, 0.8, t, 'highpass', B); }   // hi-hat
-  const n = BASS[bar % 2][k];
-  if (n != null && part !== 3) {   // syrlig bas: sågtand genom ett resonant filter som öppnar sig och sluter
-    const a = ac, o = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain(), acc = k % 4 === 0 ? 1 : 0.6, t = Math.max(T, a.currentTime);
-    o.type = 'sawtooth'; o.frequency.setValueAtTime(hz(n + ROOT[bar]), t);
-    const sweep = 500 + 1600 * (0.5 + 0.5 * Math.sin(i / 64 * Math.PI));
-    f.type = 'lowpass'; f.Q.value = 9; f.frequency.setValueAtTime(sweep * (1 + acc), t); f.frequency.exponentialRampToValueAtTime(160, t + STEP * 1.6);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.2 * acc, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + STEP * 1.8);
-    o.connect(f).connect(g).connect(B); o.start(t); o.stop(t + STEP * 2);
+// metallslag: oharmoniska deltoner (som en städ eller ett stålrör), kort anslag och lång efterklang
+function anvil(f, vol, at, dest) { [1, 2.76, 5.4, 8.93].forEach((r, i) => tone(f * r, 0.5 / (i + 1) + 0.15, vol / (i + 1.5), i ? 'sine' : 'triangle', at, f * r * 0.995, dest)); hiss(0.04, vol * 0.8, 5000, 2, at, 'bandpass', dest); }
+// en sågtandston genom lågpassfilter med mjukt anslag (mattor, melodi)
+function synth(f, dur, vol, at, cut, att, dest, detune = 0.006, vib = 0) {
+  const a = ac, t = a.currentTime + Math.max(0, at), g = a.createGain(), lp = a.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.setValueAtTime(cut * 0.5, t); lp.frequency.linearRampToValueAtTime(cut, t + att + 0.01); lp.Q.value = 1.5;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.setValueAtTime(vol, t + Math.max(att, dur - 0.4)); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+  lp.connect(g).connect(dest);
+  for (const d of [-detune, detune]) {
+    const o = a.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f * (1 + d);
+    if (vib) { const l = a.createOscillator(), lg = a.createGain(); l.frequency.value = 5; lg.gain.value = f * vib; l.connect(lg).connect(o.frequency); l.start(t); l.stop(t + dur + 0.05); }
+    o.connect(lp); o.start(t); o.stop(t + dur + 0.05);
   }
-  if (k === 14 && bar % 2 === 1) { tone(523, 0.3, 0.06, 'square', t, 520, B); tone(787, 0.25, 0.05, 'square', t, 780, B); tone(1213, 0.2, 0.04, 'square', t, 1200, B); }   // metallslag
-  if (k === 0 && part !== 0) PAD[bar].forEach((s) => tone(hz(s + 24), STEP * 15, 0.035, 'triangle', t, hz(s + 24), B));   // mörk matta
+}
+function musicStep(i, T) {
+  const t = Math.max(0, T - ac.currentTime), bar = Math.floor(i / 16) % 4, k = i % 16, round = Math.floor(i / 64), B = musicBus, W = verbM;
+  // hjärtslag: dubbelslag på ettan och trean (dunk-dunk), dovt
+  if (k === 0 || k === 2 || k === 8 || k === 10) { const soft = k % 8 === 2 ? 0.6 : 1; tone(110, 0.3, 0.5 * soft, 'sine', t, 38, B); hiss(0.03, 0.12 * soft, 900, 1, t, 'lowpass', B); }
+  // metallslag på tvåan och fyran, och ett extra, förskjutet slag i varannan takt – i hallens eko
+  if (k === 4 || k === 12) anvil(392, 0.09, t, W);
+  if (bar % 2 === 1 && k === 7) anvil(523, 0.06, t, W);
+  if (bar === 3 && k === 14) anvil(311, 0.07, t, W);
+  // maskinbas: åttondelar som pulserar (lågt, filter som andas)
+  if (k % 2 === 0 && round > 0 || (round === 0 && k % 4 === 0)) {
+    const a = ac, o = a.createOscillator(), o2 = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain(), tt = Math.max(T, a.currentTime);
+    o.type = 'sawtooth'; o2.type = 'square'; o.frequency.setValueAtTime(hz(ROOT[bar] - 12), tt); o2.frequency.setValueAtTime(hz(ROOT[bar] - 12) * 0.5, tt);
+    f.type = 'lowpass'; f.Q.value = 6; f.frequency.setValueAtTime(220 + 260 * (0.5 + 0.5 * Math.sin(i / 32 * Math.PI)) * (k % 4 === 0 ? 1.4 : 1), tt); f.frequency.exponentialRampToValueAtTime(70, tt + STEP * 1.8);
+    g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(0.26, tt + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, tt + STEP * 1.9);
+    o.connect(f); o2.connect(f); f.connect(g).connect(B); o.start(tt); o2.start(tt); o.stop(tt + STEP * 2); o2.stop(tt + STEP * 2);
+  }
+  // kalla tickande metallslag (som en mekanism) från andra varvet
+  if (round > 0 && k % 2 === 1) hiss(0.02, k % 4 === 3 ? 0.06 : 0.03, 7500, 3, t, 'bandpass', B);
+  // matta: hela takten, långsamt anslag
+  if (k === 0) PAD[bar].forEach((s) => synth(hz(s + 12), STEP * 16 + 0.3, 0.022, t, 900, 1.2, W));
+  // melodin (andra varvet och framåt, vilar vart fjärde varv)
+  if (round > 0 && round % 4 !== 3) for (const [b, st, n, len] of MEL) if (b === (Math.floor(i / 16) % 8) && st === k) synth(hz(n + 24), STEP * len, 0.045, t, 1800, 0.12, W, 0.004, 0.012);
+  // vindsvep (brus som öppnar sig) inför var åttonde takt
+  if (k === 8 && Math.floor(i / 16) % 8 === 7) { const a = ac, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(), tt = Math.max(T, a.currentTime); s.buffer = noise; s.loop = true; f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(300, tt); f.frequency.exponentialRampToValueAtTime(3000, tt + STEP * 8); g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(0.06, tt + STEP * 7); g.gain.exponentialRampToValueAtTime(0.0001, tt + STEP * 8.5); s.connect(f).connect(g).connect(W); s.start(tt); s.stop(tt + STEP * 9); }
 }
 export function music(on = true) {
   const a = ctx(); if (!a) return;
   if (!on) { M.last = 0; return; }
   M.last = performance.now();
   if (M.on) return;
-  M.on = true; M.next = a.currentTime + 0.1; M.step = 0; musicBus.gain.setTargetAtTime(0.32, a.currentTime, 0.05);
+  M.on = true; M.next = a.currentTime + 0.1; M.step = 0; musicBus.gain.setTargetAtTime(0.2, a.currentTime, 0.05);
   M.timer = setInterval(() => {
     if (performance.now() - M.last > 300) {   // ingen har bett om musik på en stund: tona ut och sluta
       musicBus.gain.setTargetAtTime(0, a.currentTime, 0.1); clearInterval(M.timer); M.on = false; return;
@@ -118,34 +151,40 @@ export function music(on = true) {
     while (M.next < a.currentTime + 0.2) { musicStep(M.step++, M.next); M.next += STEP; }
   }, 50);
 }
+// servo: kort ylande motor (robotens leder), hydraulik: fräsande tryckluft
+const servo = (f, dur, vol, at = 0) => { tone(f, dur, vol, 'sawtooth', at, f * 1.6); tone(f * 1.01, dur, vol * 0.6, 'square', at, f * 1.62); };
+const hydraulic = (dur, vol, at = 0) => hiss(dur, vol, 2400, 1.5, at, 'bandpass');
 export const SFX = {
-  move: () => tone(660, 0.06, 0.05, 'square'),
-  select: () => { tone(880, 0.07, 0.06, 'square'); tone(1320, 0.1, 0.05, 'square', 0.06); },
-  deny: () => { tone(220, 0.12, 0.07, 'sawtooth'); tone(180, 0.16, 0.07, 'sawtooth', 0.1); },
-  open: () => tone(520, 0.08, 0.05, 'triangle', 0, 780),
-  // startackordet: en egen svävande dur-treklang med ett glitter ovanpå
+  // menyn: kalla datorljud
+  move: () => tone(520, 0.05, 0.045, 'square', 0, 500),
+  select: () => { tone(440, 0.06, 0.05, 'square'); tone(660, 0.12, 0.045, 'square', 0.05, 655, verbF); },
+  deny: () => { tone(130, 0.18, 0.08, 'sawtooth'); tone(123, 0.22, 0.07, 'sawtooth', 0.08); },
+  open: () => tone(330, 0.1, 0.05, 'triangle', 0, 495),
+  // matchstart: ett metallslag i hallen över en låg, mörk drönarton som sväller
   start: () => {
-    [[262, 0], [330, 0.08], [392, 0.16], [523, 0.24]].forEach(([f, at]) => { tone(f, 2.2, 0.07, 'triangle', at); tone(f * 1.005, 2.2, 0.04, 'sine', at); });
-    [1568, 2093, 2637, 3136].forEach((f, i) => tone(f, 0.35, 0.025, 'sine', 0.4 + i * 0.07));
+    anvil(196, 0.14, 0, verbF);
+    for (const [f, v] of [[36.7, 0.16], [55, 0.1], [73.4, 0.07], [87.3, 0.05]]) synth(f * 2, 3.2, v * 0.5, 0.05, 700, 1.4, verbF);
+    hiss(2.4, 0.05, 400, 2, 0.2, 'bandpass', verbF);
   },
-  // spelens ljud (v = volym 0–1)
-  zap: (v = 1) => tone(1400, 0.08, 0.03 * v, 'square', 0, 500),
-  cannon: (v = 1) => { tone(160, 0.18, 0.08 * v, 'sawtooth', 0, 50); hiss(0.15, 0.08 * v, 1600); },
-  boom: () => { hiss(0.6, 0.3, 1400); tone(90, 0.45, 0.16, 'sine', 0, 30); tone(140, 0.12, 0.05, 'square', 0, 60); },
-  bigboom: () => { hiss(1.4, 0.4, 1800, 0.7); tone(70, 1.1, 0.24, 'sine', 0, 25); hiss(0.4, 0.15, 3000, 2, 0.05, 'bandpass'); },
-  buy: () => { tone(600, 0.06, 0.05, 'square'); tone(900, 0.08, 0.05, 'square', 0.06); },
-  morph: () => { tone(300, 0.25, 0.05, 'sawtooth', 0, 900); tone(310, 0.25, 0.03, 'square', 0.02, 920); },
-  cap: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.18, 0.05, 'square', i * 0.07)),
-  lost: () => [523, 415, 330].forEach((f, i) => tone(f, 0.2, 0.05, 'square', i * 0.09)),
-  alarm: () => { for (let i = 0; i < 3; i++) tone(880, 0.12, 0.05, 'square', i * 0.22, 660); },
-  win: () => [392, 523, 659, 784, 1047].forEach((f, i) => { tone(f, 0.6, 0.05, 'square', i * 0.12); tone(f / 2, 0.6, 0.04, 'triangle', i * 0.12); }),
-  // radiosprak när motståndaren pratar
-  // tunga metalliska steg för den gående roboten (v = volym)
-  step: (v = 1) => { tone(75, 0.2, 0.3 * v, 'sine', 0, 38); hiss(0.12, 0.12 * v, 500); tone(410, 0.07, 0.05 * v, 'square', 0.01, 300); tone(653, 0.05, 0.035 * v, 'square', 0.015, 520); hiss(0.05, 0.05 * v, 3200, 3, 0.01, 'bandpass'); },
+  // spelens ljud (v = volym 0–1): plasmaskott, tunga kanoner, explosioner med eko
+  zap: (v = 1) => { tone(1900, 0.12, 0.035 * v, 'sawtooth', 0, 260, verbF); hiss(0.06, 0.03 * v, 3500, 4, 0, 'bandpass'); },
+  cannon: (v = 1) => { tone(120, 0.25, 0.1 * v, 'sawtooth', 0, 40); hiss(0.2, 0.09 * v, 1400); tone(860, 0.15, 0.02 * v, 'sine', 0.01, 850, verbF); },
+  boom: () => { hiss(0.9, 0.3, 1200, 0.7, 0, 'lowpass', verbF); tone(70, 0.7, 0.2, 'sine', 0, 26); tone(150, 0.15, 0.05, 'square', 0, 60); [0.12, 0.25, 0.4].forEach((at, i) => anvil(700 + i * 230, 0.02, at)); },
+  bigboom: () => { hiss(2, 0.42, 1600, 0.7, 0, 'lowpass', verbF); tone(48, 1.8, 0.28, 'sine', 0, 22); tone(96, 0.6, 0.1, 'sawtooth', 0, 30); hiss(0.5, 0.15, 2600, 2, 0.05, 'bandpass'); [0.2, 0.35, 0.6, 0.9].forEach((at, i) => anvil(500 + i * 170, 0.025, at, verbF)); },
+  buy: () => { servo(220, 0.2, 0.035); tone(660, 0.08, 0.04, 'square', 0.15); },
+  morph: () => { servo(160, 0.4, 0.05); hydraulic(0.35, 0.08, 0.05); anvil(260, 0.05, 0.38, verbF); },
+  cap: () => [294, 349, 440, 587].forEach((f, i) => tone(f, 0.3, 0.045, 'square', i * 0.09, f, verbF)),
+  lost: () => [440, 349, 277].forEach((f, i) => tone(f, 0.35, 0.05, 'sawtooth', i * 0.12, f * 0.98, verbF)),
+  // larm: hård tvåtonssiren
+  alarm: () => { for (let i = 0; i < 4; i++) tone(i % 2 ? 466 : 622, 0.18, 0.05, 'sawtooth', i * 0.19, i % 2 ? 460 : 615, verbF); },
+  // seger: mörkt mollackord som vänder till dur; förlust: sjunkande låga toner
+  win: () => { [[146.8, 174.6, 220], [146.8, 185, 220]].forEach((ch, j) => ch.forEach((f) => synth(f, j ? 2.4 : 1, 0.05, j * 0.9, 1400, 0.1, verbF))); anvil(392, 0.08, 0.9, verbF); },
+  lose: () => { [220, 207.7, 185, 146.8].forEach((f, i) => synth(f / 2, 0.9, 0.06, i * 0.45, 600, 0.2, verbF)); anvil(147, 0.08, 1.8, verbF); },
+  // tunga steg för den gående roboten: dunsen, hydraulik och en servo när benet lyfts (v = volym)
+  step: (v = 1) => { tone(62, 0.24, 0.32 * v, 'sine', 0, 32); hiss(0.12, 0.12 * v, 480); tone(380, 0.08, 0.04 * v, 'square', 0.01, 280); hydraulic(0.09, 0.03 * v, 0.03); servo(140, 0.12, 0.012 * v, 0.12); },
   // radioröster: motståndaren (mörk, n stavelser) och din egen ledning (ljusare)
-  voiceFoe: (n = 6) => voice(Math.max(3, Math.min(14, n)), 92),
-  voiceHq: (n = 4) => voice(Math.max(2, Math.min(10, n)), 150),
-  radio: () => { hiss(0.12, 0.05, 3000, 4); for (let i = 0; i < 4; i++) tone(700 + Math.random() * 500, 0.05, 0.02, 'square', 0.1 + i * 0.06); hiss(0.1, 0.04, 2500, 4, 0.38); },
-  flame: () => { hiss(1.6, 0.14, 650, 0.6); tone(55, 1.2, 0.05, 'sawtooth', 0, 42); },
-  lose: () => [392, 349, 311, 262].forEach((f, i) => tone(f, 0.5, 0.05, 'triangle', i * 0.2)),
+  voiceFoe: (n = 6) => voice(Math.max(3, Math.min(14, n)), 78),
+  voiceHq: (n = 4) => voice(Math.max(2, Math.min(10, n)), 140),
+  radio: () => { hiss(0.14, 0.05, 2600, 4); for (let i = 0; i < 4; i++) tone(500 + Math.random() * 400, 0.05, 0.02, 'square', 0.1 + i * 0.06); hiss(0.1, 0.04, 2200, 4, 0.38); },
+  flame: () => { hiss(1.8, 0.15, 600, 0.6, 0, 'lowpass', verbF); tone(48, 1.4, 0.06, 'sawtooth', 0, 40); },
 };
