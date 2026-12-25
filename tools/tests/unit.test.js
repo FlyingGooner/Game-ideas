@@ -91,5 +91,11 @@ T.test('Stålfront: en sparad match fortsätter likadant; trasig data avvisas', 
   T.eq(G.restore({ ...snap, ents: snap.ents.filter((e) => e.kind !== 'hq') }), null, 'HQ saknas');
   T.eq(G.restore({ ...snap, ents: [...snap.ents, { ...snap.ents[2], kind: 'nuke' }] }), null, 'okänd sort');
   T.eq(G.restore({ ...snap, credits: ['x', 1] }), null, 'inte tal');
+  for (const kind of ['constructor', '__proto__', 'toString', ['tank'], 'post']) T.eq(G.restore({ ...snap, ents: [...snap.ents, { ...snap.ents.find((e) => e.kind === 'tank' || e.kind === 'hover' || e.kind === 'flyer') || snap.ents[0], id: 9999, kind }] }), null, 'sort ' + String(kind));
+  T.eq(G.restore({ ...snap, ents: snap.ents.map((e) => (e.kind === 'mech' ? { ...e, hp: -50, dead: 0 } : e)) }), null, 'levande utan hp');
+  const moved = G.restore({ ...snap, ents: snap.ents.map((e) => (e.kind === 'hq' ? { ...e, x: 10, z: 0 } : e)) });
+  for (const h of moved.ents.filter((e) => e.kind === 'hq')) T.eq([h.x, h.z], [G.HQ[h.team].x, G.HQ[h.team].z], 'HQ på plats');
+  const many = snap.ents.find((e) => e.team === 0 && e.kind !== 'hq' && e.kind !== 'mech') || { kind: 'tank', team: 0, x: 0, z: 0, hp: 50 };
+  T.eq(G.restore({ ...snap, ents: [...snap.ents, ...Array.from({ length: 13 }, (_, i) => ({ ...many, id: 5000 + i }))] }), null, 'för många enheter');
   const big = G.restore({ ...snap, credits: [1e9, 5] }); T.eq(big.credits[0], 999, 'tak');
 });

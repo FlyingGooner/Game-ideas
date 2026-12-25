@@ -314,6 +314,8 @@ export function snapshot(s) {
     shots: s.shots.map((x) => ({ x: x.x, y: x.y, z: x.z, tid: x.tid, dmg: x.dmg, team: x.team, kind: x.kind })) };
 }
 // Läser en sparad match och kontrollerar allt (trasigt eller okänt → null).
+const RESTORE_KINDS = ['mech', 'hq', ...UNITS];
+const team = (e) => e.team;
 export function restore(o) {
   const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
   const num = (v, lo, hi) => { if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error('tal'); return clamp(v, lo, hi); };
@@ -327,16 +329,19 @@ export function restore(o) {
     s.posts.forEach((p, i) => { const q = o.posts[i]; if (!isObj(q)) throw new Error('post'); p.c = num(q.c, -1, 1); p.owner = q.owner === 0 || q.owner === 1 ? q.owner : -1; p.cd = num(q.cd, -10, 10); });
     const ents = [];
     for (const e of o.ents) {
-      if (!isObj(e) || !KINDS[e.kind] || e.kind === 'post' || (e.team !== 0 && e.team !== 1)) return null;
+      if (!isObj(e) || !RESTORE_KINDS.includes(e.kind) || (e.team !== 0 && e.team !== 1)) return null;   // bara kända sorter (inte namn från Object.prototype)
       const k = KINDS[e.kind], x = { id: int(e.id, 1, 1e9), kind: e.kind, team: e.team, x: num(e.x, -MAP.hw, MAP.hw), z: num(e.z, -MAP.hh, MAP.hh), y: num(e.y ?? 0, 0, 10),
         max: k.hp, hp: num(e.hp, -1e4, k.hp), r: k.r, cd: num(e.cd ?? 0, -10, 10), ry: num(e.ry ?? 0, -100, 100), hit: 0,
         path: Array.isArray(e.path) ? e.path.slice(0, 10).map((n) => int(n, 0, NODES.length - 1)) : [] };
       if (e.aim != null) x.aim = num(e.aim, -100, 100);
       if (e.node != null) x.node = int(e.node, 0, NODES.length - 1);
       if (e.goal != null) x.goal = int(e.goal, 0, NODES.length - 1);
+      if (e.kind === 'hq') Object.assign(x, HQ[team(x)]);   // högkvarteret står alltid på sin plats
       if (e.kind === 'mech') Object.assign(x, { mode: e.mode === 'hover' ? 'hover' : 'walk', dead: num(e.dead ?? 0, 0, CONFIG.respawn), morph: num(e.morph ?? 0, 0, 1), retreat: !!e.retreat, mx: 0, mz: 0 });
+      if (!(x.hp > 0) && !(x.dead > 0)) return null;   // levande med slut på hp: orimligt läge
       ents.push(x);
     }
+    if ([0, 1].some((t) => ents.filter((e) => e.team === t && UNITS.includes(e.kind)).length > CONFIG.maxUnits)) return null;
     const one = (kind, team) => ents.filter((e) => e.kind === kind && e.team === team);
     if ([0, 1].some((t) => one('hq', t).length !== 1 || one('mech', t).length !== 1)) return null;
     if (new Set(ents.map((e) => e.id)).size !== ents.length) return null;

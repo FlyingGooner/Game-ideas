@@ -27,7 +27,11 @@ export function validate(o) {
   return d;
 }
 export function load() { try { return validate(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch { return defaults(); } }
-export function save(d) { try { localStorage.setItem(KEY, JSON.stringify(validate(d))); return true; } catch { return false; } }
+// Efter Radera all data: inget får skrivas tillbaka (sidan skickar visibilitychange när den laddas om).
+let wiped = false;
+export function wipe() { wiped = true; for (const k of ownKeys()) try { localStorage.removeItem(k); } catch { /* blockerad */ } }
+export const isWiped = () => wiped;
+export function save(d) { if (wiped) return true; try { localStorage.setItem(KEY, JSON.stringify(validate(d))); return true; } catch { return false; } }
 export function ownKeys() { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('gi.')) out.push(k); } } catch { /* blockerad */ } return out; }
 
 // En avslutad match: {win, time}. Snabbaste seger sparas.

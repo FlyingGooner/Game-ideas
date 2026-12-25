@@ -1,6 +1,6 @@
 // views/data.js – kortet Data (STANDARD 5, undantag U5): krypterad backup-fil, Din kod, påminnelse, import med Ångra,
 // Radera all data. Samma mönster som Free kick buddy. app.js ger sina hjälpare via initData() (aldrig cirkulära importer).
-import { exportText, importText, MAX_CHARS, save, ownKeys, validate, plays } from '../store.js';
+import { exportText, importText, MAX_CHARS, save, wipe, validate, plays } from '../store.js';
 import { S, el, btn, today, addDays, snackbar } from '../ui.js';
 
 const PWD_KEY = 'gi.pwd', SLUG = 'game-ideas';
@@ -158,7 +158,7 @@ export function initData(ctx) {
   });
   // Radera all data: alla gi.-nycklar (rekord, inställningarna, koden, språket) och inget annat.
   $('cd-ok').addEventListener('click', () => {
-    for (const k of ownKeys()) try { localStorage.removeItem(k); } catch { /* blockerad */ }
+    wipe();
     location.replace(location.pathname);
   });
 }

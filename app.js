@@ -1,6 +1,6 @@
 // app.js – Game ideas: introt, titelskärmen, huvudmenyn med facken, arken, Bakåt och start.
 // Huvudmenyn är som en egen demoskiva: välj ett fack, se en demo i rutan och tryck Spela. Spelen finns i games/.
-import { save, addResult } from './store.js';
+import { save, addResult, isWiped } from './store.js';
 import { S, el, btn, snackbar } from './ui.js';
 import { topLayer, layerDepth, closeTop } from './nav.js';
 import { SFX, unlock } from './sound.js';
@@ -65,7 +65,7 @@ function api(g) {
     record: (r) => { addResult(S.d, g.id, r); save(S.d); },
     best: () => S.d.rec[g.id] || null,
     // pågående match (gi.match): sparas av spelet, rensas när den är slut eller avslutas
-    saveMatch: (data) => { try { localStorage.setItem(MATCH, JSON.stringify({ id: g.id, data })); } catch { /* full lagring: matchen sparas inte */ } },
+    saveMatch: (data) => { if (isWiped()) return; try { localStorage.setItem(MATCH, JSON.stringify({ id: g.id, data })); } catch { /* full lagring: matchen sparas inte */ } },
     loadMatch: () => { const m = savedMatch(); return m && m.id === g.id ? m.data : null; },
     clearMatch,
     opt: (k, d) => ((S.d.opt[g.id] || {})[k] ?? d),
@@ -126,8 +126,12 @@ function frame(now) {
     const dt = Math.min(0.1, (now - (lastStep || now)) / 1000); lastStep = now;
     if (!inst) return;
     const r = $('game').getBoundingClientRect();
-    if (topLayer(S) === 'game') inst.step(dt);
-    if (topLayer(S) === 'game' || !S.paintedPause) { inst.draw(r.width, r.height, t, scale()); S.paintedPause = topLayer(S) !== 'game'; }
+    try {
+      if (topLayer(S) === 'game') inst.step(dt);
+      if (topLayer(S) === 'game' || !S.paintedPause) { inst.draw(r.width, r.height, t, scale()); S.paintedPause = topLayer(S) !== 'game'; }
+    } catch (err) {   // fel i spelet: ta bort matchen (annars kommer den tillbaka vid varje start) och gå till menyn
+      console.error(err); clearMatch(); S.sheet = null; S.sheet2 = null; S.game = null; render(); snackbar('Spelet stötte på ett fel – matchen togs bort');
+    }
     return;
   }
   lastStep = 0;
