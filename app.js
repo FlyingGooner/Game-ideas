@@ -20,7 +20,7 @@ const CONFIG = {
 const $ = (id) => document.getElementById(id);
 const bg = $('bg'), bctx = bg.getContext('2d'), pv = $('preview'), pctx = pv.getContext('2d'), gl = $('gl');
 let t0 = performance.now(), introT0 = 0, inst = null;
-const scale = () => gfx.gen === 'gen7' || gfx.gen === 'gen8' ? Math.min(3, self.devicePixelRatio || 1) : Math.min(CONFIG.res[S.d.settings.res] || 0.5, Math.min(2, self.devicePixelRatio || 1));   // 7:e–8:e generationen: telefonens fulla upplösning (skarpt, 0.3.12)
+const scale = () => gfx.gen === 'gen7' || gfx.gen === 'gen8' || gfx.gen === 'gen9' ? Math.min(3, self.devicePixelRatio || 1) : Math.min(CONFIG.res[S.d.settings.res] || 0.5, Math.min(2, self.devicePixelRatio || 1));   // 7:e–8:e generationen: telefonens fulla upplösning (skarpt, 0.3.12)
 
 /* ---------- Facken ---------- */
 const all = () => slots();
@@ -128,13 +128,13 @@ function tickMeter(now, w, h) {
   meter.n++; if (meter.prev) meter.sum += now - meter.prev; meter.prev = now;
   if (now - meter.t >= 500) { const f = meter.n * 1000 / (now - meter.t), ms = meter.sum / Math.max(1, meter.n); meter.el.textContent = `${f.toFixed(0)} fps · ${ms.toFixed(1)} ms · ${GEN_TXT[gfx.gen]} · ${w}×${h}`; meter.t = now; meter.n = 0; meter.sum = 0; }
 }
-const GEN_TXT = { gen5: 'gen 5', gen6: 'gen 6', gen7: 'gen 7', gen8: 'gen 8' };
+const GEN_TXT = { gen5: 'gen 5', gen6: 'gen 6', gen7: 'gen 7', gen8: 'gen 8', gen9: 'mobil max' };
 // Benchmark: samma demomatch (Centrum, fast frö) i 12 s per generation, obegränsat bilder/s, i hela skärmen.
 // De två första sekunderna räknas inte (uppvärmning). Resultatet (snitt och sämsta 1 %) visas under Inställningar → Grafik.
-const BENCH = { secs: 12, warm: 2, gens: ['gen5', 'gen6', 'gen7', 'gen8'] };
+const BENCH = { secs: 12, warm: 2, gens: ['gen5', 'gen6', 'gen7', 'gen8', 'gen9'] };
 function benchStart() {
   const g = all().find((x) => x && x.id === 'stalfront'); if (!g) return;
-  BENCH.gens = ['gen5', 'gen6', 'gen7', ...(hasWebGL2() ? ['gen8'] : [])];
+  BENCH.gens = ['gen5', 'gen6', 'gen7', ...(hasWebGL2() ? ['gen8', 'gen9'] : [])];
   S.bench = { g, i: 0, t0: 0, times: [], res: [], keep: S.d.settings.gen, run: Date.now() };
   S.sheet = null; S.sheet2 = null; document.body.classList.add('bench'); benchGen(); render();
 }
@@ -182,7 +182,7 @@ function frame(now) {
   drawBg(bctx, w, h, t, colorOf(S.d.sel));
   const g = all()[S.d.sel];
   // menyns lilla demo ritas högst i 7:e generationen (skuggor och SSAO syns inte i rutan och gjorde menyn trög)
-  if (g && g.preview) { const keep = gfx.gen; if (keep === 'gen8') gfx.gen = 'gen7'; try { g.preview(pctx, pv.width, pv.height, t, { canvas: gl }); } finally { gfx.gen = keep; } } else drawStatic(pctx, pv.width, pv.height, t);
+  if (g && g.preview) { const keep = gfx.gen; if (keep === 'gen8' || keep === 'gen9') gfx.gen = 'gen7'; try { g.preview(pctx, pv.width, pv.height, t, { canvas: gl }); } finally { gfx.gen = keep; } } else drawStatic(pctx, pv.width, pv.height, t);
 }
 // Står telefonen upp (rotationslås eller en installerad app med gammal inställning) vrids sidan 90°: lägg ner telefonen.
 const portrait = matchMedia('(orientation: portrait) and (pointer: coarse)');

@@ -1,6 +1,6 @@
 // store.js – sparning i Game ideas: inställningar, valt fack, rekord och val per spel (gi.data), export/import (U5). Ingen DOM; testas i Node.
 // Allt som läses in går igenom validate(): okända fält tas bort, värden kontrolleras.
-export const KEY = 'gi.data', FPS = [30, 60, 0], RES = ['low', 'mid', 'high'], GEN = ['gen5', 'gen6', 'gen7', 'gen8'];
+export const KEY = 'gi.data', FPS = [30, 60, 0], RES = ['low', 'mid', 'high'], GEN = ['gen5', 'gen6', 'gen7', 'gen8', 'gen9'];
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const int = (v, lo, hi, d = lo) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(hi, Math.max(lo, v))) : d);

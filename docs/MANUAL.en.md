@@ -32,11 +32,10 @@
 - Five tracks in the city of Neo-Tuna, one per district: Raven Spire, Canal Corridor, Power Ring, Forge Core and Shadow Bazaar. Your best lap is saved per track. The computer drivers get better the more races you win.
 
 ## Settings
-- Graphics: Console generation 5th (32-bit: chunky pixels, wobbly vertices), 6th (128-bit, default: per-pixel lighting and shadows from fires, flames and lamps, gloss on metal and wet asphalt, smooth textures, glow) , 7th (HD: like 6th at the phone's full resolution) or 8th (WebGL 2: cast shadows, physically based materials and ambient occlusion in corners; only if the browser has WebGL 2). Show frames/s shows a meter at the bottom (frames/s, ms per frame, generation, resolution). Run benchmark plays the same demo match for 12 s per generation, as fast as the phone can go, and shows the average and worst 1 % under Graphics. The screen sets the ceiling (often 60 or 120). Frames/s 30 (saves battery), 60 or Unlimited. Resolution Low (retro, like the old days), Medium or High (sharpest, uses the most battery). Scanlines add stripes like an old TV (5th and 6th generation only).
+- Graphics level: **Retro** (PS1 style, lightest), **Classic** (PS2 style, default), **HD** (full resolution), **High** (WebGL 2: soft shadows, wet reflective streets, anti-aliasing without blur – made for a Tensor G1 at 30 fps) and **Mobile max** (the most a phone handles: bigger shadow map, 24 lights, full-resolution reflections – made for a Snapdragon 8 Gen 5 at 60 fps). Choosing High sets 30 fps, Mobile max sets 60. Only the chosen level is described in Settings.
 - Sound, Music in the games, Intro at start and Language (Swedish or English).
 - Records: wins, losses and fastest win per game.
 
-- 8th (Max) is the most a phone with a Tensor G1 handles at 30 fps: soft shadows, 16 lights, wet streets that reflect the neon, anti-aliasing without blur, PBR and SSAO. Choosing it sets 30 fps.
 
 ## Data
 - Records and settings are only saved on this device. Nothing is sent anywhere. The backup file under Settings → Data is encrypted with your code.

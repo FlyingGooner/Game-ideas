@@ -64,6 +64,8 @@ Eget racingspel i hög fart med svävare (inspirerat av genren, inga namn, banor
 
 - 8:e (Max, 0.3.18, användaren: "det högsta som är tekniskt möjligt och lämpligt med en Tensor G1 och 30 fps"): skuggkarta 2048² med 16 Poisson-prov, 16 punktljus (`R.maxLights`), våta horisontella ytor (pölar, grovhet 0,05–0,35, `R.setWet`), 4 × MSAA som löses upp före efterbehandlingen, SSAO (12 prov) och speglingar i skärmen (SSR, 28 steg + förfining) i halv upplösning, blankheten i bildens alfa (`blendFuncSeparate` lämnar alfa), svaga färgfransar i fart (`R.speedFx`), solens styrka per spel (`R.setSun`; Blixtbana mulen natt). Val av 8:e sätter 30 bilder/s.
 
+- Grafiknivåer med tydliga namn (0.3.20, användaren): Retro (gen5), Klassisk (gen6), HD (gen7), Hög (gen8, Tensor G1 30 bilder/s) och Mobil max (gen9, Snapdragon 8 Gen 5 60 bilder/s: skuggkarta 4096² och ±72 m, 24 punktljus, SSR i full upplösning med 48 steg, SSAO 16 prov, glöd i halv upplösning). Bara den valda nivån beskrivs. Hög sätter 30 bilder/s, Mobil max 60. Menyns demo ritas högst i HD.
+
 ## Ett spel
 En ES-modul i `games/` som läggs till i `GAMES` (`games/index.js`), `ASSETS` i `sw.js` och här:
 - `id`, `name`, `genre`, `blurb`, `color` (fackets färg)

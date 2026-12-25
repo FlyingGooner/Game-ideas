@@ -2,7 +2,7 @@
 
 Allt sparas i `localStorage` på enheten:
 - `gi.data` – JSON, läses alltid via `validate()` i `store.js`:
-  - `settings`: `sound`, `music`, `intro`, `crt` (bool), `fps` (30 | 60 | 0 = obegränsad), `res` (`low` | `mid` | `high`; gamla `pixel: false` blir `high`), `gen` (`gen5` | `gen6` | `gen7` | `gen8` (0.3.11), förval `gen6`, sedan 0.3.10), `meter` (bool, visa bilder/s, sedan 0.3.10), `backup` { `last`, `asked` (ÅÅÅÅ-MM-DD eller null), `remind` (`week`|`month`|`off`) }
+  - `settings`: `sound`, `music`, `intro`, `crt` (bool), `fps` (30 | 60 | 0 = obegränsad), `res` (`low` | `mid` | `high`; gamla `pixel: false` blir `high`), `gen` (`gen5` | `gen6` | `gen7` | `gen8` (0.3.11, Hög) | `gen9` (0.3.20, Mobil max), förval `gen6`, sedan 0.3.10), `meter` (bool, visa bilder/s, sedan 0.3.10), `backup` { `last`, `asked` (ÅÅÅÅ-MM-DD eller null), `remind` (`week`|`month`|`off`) }
   - `sel`: valt fack (heltal 0–99)
   - `rec`: per spel-id (`[a-z0-9-]`, högst 30) { `wins`, `losses`, `best` (snabbaste seger i s, 0 = ingen) }
   - `opt`: per spel-id, högst 10 egna värden som heltal 0–1 000 000 (före 0.3.13: 0–9). Stålfront: `cam` kamera, `w0`–`w2` vapen, `sens` styrkänslighet − 1, `map` karta 0–4, `diff` från äldre versioner. Blixtbana: `track` bana 0–4, `ctl` styrning (0 = knappar på var sida, 1 = en hand; äldre 2–3 läses som 0), `flip` vänd sidorna (0/1), `best0`–`best4` bästa varv per bana i hundradels sekunder

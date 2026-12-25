@@ -32,11 +32,10 @@
 - Fem banor i staden Neo-Tuna, en per stadsdel: Korpspiran, Kanalkorridoren, Kraftringen, Smedjekärnan och Skuggbasaren. Bästa varvet sparas per bana. Datorförarna blir bättre ju fler lopp du vinner.
 
 ## Inställningar
-- Grafik: Konsolgeneration 5:e (32-bit: kantiga pixlar, darrande hörn), 6:e (128-bit, förval: ljus och skuggor per pixel från bränder, eld och lampor, glans på metall och våt asfalt, mjuka texturer, glöd) , 7:e (HD: som 6:e i telefonens fulla upplösning) eller 8:e (WebGL 2: skuggor från ljuset, fysikaliska material och skuggning i hörn; finns bara om webbläsaren har WebGL 2). Visa bilder/s visar en mätare längst ner (bilder/s, ms per bild, generation, upplösning). Kör benchmark spelar samma demomatch i 12 s per generation, så fort telefonen hinner, och visar snitt och sämsta 1 % under Grafik. Skärmen sätter taket (ofta 60 eller 120). Bilder/s 30 (sparar batteri), 60 eller Obegränsad. Upplösning Låg (retro, som förr), Mellan eller Hög (skarpast, drar mest batteri). Scanlines ger ränder som på en gammal tv (bara i 5:e och 6:e generationen).
+- Grafiknivå: **Retro** (PS1-stil, lättast), **Klassisk** (PS2-stil, förval), **HD** (full upplösning), **Hög** (WebGL 2: mjuka skuggor, blöta speglande gator, kantutjämning utan oskärpa – gjord för en Tensor G1 i 30 bilder/s) och **Mobil max** (det mesta en telefon klarar: större skuggkarta, 24 ljus, speglingar i full upplösning – gjord för en Snapdragon 8 Gen 5 i 60 bilder/s). Hög väljer 30 bilder/s, Mobil max 60. Under Inställningar beskrivs bara den valda nivån.
 - Ljud, Musik i spelen, Intro vid start och Språk (svenska eller engelska).
 - Rekord: vinster, förluster och snabbaste seger per spel.
 
-- 8:e (Max) är det högsta som passar en telefon med Tensor G1 i 30 bilder/s: mjuka skuggor, 16 ljus, blöta gator som speglar neonljuset, kantutjämning utan oskärpa, PBR och SSAO. När du väljer den sätts 30 bilder/s.
 
 ## Data
 - Rekord och inställningar sparas bara på den här enheten. Inget skickas någonstans. Backup-filen under Inställningar → Data krypteras med din kod.
