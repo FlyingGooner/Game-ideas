@@ -182,6 +182,7 @@ function stepMech(s, m, dt) {
   if (Math.hypot(m.x - HQ[m.team].x, m.z - HQ[m.team].z) < CONFIG.healR) m.hp = Math.min(m.max, m.hp + CONFIG.heal * dt);
   m.cd -= dt;
   const t = findTarget(s, m, m.team, KINDS.mech.range, true);
+  m.tgt = t ? t.id : 0;   // för siktet på skärmen
   if (t) { m.aim = Math.atan2(t.x - m.x, t.z - m.z); if (m.cd <= 0 && !(m.morph > 0)) { fire(s, m, t, k.dmg, m.team, 'mech-' + m.mode); m.cd = k.rate; } }
   else m.aim = m.ry;
 }

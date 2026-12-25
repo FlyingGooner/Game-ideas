@@ -62,7 +62,7 @@ function stepView(v, s, dt) {
 }
 function drawWorld(v, s, w, h, t) {
   const k = v.camK ?? 0.4, sh = v.shake * 1.5, cam = sh ? { ...v.cam, eye: v.cam.eye.map((c) => c + (Math.random() - 0.5) * sh) } : v.cam;
-  const vp = R.frame(w, h, cam, FOG, [40 + 25 * k, 85 + 60 * k]);
+  const vp = R.frame(w, h, cam, FOG, [50 + 30 * k, 110 + 60 * k]);
   R.draw(M.sky, model(v.cam.eye[0], 0, v.cam.eye[2]), { unlit: true, nofog: true });
   R.draw(M.ground, model());
   R.draw(M.lights, model(), { unlit: true });
@@ -132,19 +132,20 @@ function drawWorld(v, s, w, h, t) {
 }
 const mix = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k);
 // Kameran: k = 0 rakt ovanifrån och nära, k = 1 lågt bakom roboten och långt fram (ser längre).
-const CAM = { up: [36, 13], back: [7, 19], ahead: [1.5, 12] };
+// Jaktkamera högt bakom och snett ovanför: roboten långt ner i bilden, vägen framåt syns (k 0 = brant, 1 = låg).
+const CAM = { up: [24, 6], back: [15, 22], ahead: [5, 14] };
 const lerp = (a, k) => a[0] + (a[1] - a[0]) * k;
 // Kameran bakom (yaw = robotens riktning; π = mot fiendens bas, som i demon).
 function follow(v, x, z, dt, camK, yaw = Math.PI) {
   v.camK = v.camK == null ? camK : v.camK + (camK - v.camK) * Math.min(1, dt * 8);
   if (v.yaw == null || !v.cam) v.yaw = yaw;
-  else { const d = Math.atan2(Math.sin(yaw - v.yaw), Math.cos(yaw - v.yaw)); v.yaw += d * Math.min(1, dt * 4); }
+  else { const d = Math.atan2(Math.sin(yaw - v.yaw), Math.cos(yaw - v.yaw)); v.yaw += d * Math.min(1, dt * 3); }   // svänger in bakom med lite eftersläp
   const k = v.camK, up = lerp(CAM.up, k), back = lerp(CAM.back, k), ahead = lerp(CAM.ahead, k), fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
   const tx = x + fx * ahead, tz = z + fz * ahead;
   if (!v.cam) v.cam = { tgt: [tx, 0, tz], eye: [tx, up, tz], fov: 0.95 };
   const f = Math.min(1, dt * 5), T = v.cam.tgt;
   T[0] += (tx - T[0]) * f; T[2] += (tz - T[2]) * f;
-  v.cam.eye = [T[0] - fx * back, up, T[2] - fz * back];
+  v.cam.eye = [T[0] - fx * (back + ahead), up, T[2] - fz * (back + ahead)];   // back = avstånd bakom roboten
 }
 
 /* ---------- Demon i menyns ruta: datorn mot datorn ---------- */
@@ -170,7 +171,7 @@ function start(api) {
   if (!ensure(canvas)) { root.replaceChildren(el('div', { class: 'sf-panel' }, el('h2', { text: 'Kan inte visa 3D' }), el('p', { text: 'Den här webbläsaren har inte WebGL, som spelet behöver.' }), el('button', { type: 'button', class: 'btn primary', 'data-sf': 'quit', text: 'Till menyn' }))); bindQuit(); return { step() {}, draw() {}, stop() {} }; }
   let camK = api.opt('cam', 4) / 9, pinch = null;
   let s = null, v = newView(), phase = 'brief', diff = api.opt('diff', 1), msgT = 0, alarmT = 0, joy = null, keys = new Set(), lastShot = 0, endShown = false;
-  const ov = el('canvas', { class: 'sf-ov' }), mini = el('canvas', { class: 'sf-mini', width: 104, height: 188, 'aria-hidden': 'true' });
+  const ov = el('canvas', { class: 'sf-ov' }), mini = el('canvas', { class: 'sf-mini', width: 136, height: 136, 'aria-hidden': 'true' });
   const credits = el('b', { 'data-no-tr': '', text: '0' }), bars = [el('i'), el('i')], msg = el('div', { class: 'sf-msg', role: 'status', 'aria-live': 'polite' });
   const buyBtns = G.UNITS.map((k) => el('button', { type: 'button', class: 'sf-buy', 'data-sf': 'buy', 'data-k': k },
     el('span', { class: 'sf-ico', 'data-no-tr': '', text: ICON[k] }), el('span', { text: NAME[k] }), el('b', { 'data-no-tr': '', text: '◆' + G.KINDS[k].cost })));
@@ -295,17 +296,24 @@ function start(api) {
     for (const b of buyBtns) b.classList.toggle('poor', s.credits[0] < G.KINDS[b.dataset.k].cost);
     const m = s.mech[0];
     morph.classList.toggle('hover', m.mode === 'hover'); morph.lastChild.textContent = m.mode === 'walk' ? 'Sväv' : 'Gå';
-    const c = mini.getContext('2d'), W = mini.width, H = mini.height, sx = W / (G.MAP.hw * 2), sz = H / (G.MAP.hh * 2), X = (x) => (x + G.MAP.hw) * sx, Z = (z) => (z + G.MAP.hh) * sz;
-    c.fillStyle = 'rgba(8,10,28,.85)'; c.fillRect(0, 0, W, H);
-    c.strokeStyle = 'rgba(160,170,210,.35)'; c.lineWidth = 3; c.beginPath();
-    for (const [i, j] of G.ROADS) { c.moveTo(X(G.NODES[i].x), Z(G.NODES[i].z)); c.lineTo(X(G.NODES[j].x), Z(G.NODES[j].z)); } c.stroke();
+    // Rund radar som vrids med kameran: roboten i mitten pekar uppåt. Det som är utanför hamnar på kanten.
+    const c = mini.getContext('2d'), W = mini.width, R0 = W / 2, sc = R0 / 46, me = m.dead > 0 ? G.HQ[0] : m, yaw = v.yaw ?? Math.PI, fs = Math.sin(yaw), fc = Math.cos(yaw);
+    const P = (x, z, edge) => { const dx = x - me.x, dz = z - me.z; let rx = (dx * -fc + dz * fs) * sc, ry = -(dx * fs + dz * fc) * sc; const l = Math.hypot(rx, ry), max = R0 - 6; if (edge && l > max) { rx *= max / l; ry *= max / l; } return [R0 + rx, R0 + ry]; };
+    c.clearRect(0, 0, W, W); c.save(); c.beginPath(); c.arc(R0, R0, R0 - 1, 0, 7); c.clip();
+    c.fillStyle = 'rgba(8,12,34,.82)'; c.fillRect(0, 0, W, W);
+    c.strokeStyle = 'rgba(54,214,231,.18)'; c.lineWidth = 1.5; for (const r of [0.33, 0.66]) { c.beginPath(); c.arc(R0, R0, R0 * r, 0, 7); c.stroke(); }
+    c.strokeStyle = 'rgba(160,170,210,.4)'; c.lineWidth = 4; c.beginPath();
+    for (const [i, j] of G.ROADS) { c.moveTo(...P(G.NODES[i].x, G.NODES[i].z)); c.lineTo(...P(G.NODES[j].x, G.NODES[j].z)); } c.stroke();
     const css = (rgb) => `rgb(${rgb.map((x) => Math.round(x * 255)).join(',')})`;
-    for (const p of s.posts) { c.fillStyle = css(p.owner >= 0 ? RGB[p.owner] : NEUTRAL); c.beginPath(); c.arc(X(p.x), Z(p.z), 5, 0, 7); c.fill(); }
+    for (const p of s.posts) { const [x, y] = P(p.x, p.z, true); c.fillStyle = css(p.owner >= 0 ? RGB[p.owner] : NEUTRAL); c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill(); }
     for (const e of s.ents) {
-      if (e.dead > 0) continue; c.fillStyle = css(RGB[e.team]);
-      const r = e.kind === 'hq' ? 7 : e.kind === 'mech' ? 4 : 2; c.fillRect(X(e.x) - r, Z(e.z) - r, r * 2, r * 2);
-      if (e.kind === 'mech' && e.team === 0) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(X(e.x) - r - 1, Z(e.z) - r - 1, r * 2 + 2, r * 2 + 2); }
+      if (e.dead > 0 || e === m) continue; c.fillStyle = css(RGB[e.team]);
+      const r = e.kind === 'hq' ? 8 : e.kind === 'mech' ? 5 : 3, [x, y] = P(e.x, e.z, e.kind === 'hq' || e.kind === 'mech');
+      if (e.kind === 'mech') { c.beginPath(); c.moveTo(x, y - r - 1); c.lineTo(x + r, y + r); c.lineTo(x - r, y + r); c.fill(); } else c.fillRect(x - r, y - r, r * 2, r * 2);
     }
+    c.restore();
+    c.fillStyle = '#fff'; c.beginPath(); c.moveTo(R0, R0 - 9); c.lineTo(R0 + 7, R0 + 7); c.lineTo(R0, R0 + 3); c.lineTo(R0 - 7, R0 + 7); c.fill();   // du
+    c.strokeStyle = 'rgba(54,214,231,.6)'; c.lineWidth = 2; c.beginPath(); c.arc(R0, R0, R0 - 1.5, 0, 7); c.stroke();
   }
   // Mätare ovanför enheter, ringen som visar hur långt en utpost tagits, styrspaken.
   function overlay(vp, w, h, t) {
@@ -326,6 +334,17 @@ function start(api) {
       c.strokeStyle = p.c > 0 ? '#6fb0ff' : '#ff7a6b'; c.beginPath(); c.arc(q[0], q[1], 14, -Math.PI / 2, -Math.PI / 2 + Math.abs(p.c) * Math.PI * 2); c.stroke();
     }
     const me = s.mech[0];
+    // siktet: hörn runt det roboten skjuter på
+    const tg = me.tgt && !(me.dead > 0) && s.ents.find((e) => e.id === me.tgt);
+    if (tg) {
+      const p = toScreen(vp, tg.x, (tg.y || 0) + (tg.kind === 'hq' ? 2.5 : 0.9), tg.z, w, h);
+      if (p) {
+        const r = (tg.kind === 'hq' ? 30 : 15) + Math.sin(t * 8) * 1.5, k = r * 0.45;
+        c.strokeStyle = 'rgba(190,255,120,.9)'; c.lineWidth = 2; c.beginPath();
+        for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const x = p[0] + sx * r, y = p[1] + sy * r; c.moveTo(x, y - sy * k); c.lineTo(x, y); c.lineTo(x - sx * k, y); }
+        c.stroke();
+      }
+    }
     if (me.dead > 0) { c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(0, h * 0.42, w, 44); c.fillStyle = '#fff'; c.font = '800 18px system-ui'; c.textAlign = 'center'; c.fillText(api.tr('Tillbaka om') + ' ' + Math.ceil(me.dead) + ' s', w / 2, h * 0.42 + 28); }
     if (joy) {
       c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.arc(joy.x, joy.y, 55, 0, 7); c.stroke();
@@ -353,7 +372,7 @@ function start(api) {
     },
     save, resumed: !!(saved && phase === 'play'),
     stop() { removeEventListener('keydown', kd); removeEventListener('keyup', ku); root.removeEventListener('click', onClick); },
-    get state() { return s; }, get phase() { return phase; },
+    get state() { return s; }, get view() { return v; }, get phase() { return phase; },
   };
 }
 const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;

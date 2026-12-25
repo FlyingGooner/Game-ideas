@@ -109,13 +109,13 @@ details summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
 .sf-top > * { pointer-events: auto; }
 .sf-pause { width: 42px; height: 42px; border-radius: 10px; border: 1px solid var(--line); background: rgba(18,21,58,.8); font-weight: 900; letter-spacing: -2px; }
 .sf-cred { font-weight: 900; font-size: 1.15rem; color: #ffd23f; text-shadow: 0 2px 0 #000; min-width: 64px; font-variant-numeric: tabular-nums; }
-.sf-bars { flex: 1; display: flex; flex-direction: column; gap: 3px; margin-right: 112px; }
+.sf-bars { flex: 1; display: flex; flex-direction: column; gap: 3px; margin-right: 80px; }
 .sf-bar { display: flex; align-items: center; gap: 6px; font-size: .68rem; font-weight: 700; }
 .sf-bar small { width: 46px; text-align: right; color: var(--muted); }
 .sf-bar .track { flex: 1; height: 7px; border-radius: 4px; background: rgba(0,0,0,.6); overflow: hidden; border: 1px solid rgba(255,255,255,.15); }
 .sf-bar i { display: block; height: 100%; width: 100%; transition: width .3s; }
 .sf-bar.me i { background: #4f8dff; } .sf-bar.foe i { background: #ff5a4a; }
-.sf-mini { position: absolute; right: 8px; top: calc(6px + var(--safe-t)); width: 52px; height: 94px; border-radius: 6px; border: 1px solid rgba(255,255,255,.25); pointer-events: none; image-rendering: auto; }
+.sf-mini { position: absolute; right: 8px; top: calc(6px + var(--safe-t)); width: 68px; height: 68px; border-radius: 50%; pointer-events: none; image-rendering: auto; }
 .sf-msg { position: absolute; left: 0; right: 0; top: 22%; text-align: center; pointer-events: none; opacity: 0; }
 .sf-msg span { display: inline-block; padding: 6px 14px; border-radius: 8px; background: rgba(0,0,0,.65); color: #fff; font-weight: 900; letter-spacing: .04em; border: 2px solid rgba(255,255,255,.4); }
 .sf-msg span.good { border-color: #4f8dff; color: #cfe1ff; } .sf-msg span.bad { border-color: #ff5a4a; color: #ffd0c9; }
