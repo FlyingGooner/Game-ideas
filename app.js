@@ -1,7 +1,7 @@
 // app.js – Game ideas: introt, titelskärmen, huvudmenyn med facken, arken, Bakåt och start.
 // Huvudmenyn är som en egen demoskiva: välj ett fack, se en demo i rutan och tryck Spela. Spelen finns i games/.
 import { save, addResult, isWiped } from './store.js';
-import { S, el, btn, snackbar } from './ui.js';
+import { S, el, btn, snackbar, rotated } from './ui.js';
 import { topLayer, layerDepth, closeTop } from './nav.js';
 import { SFX, unlock, loop, music } from './sound.js';
 import { slots } from './games/index.js';
@@ -109,10 +109,10 @@ addEventListener('keydown', (e) => {
 
 /* ---------- Svep i rutan byter fack ---------- */
 let sw = null;
-$('screen').addEventListener('pointerdown', (e) => { sw = { x: e.clientX, id: e.pointerId }; });
+$('screen').addEventListener('pointerdown', (e) => { sw = { x: rotated() ? e.clientY : e.clientX, id: e.pointerId }; });
 $('screen').addEventListener('pointerup', (e) => {
   if (!sw || e.pointerId !== sw.id) return;
-  const dx = e.clientX - sw.x; sw = null;
+  const dx = (rotated() ? e.clientY : e.clientX) - sw.x; sw = null;
   if (Math.abs(dx) > CONFIG.swipe) { unlock(); select(S.d.sel + (dx < 0 ? 1 : -1)); }
 });
 $('screen').addEventListener('pointercancel', () => { sw = null; });
@@ -128,7 +128,7 @@ function frame(now) {
   if (S.phase === 'game') {
     const dt = Math.min(0.1, (now - (lastStep || now)) / 1000); lastStep = now;
     if (!inst) return;
-    const r = $('game').getBoundingClientRect();
+    const g = $('game'), r = { width: g.clientWidth, height: g.clientHeight };   // sidans mått (även när den är vriden)
     try {
       if (topLayer(S) === 'game') inst.step(dt);
       if (topLayer(S) === 'game' || !S.paintedPause) { inst.draw(r.width, r.height, t, scale()); S.paintedPause = topLayer(S) !== 'game'; }
@@ -144,14 +144,19 @@ function frame(now) {
   const g = all()[S.d.sel];
   if (g && g.preview) g.preview(pctx, pv.width, pv.height, t, { canvas: gl }); else drawStatic(pctx, pv.width, pv.height, t);
 }
+// Står telefonen upp (rotationslås eller en installerad app med gammal inställning) vrids sidan 90°: lägg ner telefonen.
+const portrait = matchMedia('(orientation: portrait) and (pointer: coarse)');
+function setRot() { document.documentElement.classList.toggle('rot', portrait.matches); }
+setRot();
 function resize() {
-  const px = S.d.settings.res === 'low', k = scale();
-  bg.width = Math.max(1, Math.round(innerWidth * k)); bg.height = Math.max(1, Math.round(innerHeight * k));
-  const r = pv.getBoundingClientRect();
+  setRot();
+  const px = S.d.settings.res === 'low', k = scale(), rot = rotated();
+  bg.width = Math.max(1, Math.round((rot ? innerHeight : innerWidth) * k)); bg.height = Math.max(1, Math.round((rot ? innerWidth : innerHeight) * k));
+  const r = { width: pv.clientWidth, height: pv.clientHeight };
   pv.width = Math.max(1, Math.round((r.width || 320) * k)); pv.height = Math.max(1, Math.round((r.height || 240) * k));
   bctx.imageSmoothingEnabled = !px; pctx.imageSmoothingEnabled = !px;
 }
-addEventListener('resize', resize);
+addEventListener('resize', resize); portrait.addEventListener?.('change', resize);
 function look() {   // scanlines och pixlar enligt inställningarna
   document.body.classList.toggle('crt-on', S.d.settings.crt);
   document.body.classList.toggle('pixel', S.d.settings.res === 'low');

@@ -222,25 +222,26 @@ details summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
 .sf-sens input { flex: 1; accent-color: #ff8a3d; }
 .sf-sens b { min-width: 2ch; text-align: right; color: #ffb27a; }
 
-/* Vågrätt läge (0.3.3, användaren): hela appen är byggd för en liggande telefon. Står telefonen upp visas en uppmaning. */
-:root { --safe-l: env(safe-area-inset-left); --safe-r: env(safe-area-inset-right); }
-.rotate { display: none; }
-@media (orientation: portrait) and (pointer: coarse) {
-  .rotate { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(5,6,26,.94); color: #fff; font-weight: 800; text-align: center; padding: 24px; }
-  .rotate-ico { font-size: 3rem; animation: rot 1.8s ease-in-out infinite; }
-  @keyframes rot { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
-}
-@media (orientation: landscape) {
+/* Vågrätt läge (0.3.3, användaren): hela appen är byggd för en liggande telefon. Står en telefon upp (rotationslås,
+   eller en installerad app som ännu har den gamla inställningen) vrids hela sidan 90° (html.rot, sätts i app.js), så att
+   man bara lägger telefonen ner. --lw/--lh = sidans bredd och höjd som den ritas (byter plats när den är vriden). */
+:root { --safe-l: env(safe-area-inset-left); --safe-r: env(safe-area-inset-right); --lw: 100vw; --lh: 100dvh; }
+html.rot { --lw: 100dvh; --lh: 100vw; }
+html.rot body { inset: auto; left: 0; top: 0; width: 100dvh; height: 100vw; transform-origin: 0 0; transform: translateX(100vw) rotate(90deg); }
+html.rot dialog[open] { transform: rotate(90deg); max-height: 94vw; }
+html.rot .sheet { margin: auto; width: min(560px, 94dvh); border-radius: var(--r); max-height: 94vw; }
+html.rot .sheet-body { max-height: 94vw; }
+@media (orientation: landscape), (pointer: coarse) {
   .menu { max-width: 1100px; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "top top" "stage info" "stage slots" "stage play";
     align-items: center; column-gap: 18px; row-gap: 8px; padding: calc(6px + var(--safe-t)) calc(14px + var(--safe-r)) calc(10px + var(--safe-b)) calc(14px + var(--safe-l)); }
   .top { grid-area: top; }
   .stage { grid-area: stage; margin: 0; height: 100%; justify-content: center; }
-  .screen { flex: 0 1 auto; width: min(calc(100% - 92px), calc((100dvh - 78px - var(--safe-t) - var(--safe-b)) * 4 / 3)); }
+  .screen { flex: 0 1 auto; width: min(calc(100% - 92px), calc((var(--lh) - 78px - var(--safe-t) - var(--safe-b)) * 4 / 3)); }
   .info { grid-area: info; min-height: 0; align-self: end; }
   .slots { grid-area: slots; }
   .play { grid-area: play; justify-self: center; margin: 4px 0 6px; }
   .title { padding-bottom: calc(10vh + var(--safe-b)); gap: 18px; }
-  .sheet { max-height: 94dvh; } .sheet-body { max-height: 94dvh; }
+  .sheet { max-height: calc(var(--lh) * .94); } .sheet-body { max-height: calc(var(--lh) * .94); }
   #snackbar { top: calc(var(--safe-t) + 10px); }
 }
 .game { max-width: none; }
@@ -254,19 +255,19 @@ details summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
 .sf-hp.low i { background: repeating-linear-gradient(90deg, #ff3b2e 0 6px, transparent 6px 8px); }
 .sf-cam { left: calc(10px + var(--safe-l)); right: auto; top: calc(92px + var(--safe-t)); flex-direction: row; }
 .sf-cam button { width: 36px; height: 34px; }
-.sf-dpad { position: absolute; left: calc(14px + var(--safe-l)); bottom: calc(12px + var(--safe-b)); width: min(150px, 36vh); height: min(150px, 36vh); touch-action: none; display: grid; grid-template: 1fr 1fr 1fr / 1fr 1fr 1fr; gap: 2px; }
+.sf-dpad { position: absolute; left: calc(14px + var(--safe-l)); bottom: calc(12px + var(--safe-b)); width: min(150px, calc(var(--lh) * .36)); height: min(150px, calc(var(--lh) * .36)); touch-action: none; display: grid; grid-template: 1fr 1fr 1fr / 1fr 1fr 1fr; gap: 2px; }
 .sf-dpad span { display: grid; place-items: center; background: rgba(14,18,22,.62); border: 1px solid rgba(190,200,190,.4); color: #cfd8cf; font-size: 1.1rem; pointer-events: none; }
 .sf-dpad span[data-d=u] { grid-area: 1 / 2; } .sf-dpad span[data-d=l] { grid-area: 2 / 1; } .sf-dpad span[data-d=r] { grid-area: 2 / 3; } .sf-dpad span[data-d=d] { grid-area: 3 / 2; }
 .sf-dpad::after { content: ''; grid-area: 2 / 2; background: rgba(14,18,22,.62); border: 1px solid rgba(190,200,190,.25); }
 .sf-dpad span.on { background: rgba(255,138,61,.55); color: #fff; border-color: #ff8a3d; }
-.sf-bottom { left: 50%; right: auto; transform: translateX(-50%); width: min(300px, 42vw); background: none; padding: 0 0 calc(10px + var(--safe-b)); grid-template-columns: 1fr 1fr; }
+.sf-bottom { left: 50%; right: auto; transform: translateX(-50%); width: min(300px, calc(var(--lw) * .42)); background: none; padding: 0 0 calc(10px + var(--safe-b)); grid-template-columns: 1fr 1fr; }
 .sf-buy { min-height: 54px; }
 .sf-morph { right: calc(14px + var(--safe-r)); bottom: calc(12px + var(--safe-b)); width: 64px; height: 64px; }
 .sf-fire { width: 64px; height: 64px; }
 .sf-fire[data-slot="1"] { right: calc(88px + var(--safe-r)); bottom: calc(12px + var(--safe-b)); }
 .sf-fire[data-slot="2"] { right: calc(14px + var(--safe-r)); bottom: calc(86px + var(--safe-b)); }
 .sf-msg { top: 26%; }
-.sf-panel { left: 50%; right: auto; width: min(640px, calc(100vw - 24px - var(--safe-l) - var(--safe-r))); transform: translate(-50%, -50%); max-height: 92%; padding: 12px 16px; }
+.sf-panel { left: 50%; right: auto; width: min(640px, calc(var(--lw) - 24px - var(--safe-l) - var(--safe-r))); transform: translate(-50%, -50%); max-height: 92%; padding: 12px 16px; }
 .sf-panel .sf-logo { font-size: 1.7rem; margin-bottom: 4px; }
 .sf-bar small { width: auto; min-width: 104px; white-space: nowrap; }
 .sf-buy { min-height: 44px; flex-direction: row; justify-content: center; gap: 6px; background: rgba(14,22,38,.6); }

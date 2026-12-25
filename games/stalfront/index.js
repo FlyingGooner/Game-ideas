@@ -3,7 +3,7 @@
 import { createRenderer, model, toScreen, SPR } from '../engine.js';
 import * as G from './sim.js';
 import { buildModels, TEAM, HORIZON } from './models.js';
-import { el } from '../../ui.js';
+import { el, rotated } from '../../ui.js';
 
 const RGB = TEAM.map((c) => [parseInt(c.main.slice(1, 3), 16) / 255, parseInt(c.main.slice(3, 5), 16) / 255, parseInt(c.main.slice(5, 7), 16) / 255]);
 const NEUTRAL = [0.35, 1, 0.45], FOG = HORIZON, LAMP = [0.9, 0.72, 0.42];   // neutrala torn lyser grönt
@@ -361,7 +361,9 @@ function start(api) {
   root.addEventListener('input', (e) => { const t = e.target; if (t.dataset && t.dataset.sf === 'sens') { sens = Math.max(1, Math.min(10, Number(t.value) || 5)); api.setOpt('sens', sens - 1); t.nextSibling.textContent = String(sens); } });
   ov.addEventListener('wheel', (e) => { e.preventDefault(); setCam(camK - Math.sign(e.deltaY) / 9); }, { passive: false });
   /* --- styrkorset (vänster tumme): ◀ ▶ svänger, ▲ ▼ kör fram och bak; diagonalt gör båda. Tummen kan glida mellan pilarna. --- */
-  const padAt = (e) => { const r = dpad.getBoundingClientRect(), dx = (e.clientX - r.left) / r.width * 2 - 1, dy = (e.clientY - r.top) / r.height * 2 - 1; return { dx: Math.abs(dx) > 0.3 ? Math.sign(dx) : 0, dy: Math.abs(dy) > 0.3 ? Math.sign(dy) : 0 }; };
+  const padAt = (e) => {
+    const r = dpad.getBoundingClientRect(), rot = rotated();   // vriden sida: skärmens y är sidans x och tvärtom
+    const dx = rot ? (e.clientY - r.top) / r.height * 2 - 1 : (e.clientX - r.left) / r.width * 2 - 1, dy = rot ? (r.right - e.clientX) / r.width * 2 - 1 : (e.clientY - r.top) / r.height * 2 - 1; return { dx: Math.abs(dx) > 0.3 ? Math.sign(dx) : 0, dy: Math.abs(dy) > 0.3 ? Math.sign(dy) : 0 }; };
   const padShow = () => { for (const a of dpad.children) a.classList.toggle('on', !!joy && ((a.dataset.d === 'l' && joy.dx < 0) || (a.dataset.d === 'r' && joy.dx > 0) || (a.dataset.d === 'u' && joy.dy < 0) || (a.dataset.d === 'd' && joy.dy > 0))); };
   dpad.addEventListener('pointerdown', (e) => { e.preventDefault(); if (phase !== 'play') return; api.unlock(); joy = { id: e.pointerId, ...padAt(e) }; try { dpad.setPointerCapture(e.pointerId); } catch { /* syntetisk */ } padShow(); });
   dpad.addEventListener('pointermove', (e) => { if (!joy || e.pointerId !== joy.id) return; Object.assign(joy, padAt(e)); padShow(); });

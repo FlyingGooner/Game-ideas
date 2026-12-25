@@ -1,7 +1,7 @@
 # Game ideas – spec
 
 ## Idé
-En app med flera egna spel, där huvudmenyn är navet – som en egen demoskiva: ett kort intro, en titelskärm och en meny där man bläddrar mellan spelen, ser en demo i en ruta och startar. Alla spel ska ha samma design (användaren 2026-12-25). Spelas i vågrätt läge (användaren 2026-12-25, 0.3.3; före det stående): manifestet låser vågrätt, och står telefonen upp i webbläsaren visas "Vrid telefonen till vågrätt läge". Menyn: demorutan till vänster, namn, fack och Spela till höger. Första spelet: Stålfront.
+En app med flera egna spel, där huvudmenyn är navet – som en egen demoskiva: ett kort intro, en titelskärm och en meny där man bläddrar mellan spelen, ser en demo i en ruta och startar. Alla spel ska ha samma design (användaren 2026-12-25). Spelas i vågrätt läge (användaren 2026-12-25, 0.3.3; före det stående): manifestet låser vågrätt. Står en telefon ändå upp (rotationslås, eller en installerad app som ännu har den gamla stående inställningen – 0.3.3 fastnade då på en uppmaning att vrida) vrids hela sidan 90° medsols (`html.rot`, `setRot()` i app.js, `rotated()` i ui.js), så att man bara lägger ner telefonen; pekare räknas om (styrkorset, svep i menyn) och spelets storlek tas från sidans egna mått. Menyn: demorutan till vänster, namn, fack och Spela till höger. Första spelet: Stålfront.
 
 ## Intro och titel
 - Introt (ca 2,4 s, `drawIntro` i `render.js`): punkter flyger ihop till en ikosaeder i trådmodell, kanterna tänds, det blixtrar. Sedan titelskärmen med loggan GAME IDEAS och "Tryck för att starta" som blinkar.

@@ -56,9 +56,11 @@ T.test('Stålfront: genomgång, start, köp, paus med Bakåt, avsluta', async ()
   await click('.sf-buy[data-k=drone]'); T.eq(s.ents.length, n0 + 2, 'drönare köpt');
   T.eq(s.load[0][1], 1, 'slagkanonen med'); await click('[data-sf=fire][data-slot="1"]'); T.ok(s.shots.some((x) => x.free) || s.ammo[0][0] < 8, 'tungt avfyrat');
   // styrkorset: håll ▲ (övre mitten) – roboten kör framåt; släpp – den stannar
-  const pad = q('.sf-dpad'), r = pad.getBoundingClientRect(), z0 = s.mech[0].z, ev = (t, y) => pad.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 7, clientX: r.left + r.width / 2, clientY: y }));
-  ev('pointerdown', r.top + 5); T.ok(q('.sf-dpad [data-d=u]').classList.contains('on'), '▲ tänd');
-  await T.wait(500); T.ok(s.mech[0].z < z0 - 0.5, 'kör framåt'); ev('pointerup', r.top + 5); T.ok(!q('.sf-dpad [data-d=u]').classList.contains('on'), 'släppt');
+  // (står telefonen upp är sidan vriden 90°: då ligger korsets ▲ vid skärmens högra kant)
+  const pad = q('.sf-dpad'), r = pad.getBoundingClientRect(), z0 = s.mech[0].z, rot = document.documentElement.classList.contains('rot');
+  const ev = (t) => pad.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 7, clientX: rot ? r.right - 5 : r.left + r.width / 2, clientY: rot ? r.top + r.height / 2 : r.top + 5 }));
+  ev('pointerdown'); T.ok(q('.sf-dpad [data-d=u]').classList.contains('on'), '▲ tänd');
+  await T.wait(500); T.ok(s.mech[0].z < z0 - 0.5, 'kör framåt'); ev('pointerup'); T.ok(!q('.sf-dpad [data-d=u]').classList.contains('on'), 'släppt');
   await click('.sf-morph'); T.eq(s.mech[0].mode, 'hover');
   const c0 = JSON.parse(localStorage.getItem('gi.data')).opt.stalfront.cam ?? 4;
   await click('.sf-cam [data-sf=camup]'); T.eq(JSON.parse(localStorage.getItem('gi.data')).opt.stalfront.cam, Math.min(9, c0 + 1), 'kameran lägre');
