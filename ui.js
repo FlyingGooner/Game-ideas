@@ -22,6 +22,8 @@ export function el(tag, props = {}, ...children) {
   return n;
 }
 export const btn = (text, act, props = {}) => el('button', { type: 'button', 'data-act': act, ...props, text });
+export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export const addDays = (day, n) => { const d = new Date(day + 'T12:00:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 /* ---------- Snackbar ---------- */
 let snackTimer = 0;
