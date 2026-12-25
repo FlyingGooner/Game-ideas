@@ -153,7 +153,7 @@ export function makeAtlas(seed = 7) {
 /* ---------- Ritaren ---------- */
 // Grafikgenerationen som användaren valt (Inställningar → Grafik); appen sätter gfx.gen, spelen läser den varje bild.
 export const gfx = { gen: 'gen6' };
-// Stilar (setStyle): 'gen5' = PS1-stil och 'gen6'/'gen7' = PS2-stil (förval gen6 sedan 0.3.10, användaren: "höja grafiken till
+// Stilar (setStyle): 'gen5' = PS1-stil, 'gen6'/'gen7' = PS2-stil och 'gen8' = WebGL 2 (skuggor, PBR, SSAO, FXAA; 0.3.11) (förval gen6 sedan 0.3.10, användaren: "höja grafiken till
 // PS2-nivå" och "välja konsolgeneration på grafiken").
 // PS1: solljus per hörn, hörn som darrar, affina texturer med närmaste pixel, 15-bitars färger med raster.
 // PS2: ljus per pixel med upp till 8 punktljus (bränder, explosioner …), högdagrar på metall och våt asfalt,
@@ -188,10 +188,11 @@ precision mediump float;
 varying vec3 vC; varying float vF; varying vec3 vUV; varying float vT; varying vec3 vW; varying vec3 vN; varying vec4 vTint; varying float vUnlit;
 uniform vec3 uFogC; uniform float uA; uniform float uAdd; uniform float uSpr; uniform sampler2D uTex; uniform float uQ;
 uniform vec3 uSunF; uniform vec3 uCam; uniform vec2 uFogF; uniform vec4 uLP[${NL}]; uniform vec3 uLC[${NL}]; uniform vec3 uAmb;
+uniform float uG8; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uSTexel;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
 void main() {
-  vec3 c = vC; float a = uA, shiny = 0.0;
+  vec3 c = vC; float a = uA, shiny = 0.0, rough = 0.55, metal = 0.3;
   if (vT > 0.5) {
     float t = floor(vT + 0.5) - 1.0;
     vec2 f = clamp(fract(vUV.xy / vUV.z), 0.5 / 32.0, 31.5 / 32.0);
@@ -202,11 +203,34 @@ void main() {
       if (uQ > 0.5) {
         c *= 0.9 + 0.2 * vnoise(vUV.xy * 96.0);   // finare detalj än texturen (PS2)
         shiny = t < 1.5 ? 0.15 : t < 2.5 ? 0.7 * (1.0 - tx.r) + 0.35 : t < 3.5 ? 0.2 : t < 4.5 ? 0.9 : t > 6.5 ? 0.6 : 0.1;   // våt asfalt, metall och galler glänser
+        rough = t < 1.5 ? 0.9 : t < 2.5 ? mix(0.18, 0.7, tx.r) : t < 3.5 ? 0.8 : t < 4.5 ? 0.35 : t > 6.5 ? 0.45 : 0.75;   // gen 8: grovhet och metall per material
+        metal = t > 2.5 && t < 4.5 ? 0.85 : t > 6.5 ? 0.7 : 0.0; if (t > 2.5 && t < 3.5) metal = 0.0;
       }
     }
   }
   if (uQ > 0.5 && uSpr < 0.5) {
-    if (vUnlit < 0.5) {
+    if (vUnlit < 0.5 && uG8 > 0.5) {   // gen 8: PBR (GGX, Schlick, Smith) med skugga från solen (PCF 3×3)
+      vec3 n = normalize(vN), V = normalize(uCam - vW), base = c, F0 = mix(vec3(0.04), base, metal);
+      float a2 = max(0.03, rough * rough); a2 *= a2; float NV = max(dot(n, V), 0.001), k = (rough + 1.0) * (rough + 1.0) / 8.0;
+      vec4 lp = uLVP * vec4(vW + n * 0.06, 1.0); vec3 sp = lp.xyz / lp.w * 0.5 + 0.5; float lit = 1.0;
+      if (sp.x > 0.0 && sp.x < 1.0 && sp.y > 0.0 && sp.y < 1.0 && sp.z < 1.0) {
+        float sh = 0.0;
+        for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) sh += sp.z - 0.0015 > texture2D(uShadow, sp.xy + vec2(float(x), float(y)) * uSTexel).r ? 1.0 : 0.0;
+        lit = 1.0 - sh / 9.0 * smoothstep(1.0, 0.85, max(abs(sp.x - 0.5), abs(sp.y - 0.5)) * 2.0);
+      }
+      vec3 col = base * (1.0 - metal) * mix(uAmb * 0.8, uAmb * 1.15, n.y * 0.5 + 0.5) + F0 * uFogC * 1.5;   // omgivning: halvklot + reflektion av diset
+      for (int i = 0; i <= ${NL}; i++) {
+        vec3 L, Lc; float att = 1.0;
+        if (i == ${NL}) { L = uSunF; Lc = vec3(0.7, 0.62, 0.56) * lit; }
+        else { L = uLP[i].xyz - vW; float d = length(L), r = uLP[i].w; if (r <= 0.0 || d >= r) continue; L /= d; att = 1.0 - d / r; att *= att; Lc = uLC[i] * 1.2; }
+        float NL2 = max(dot(n, L), 0.0); if (NL2 <= 0.0) continue;
+        vec3 H = normalize(L + V); float NH = max(dot(n, H), 0.0), dd = NH * NH * (a2 - 1.0) + 1.0, D = a2 / (3.14159 * dd * dd);
+        float G = NV / (NV * (1.0 - k) + k) * NL2 / (NL2 * (1.0 - k) + k); vec3 F = F0 + (1.0 - F0) * pow(1.0 - max(dot(H, V), 0.0), 5.0);
+        vec3 spec = D * G * F / (4.0 * NV * NL2 + 0.001);
+        col += ((1.0 - F) * (1.0 - metal) * base / 3.14159 * 3.14159 + spec) * Lc * NL2 * att;
+      }
+      c = col;
+    } else if (vUnlit < 0.5) {
       vec3 n = normalize(vN), V = normalize(uCam - vW), base = c;
       vec3 light = uAmb + vec3(0.62, 0.56, 0.52) * max(dot(n, uSunF), 0.0), spec = vec3(0.0);
       for (int i = 0; i < ${NL}; i++) {
@@ -240,26 +264,76 @@ void main() {
   else if (uMode < 1.5) { vec3 c = texture2D(uS, vQ).rgb * 0.227; c += (texture2D(uS, vQ + uDir * 1.38).rgb + texture2D(uS, vQ - uDir * 1.38).rgb) * 0.316; c += (texture2D(uS, vQ + uDir * 3.23).rgb + texture2D(uS, vQ - uDir * 3.23).rgb) * 0.07; gl_FragColor = vec4(c, 1.0); }
   else { vec3 c = texture2D(uS, vQ).rgb + texture2D(uB, vQ).rgb * 1.1; vec2 v = vQ - 0.5; c *= 1.0 - dot(v, v) * 0.55; gl_FragColor = vec4(c, 1.0); }   // bild + glöd, lätt vinjett
 }`;
+// Gen 8 (WebGL 2): skuggkarta, SSAO och slutbild (FXAA, AO, glöd, vinjett, filmkurva). GLSL ES 3.00.
+const SVS = `attribute vec3 aP; uniform mat4 uLVP; uniform mat4 uM; void main() { gl_Position = uLVP * uM * vec4(aP, 1.0); }`;
+const SFS = `precision mediump float; void main() { gl_FragColor = vec4(1.0); }`;
+const PVS3 = `#version 300 es
+in vec2 aQ; out vec2 vQ; void main() { vQ = aQ * 0.5 + 0.5; gl_Position = vec4(aQ, 0.0, 1.0); }`;
+const AOFS = `#version 300 es
+precision highp float; in vec2 vQ; out vec4 o; uniform sampler2D uD; uniform vec2 uPx; uniform vec2 uNF; uniform vec2 uTan;
+vec3 P(vec2 uv) { float d = texture(uD, uv).r * 2.0 - 1.0, z = 2.0 * uNF.x * uNF.y / (uNF.y + uNF.x - d * (uNF.y - uNF.x)); return vec3((uv * 2.0 - 1.0) * uTan * z, -z); }
+void main() {
+  vec3 p = P(vQ); float z = -p.z;
+  if (z > 110.0) { o = vec4(1.0); return; }
+  vec3 n = normalize(cross(P(vQ + vec2(uPx.x, 0.0)) - p, P(vQ + vec2(0.0, uPx.y)) - p)); if (n.z < 0.0) n = -n;
+  vec2 rr = vec2(0.8) / (z * uTan) * 0.5; float ao = 0.0, ang = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832;
+  for (int i = 0; i < 12; i++) {
+    float f = (float(i) + 0.5) / 12.0, a = ang + float(i) * 2.39996; vec3 v = P(vQ + vec2(cos(a), sin(a)) * f * rr) - p; float vv = dot(v, v);
+    ao += max(0.0, dot(v, n) - 0.002 * z) / (vv + 0.02) * (1.0 - smoothstep(0.6, 2.6, vv));
+  }
+  ao = clamp(1.0 - ao * 1.4 / 12.0, 0.0, 1.0);
+  o = vec4(vec3(mix(ao, 1.0, smoothstep(45.0, 105.0, z))), 1.0);
+}`;
+const BLFS = `#version 300 es
+precision mediump float; in vec2 vQ; out vec4 o; uniform sampler2D uS; uniform vec2 uDir;
+void main() { o = vec4(texture(uS, vQ).rgb * 0.4 + (texture(uS, vQ + uDir).rgb + texture(uS, vQ - uDir).rgb) * 0.3, 1.0); }`;
+const CFS = `#version 300 es
+precision highp float; in vec2 vQ; out vec4 o; uniform sampler2D uS; uniform sampler2D uB; uniform sampler2D uAO; uniform vec2 uPx;
+float lu(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+vec3 T(vec2 uv) { return texture(uS, uv).rgb; }
+void main() {
+  vec3 m = T(vQ), nw = T(vQ + vec2(-1.0, -1.0) * uPx), ne = T(vQ + vec2(1.0, -1.0) * uPx), sw = T(vQ + vec2(-1.0, 1.0) * uPx), se = T(vQ + vec2(1.0, 1.0) * uPx);
+  float lM = lu(m), lNW = lu(nw), lNE = lu(ne), lSW = lu(sw), lSE = lu(se), lmin = min(lM, min(min(lNW, lNE), min(lSW, lSE))), lmax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+  vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
+  float red = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0), rc = 1.0 / (min(abs(dir.x), abs(dir.y)) + red);
+  dir = clamp(dir * rc, -8.0, 8.0) * uPx;
+  vec3 A = 0.5 * (T(vQ + dir * (1.0 / 3.0 - 0.5)) + T(vQ + dir * (2.0 / 3.0 - 0.5))), B = A * 0.5 + 0.25 * (T(vQ - dir * 0.5) + T(vQ + dir * 0.5));
+  float lB = lu(B); vec3 c = (lB < lmin || lB > lmax) ? A : B;   // FXAA (kantutjämning)
+  c *= texture(uAO, vQ).r;
+  c += texture(uB, vQ).rgb * 1.2;
+  c = c * (1.0 + c * 0.15) / (1.0 + c * 0.55) * 1.25;   // mjuk filmkurva: högdagrar rullar av
+  vec2 v = vQ - 0.5; c *= 1.0 - dot(v, v) * 0.6;
+  o = vec4(c, 1.0);
+}`;
+let gl2Cache = null;
+// Finns WebGL 2 i den här webbläsaren? (för Inställningar; skapar en liten canvas en gång)
+export function hasWebGL2() {
+  if (gl2Cache == null) { try { gl2Cache = typeof document !== 'undefined' && !!document.createElement('canvas').getContext('webgl2'); } catch { gl2Cache = false; } }
+  return gl2Cache;
+}
+export function ortho(l, r, b, t, n, f) { return new Float32Array([2 / (r - l), 0, 0, 0, 0, 2 / (t - b), 0, 0, 0, 0, -2 / (f - n), 0, -(r + l) / (r - l), -(t + b) / (t - b), -(f + n) / (f - n), 1]); }
 export function createRenderer(canvas) {
-  const gl = canvas.getContext('webgl', { antialias: false, alpha: false, depth: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
+  const opts = { antialias: false, alpha: false, depth: true, preserveDrawingBuffer: true, powerPreference: 'low-power' };
+  let gl = null; try { gl = canvas.getContext('webgl2', opts); } catch { gl = null; }   // WebGL 2 om det finns (gen 8), annars WebGL 1
+  const isGL2 = !!gl; if (!gl) gl = canvas.getContext('webgl', opts);
   if (!gl) return null;
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
-  const link = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; };
-  const prog = link(VS, FS);
+  const link = (vs, fs, bind) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); if (bind) bind.forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; };
+  const prog = link(VS, FS, ['aP', 'aN', 'aC', 'aT']);
   gl.useProgram(prog);
-  const U = {}; for (const n of ['uVP', 'uM', 'uSnap', 'uSun', 'uEye', 'uFog', 'uUnlit', 'uTint', 'uFogC', 'uA', 'uTS', 'uFrame', 'uAdd', 'uSpr', 'uTex', 'uPS2', 'uQ', 'uSunF', 'uCam', 'uFogF', 'uLP', 'uLC', 'uAmb']) U[n] = gl.getUniformLocation(prog, n);
+  const U = {}; for (const n of ['uVP', 'uM', 'uSnap', 'uSun', 'uEye', 'uFog', 'uUnlit', 'uTint', 'uFogC', 'uA', 'uTS', 'uFrame', 'uAdd', 'uSpr', 'uTex', 'uPS2', 'uQ', 'uSunF', 'uCam', 'uFogF', 'uLP', 'uLC', 'uAmb', 'uG8', 'uShadow', 'uLVP', 'uSTexel']) U[n] = gl.getUniformLocation(prog, n);
   const A = ['aP', 'aN', 'aC', 'aT'].map((n) => gl.getAttribLocation(prog, n));
   const atlas = makeAtlas(), tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, atlas.w, atlas.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, atlas.data);
   const texFilter = (f) => { gl.bindTexture(gl.TEXTURE_2D, tex); for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val); };
   texFilter(gl.NEAREST);
-  gl.uniform1i(U.uTex, 0);
+  gl.uniform1i(U.uTex, 0); gl.uniform1i(U.uShadow, 2);
   A.forEach((a) => gl.enableVertexAttribArray(a));
   gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CCW);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   const sun = [0.45, 0.8, 0.4], sl = Math.hypot(...sun); gl.uniform3f(U.uSun, sun[0] / sl, sun[1] / sl, sun[2] / sl); gl.uniform3f(U.uSunF, sun[0] / sl, sun[1] / sl, sun[2] / sl);
   gl.uniform3f(U.uAmb, 0.36, 0.3, 0.3);
-  let vp = null, bound = null, fogNow = [30, 70], camR = [1, 0, 0], camU = [0, 1, 0], camF = [0, 0, 1], ps2 = false, hd = false;
+  let vp = null, bound = null, fogNow = [30, 70], camR = [1, 0, 0], camU = [0, 1, 0], camF = [0, 0, 1], ps2 = false, hd = false, g8 = false, camNow = null, fovNow = 0.9;
   // glödpasset: program, en fyrkant över hela skärmen och tre bildbuffertar (bilden, två små för suddet)
   let post = null, fb = null;
   const initPost = () => {
@@ -270,35 +344,78 @@ export function createRenderer(canvas) {
       bound = null; gl.useProgram(prog); return true;
     } catch { post = false; return false; }
   };
-  const target = (w, h, depth) => {
+  const target = (w, h, depth, dtex) => {
     const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val);
     const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
-    let rb = null; if (depth) { rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb); }
+    let rb = null, dt = null;
+    if (dtex) { dt = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, dt); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, w, h, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null); for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, dt, 0); }
+    else if (depth) { rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb); }
     const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    return { t, f, rb, w, h, ok };
+    return { t, f, rb, dt, w, h, ok };
   };
-  const freeFb = () => { if (!fb) return; for (const x of [fb.scene, fb.a, fb.b]) { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); if (x.rb) gl.deleteRenderbuffer(x.rb); } fb = null; };
+  const freeFb = () => { if (!fb) return; for (const x of [fb.scene, fb.a, fb.b, fb.ao, fb.ao2]) { if (!x) continue; gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); if (x.rb) gl.deleteRenderbuffer(x.rb); if (x.dt) gl.deleteTexture(x.dt); } fb = null; };
   const ensureFb = (w, h) => {
-    if (fb && fb.w === w && fb.h === h) return fb.ok;
+    if (fb && fb.w === w && fb.h === h && fb.g8 === g8) return fb.ok;
     freeFb(); const sw = Math.max(1, w >> 2), shh = Math.max(1, h >> 2);
-    fb = { w, h, scene: target(w, h, true), a: target(sw, shh), b: target(sw, shh) }; fb.ok = fb.scene.ok && fb.a.ok && fb.b.ok;
+    fb = { w, h, g8, scene: target(w, h, true, g8), a: target(sw, shh), b: target(sw, shh) };
+    if (g8) { fb.ao = target(Math.max(1, w >> 1), Math.max(1, h >> 1)); fb.ao2 = target(Math.max(1, w >> 1), Math.max(1, h >> 1)); }
+    fb.ok = fb.scene.ok && fb.a.ok && fb.b.ok && (!g8 || (fb.ao.ok && fb.ao2.ok));
     gl.bindTexture(gl.TEXTURE_2D, tex);
     return fb.ok;
   };
   let glowOn = false;
+  // gen 8: skuggkartan (2048², djup), program för skugga, SSAO, sudd och slutbild; kastare sparas från förra bilden
+  let G8 = null; const casters = [];
+  const initG8 = () => {
+    if (G8) return true; if (!isGL2 || G8 === false) return false;
+    try {
+      const S = 2048, st = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, st); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, S, S, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+      for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val);
+      const sf = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, sf); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, st, 0);
+      gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+      const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      if (!ok) throw new Error('skuggkarta');
+      const sp = link(SVS, SFS, ['aP', 'aN', 'aC', 'aT']), ao = link(PVS3, AOFS), bl = link(PVS3, BLFS), co = link(PVS3, CFS);
+      const u = (p, n) => gl.getUniformLocation(p, n);
+      G8 = { S, st, sf, sp, sLVP: u(sp, 'uLVP'), sM: u(sp, 'uM'), ao, aoD: u(ao, 'uD'), aoPx: u(ao, 'uPx'), aoNF: u(ao, 'uNF'), aoTan: u(ao, 'uTan'), aoQ: gl.getAttribLocation(ao, 'aQ'),
+        bl, blS: u(bl, 'uS'), blDir: u(bl, 'uDir'), blQ: gl.getAttribLocation(bl, 'aQ'), co, coS: u(co, 'uS'), coB: u(co, 'uB'), coAO: u(co, 'uAO'), coPx: u(co, 'uPx'), coQ: gl.getAttribLocation(co, 'aQ') };
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, st); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.useProgram(prog); return true;
+    } catch (e) { console.warn('gen8 unavailable', e); G8 = false; gl.useProgram(prog); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return false; }
+  };
+  // skuggpasset: solens vy i en låda (±46 m) runt kameran, med förra bildens kastare
+  const shadowPass = (cam) => {
+    const t = cam.tgt, f = [cam.tgt[0] - cam.eye[0], 0, cam.tgt[2] - cam.eye[2]], fl = Math.hypot(f[0], f[2]) || 1, E = 46;
+    const c = [t[0] + f[0] / fl * 18, 0, t[2] + f[2] / fl * 18], tx = 2 * E / G8.S; c[0] = Math.round(c[0] / tx) * tx; c[2] = Math.round(c[2] / tx) * tx;
+    const sd = [sun[0] / sl, sun[1] / sl, sun[2] / sl], lv = lookAt([c[0] + sd[0] * 90, sd[1] * 90, c[2] + sd[2] * 90], c), lvp = mul(ortho(-E, E, -E, E, 10, 200), lv);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, G8.sf); gl.viewport(0, 0, G8.S, G8.S); gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(G8.sp); gl.uniformMatrix4fv(G8.sLVP, false, lvp); gl.cullFace(gl.FRONT);
+    let b = null;
+    for (const [m, M] of casters) {
+      if (b !== m.buf) { gl.bindBuffer(gl.ARRAY_BUFFER, m.buf); b = m.buf; gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 40, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 40, 12); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 40, 24); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 40, 36); }
+      gl.uniformMatrix4fv(G8.sM, false, M); gl.drawArrays(gl.TRIANGLES, 0, m.n);
+    }
+    casters.length = 0; bound = null; gl.cullFace(gl.BACK);
+    gl.useProgram(prog); gl.uniformMatrix4fv(U.uLVP, false, lvp); gl.uniform1f(U.uSTexel, 1 / G8.S);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, G8.st); gl.activeTexture(gl.TEXTURE0);
+  };
   const R = {
+    get webgl2() { return isGL2; },
     gl, canvas,
     // grafikgeneration: 'gen5' (32-bit, PS1-stil), 'gen6' (128-bit, PS2-stil) eller 'gen7' (HD: som gen6, ljusare skuggor; spelet ritar i högre upplösning)
     setStyle(st) {
-      hd = st === 'gen7'; gl.uniform3f(U.uAmb, hd ? 0.4 : 0.36, hd ? 0.33 : 0.3, hd ? 0.32 : 0.3);
-      const want = st === 'gen6' || st === 'gen7';
+      const w8 = st === 'gen8' && initG8();
+      if (w8 !== g8) { g8 = w8; gl.uniform1f(U.uG8, g8 ? 1 : 0); freeFb(); }
+      hd = st === 'gen7' || st === 'gen8'; gl.uniform3f(U.uAmb, hd ? 0.4 : 0.36, hd ? 0.33 : 0.3, hd ? 0.32 : 0.3);
+      const want = st === 'gen6' || hd;
       if (want === ps2) return;
       ps2 = want; texFilter(ps2 ? gl.LINEAR : gl.NEAREST); gl.uniform1f(U.uPS2, ps2 ? 1 : 0); gl.uniform1f(U.uQ, ps2 ? 1 : 0);
       if (!ps2) freeFb();
     },
-    get style() { return hd ? 'gen7' : ps2 ? 'gen6' : 'gen5'; },
+    get style() { return g8 ? 'gen8' : hd ? 'gen7' : ps2 ? 'gen6' : 'gen5'; },
     // Punktljusen för bilden (PS2): [[x, y, z, räckvidd, r, g, b], …], högst 8 (de närmaste väljs av spelet).
     lights(list) {
       const P = new Float32Array(NL * 4), C = new Float32Array(NL * 3);
@@ -315,6 +432,8 @@ export function createRenderer(canvas) {
     frame(w, h, cam, fogC = [0.1, 0.09, 0.2], fog = [30, 70]) {
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       glowOn = ps2 && initPost() && ensureFb(w, h);
+      if (g8 && glowOn) shadowPass(cam); else casters.length = 0;
+      camNow = cam; fovNow = cam.fov || 0.9;
       gl.bindFramebuffer(gl.FRAMEBUFFER, glowOn ? fb.scene.f : null);
       gl.viewport(0, 0, w, h); gl.clearColor(fogC[0], fogC[1], fogC[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       const view = lookAt(cam.eye, cam.tgt); vp = mul(perspective(cam.fov || 0.9, w / h, ps2 ? 0.8 : 2, 320), view);
@@ -333,14 +452,31 @@ export function createRenderer(canvas) {
       pass(fb.a, fb.scene, 0, 0, 0);
       pass(fb.b, fb.a, 1, 1 / fb.a.w, 0); pass(fb.a, fb.b, 1, 0, 1 / fb.a.h);
       pass(fb.b, fb.a, 1, 2 / fb.a.w, 0); pass(fb.a, fb.b, 1, 0, 2 / fb.a.h);
-      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fb.a.t);
-      pass(null, fb.scene, 2, 0, 0);
+      if (g8) {   // SSAO från djupet (halv upplösning), sudd, sedan slutbilden med FXAA, AO och glöd
+        const g = G8, quad = (q) => { gl.enableVertexAttribArray(q); gl.vertexAttribPointer(q, 2, gl.FLOAT, false, 0, 0); }, to = (dst) => { gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.f : null); gl.viewport(0, 0, dst ? dst.w : fb.w, dst ? dst.h : fb.h); };
+        gl.useProgram(g.ao); quad(g.aoQ); to(fb.ao); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fb.scene.dt);
+        const ty = Math.tan(fovNow / 2); gl.uniform1i(g.aoD, 0); gl.uniform2f(g.aoPx, 1 / fb.ao.w, 1 / fb.ao.h); gl.uniform2f(g.aoNF, 0.8, 320); gl.uniform2f(g.aoTan, ty * fb.w / fb.h, ty);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+        gl.useProgram(g.bl); quad(g.blQ); gl.uniform1i(g.blS, 0);
+        to(fb.ao2); gl.bindTexture(gl.TEXTURE_2D, fb.ao.t); gl.uniform2f(g.blDir, 1.5 / fb.ao.w, 0); gl.drawArrays(gl.TRIANGLES, 0, 6);
+        to(fb.ao); gl.bindTexture(gl.TEXTURE_2D, fb.ao2.t); gl.uniform2f(g.blDir, 0, 1.5 / fb.ao.h); gl.drawArrays(gl.TRIANGLES, 0, 6);
+        gl.useProgram(g.co); quad(g.coQ); to(null);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fb.scene.t); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fb.a.t); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, fb.ao.t);
+        gl.uniform1i(g.coS, 0); gl.uniform1i(g.coB, 1); gl.uniform1i(g.coAO, 3); gl.uniform2f(g.coPx, 1 / fb.w, 1 / fb.h);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+        gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, null);
+        for (const q of [g.aoQ, g.blQ, g.coQ]) if (q >= 0 && !A.includes(q)) gl.disableVertexAttribArray(q);
+      } else {
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fb.a.t);
+        pass(null, fb.scene, 2, 0, 0);
+      }
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.useProgram(prog); for (const a of A) gl.enableVertexAttribArray(a); if (P.aQ >= 0 && !A.includes(P.aQ)) gl.disableVertexAttribArray(P.aQ);
       gl.enable(gl.DEPTH_TEST);
     },
     // Rita en uppladdad modell. o: {tint: [r,g,b,a], unlit, alpha, add (ljus som lyser upp), nofog (himlen)}
     draw(m, M, o = {}) {
+      if (g8 && !o.unlit && !o.add && o.frame == null && !o.nofog && (o.alpha == null || o.alpha >= 1) && casters.length < 4000) casters.push([m, M]);
       if (bound !== m.buf) {
         gl.bindBuffer(gl.ARRAY_BUFFER, m.buf); bound = m.buf;
         gl.vertexAttribPointer(A[0], 3, gl.FLOAT, false, 40, 0); gl.vertexAttribPointer(A[1], 3, gl.FLOAT, false, 40, 12); gl.vertexAttribPointer(A[2], 3, gl.FLOAT, false, 40, 24); gl.vertexAttribPointer(A[3], 1, gl.FLOAT, false, 40, 36);

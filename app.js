@@ -5,7 +5,7 @@ import { S, el, btn, snackbar, rotated } from './ui.js';
 import { topLayer, layerDepth, closeTop } from './nav.js';
 import { SFX, unlock, loop, music } from './sound.js';
 import { slots } from './games/index.js';
-import { gfx } from './games/engine.js';
+import { gfx, hasWebGL2 } from './games/engine.js';
 import { drawBg, drawIntro, drawTitle, drawStatic } from './render.js';
 import { sheetBody, ACTS as MENU_ACTS } from './views/menu.js';
 import { initData, maybeAskBackup, ACTS as DATA_ACTS } from './views/data.js';
@@ -20,7 +20,7 @@ const CONFIG = {
 const $ = (id) => document.getElementById(id);
 const bg = $('bg'), bctx = bg.getContext('2d'), pv = $('preview'), pctx = pv.getContext('2d'), gl = $('gl');
 let t0 = performance.now(), introT0 = 0, inst = null;
-const scale = () => gfx.gen === 'gen7' ? Math.min(2, self.devicePixelRatio || 1) : Math.min(CONFIG.res[S.d.settings.res] || 0.5, Math.min(2, self.devicePixelRatio || 1));   // 7:e generationen: alltid full upplösning
+const scale = () => gfx.gen === 'gen7' || gfx.gen === 'gen8' ? Math.min(2, self.devicePixelRatio || 1) : Math.min(CONFIG.res[S.d.settings.res] || 0.5, Math.min(2, self.devicePixelRatio || 1));   // 7:e generationen: alltid full upplösning
 
 /* ---------- Facken ---------- */
 const all = () => slots();
@@ -128,12 +128,13 @@ function tickMeter(now, w, h) {
   meter.n++; if (meter.prev) meter.sum += now - meter.prev; meter.prev = now;
   if (now - meter.t >= 500) { const f = meter.n * 1000 / (now - meter.t), ms = meter.sum / Math.max(1, meter.n); meter.el.textContent = `${f.toFixed(0)} fps · ${ms.toFixed(1)} ms · ${GEN_TXT[gfx.gen]} · ${w}×${h}`; meter.t = now; meter.n = 0; meter.sum = 0; }
 }
-const GEN_TXT = { gen5: 'gen 5', gen6: 'gen 6', gen7: 'gen 7' };
+const GEN_TXT = { gen5: 'gen 5', gen6: 'gen 6', gen7: 'gen 7', gen8: 'gen 8' };
 // Benchmark: samma demomatch (Centrum, fast frö) i 12 s per generation, obegränsat bilder/s, i hela skärmen.
 // De två första sekunderna räknas inte (uppvärmning). Resultatet (snitt och sämsta 1 %) visas under Inställningar → Grafik.
-const BENCH = { secs: 12, warm: 2, gens: ['gen5', 'gen6', 'gen7'] };
+const BENCH = { secs: 12, warm: 2, gens: ['gen5', 'gen6', 'gen7', 'gen8'] };
 function benchStart() {
   const g = all().find((x) => x && x.id === 'stalfront'); if (!g) return;
+  BENCH.gens = ['gen5', 'gen6', 'gen7', ...(hasWebGL2() ? ['gen8'] : [])];
   S.bench = { g, i: 0, t0: 0, times: [], res: [], keep: S.d.settings.gen, run: Date.now() };
   S.sheet = null; S.sheet2 = null; document.body.classList.add('bench'); benchGen(); render();
 }

@@ -2,7 +2,7 @@
 
 Allt sparas i `localStorage` på enheten:
 - `gi.data` – JSON, läses alltid via `validate()` i `store.js`:
-  - `settings`: `sound`, `music`, `intro`, `crt` (bool), `fps` (30 | 60 | 0 = obegränsad), `res` (`low` | `mid` | `high`; gamla `pixel: false` blir `high`), `gen` (`gen5` | `gen6` | `gen7`, förval `gen6`, sedan 0.3.10), `meter` (bool, visa bilder/s, sedan 0.3.10), `backup` { `last`, `asked` (ÅÅÅÅ-MM-DD eller null), `remind` (`week`|`month`|`off`) }
+  - `settings`: `sound`, `music`, `intro`, `crt` (bool), `fps` (30 | 60 | 0 = obegränsad), `res` (`low` | `mid` | `high`; gamla `pixel: false` blir `high`), `gen` (`gen5` | `gen6` | `gen7` | `gen8` (0.3.11), förval `gen6`, sedan 0.3.10), `meter` (bool, visa bilder/s, sedan 0.3.10), `backup` { `last`, `asked` (ÅÅÅÅ-MM-DD eller null), `remind` (`week`|`month`|`off`) }
   - `sel`: valt fack (heltal 0–99)
   - `rec`: per spel-id (`[a-z0-9-]`, högst 30) { `wins`, `losses`, `best` (snabbaste seger i s, 0 = ingen) }
   - `opt`: per spel-id, spelets egna val som små heltal 0–9 (Stålfront: `cam` kamera, `w0`–`w2` vapen, `sens` styrkänslighet − 1, `map` karta 0–4, `diff` från äldre versioner)

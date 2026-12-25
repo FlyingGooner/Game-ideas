@@ -4,6 +4,7 @@ import { save } from '../store.js';
 import { HELP } from '../help.js';
 import { dataCard } from './data.js';
 import { GAMES } from '../games/index.js';
+import { hasWebGL2 } from '../games/engine.js';
 
 const chips = (label, act, cur, list) => el('div', { class: 'chips', role: 'group', 'aria-label': label }, el('span', { class: 'muted', text: label }),
   list.map(([v, l]) => el('button', { type: 'button', class: 'chip' + (cur === v ? ' on' : ''), 'data-act': act, 'data-v': String(v), 'aria-pressed': String(cur === v), text: l })));
@@ -25,14 +26,15 @@ function settings() {
   const s = S.d.settings;
   return [el('h2', { class: 'sheet-title', text: 'Inställningar' }),
     el('section', { class: 'card' }, el('h2', { text: 'Grafik' }),
-      chips('Konsolgeneration', 'gen', s.gen, [['gen5', '5:e (32-bit)'], ['gen6', '6:e (128-bit)'], ['gen7', '7:e (HD)']]),
-      el('p', { class: 'muted small', text: '5:e: kantiga pixlar och darrande hörn. 6:e: ljus och skuggor per pixel, glans, mjuka texturer och glöd. 7:e: som 6:e i full upplösning (drar mest batteri).' }),
+      chips('Konsolgeneration', 'gen', s.gen, [['gen5', '5:e (32-bit)'], ['gen6', '6:e (128-bit)'], ['gen7', '7:e (HD)'], ...(hasWebGL2() ? [['gen8', '8:e (WebGL 2)']] : [])]),
+      el('p', { class: 'muted small', text: '5:e: kantiga pixlar och darrande hörn. 6:e: ljus och skuggor per pixel, glans, mjuka texturer och glöd. 7:e: som 6:e i full upplösning.' }),
+      hasWebGL2() ? el('p', { class: 'muted small', text: '8:e: WebGL 2 med skuggor från ljuset, fysikaliska material (PBR), skuggning i hörn (SSAO) och kantutjämning. Tyngst.' }) : el('p', { class: 'muted small', text: '8:e kräver WebGL 2, som den här webbläsaren saknar.' }),
       chips('Bilder/s', 'fps', s.fps, [[30, '30'], [60, '60'], [0, 'Obegränsad']]),
       chips('Upplösning', 'res', s.res, [['low', 'Låg (retro)'], ['mid', 'Mellan'], ['high', 'Hög']]),
       el('p', { class: 'muted small', text: '30 bilder/s och Låg upplösning sparar mest batteri och ser ut som förr. Obegränsad = så snabbt skärmen hinner.' }),
       sw('crt', s.crt, 'Scanlines (gammal tv)'),
       sw('meter', s.meter, 'Visa bilder/s'),
-      S.game ? null : el('div', { class: 'row-btns' }, el('span', { text: 'Benchmark (36 s)' }), btn('Kör benchmark', 'bench', { class: 'btn small' })),
+      S.game ? null : el('div', { class: 'row-btns' }, el('span', { text: 'Benchmark (48 s)' }), btn('Kör benchmark', 'bench', { class: 'btn small' })),
       el('p', { class: 'muted small', text: 'Samma demomatch i 12 s per generation, så fort telefonen hinner. Skärmen sätter taket (ofta 60 eller 120 bilder/s).' }),
       S.benchRes ? el('div', { class: 'bench-res' }, S.benchRes.res.map((r) => el('p', {}, el('b', { 'data-no-tr': '', text: r.gen.replace('gen', 'Gen ') }), el('span', { 'data-no-tr': '', text: ` ${r.avg.toFixed(0)} fps · 1 % low ${r.low.toFixed(0)} · ${r.w}×${r.h}` })))) : null),
     el('section', { class: 'card' }, el('h2', { text: 'Ljud och start' }),
