@@ -6,17 +6,20 @@
 - Rutan visar en demo av spelet. Tomma fack visar brus och "Kommer snart".
 
 ## Stålfront
-- Du har en robot nere på kartan, fienden har en uppe. Förstör fiendens högkvarter för att vinna.
-- Tryck var som helst på planen och dra: åt sidan svänger roboten, uppåt kör den framåt och nedåt backar den. Kameran står bakom roboten. Roboten skjuter själv på det som är närmast. Tangentbord: A/D eller ← → svänger, W/S eller ↑ ↓ kör fram och bak.
-- ⇄ växlar mellan gående (starkare, tar utposter) och svävande (dubbelt så snabb, svagare och tål mindre).
-- Stå på en utpost (den gående roboten) tills ringen är full. Utposter ger fler krediter och skjuter på fiender i närheten. Fiendens enheter kan ta tillbaka dem.
-- Köp enheter med knapparna längst ner. De åker själva längs vägarna mot närmaste utpost som inte är din och sedan mot fiendens högkvarter. Svävare (snabba, skjuter även på flygare) slår flygare, stridsvagnar slår svävare och flygare slår stridsvagnar (som inte kan skjuta uppåt).
-- Kameran: ▲ ▼ till höger (eller två fingrar upp och ner) – lägre kamera ser längre fram, högre ser mer uppifrån.
-- Välj vapen före matchen: kanon (skjuter själv), tungt och special. Tungt och special avfyras med de runda knapparna till höger (Q och E på tangentbord); siffran visar skott kvar. De fylls på med tiden och snabbt vid ditt HQ.
-- Radarn uppe till höger vrids med dig: du är pilen i mitten, uppåt är framåt. De gröna hörnen visar vad roboten skjuter på.
-- Kartan uppe till höger visar utposterna och alla enheter. Står roboten vid ditt högkvarter lagas den. Förstörs den kommer den tillbaka efter 6 sekunder.
-- Matchen sparas hela tiden. Stänger du appen fortsätter den där du var nästa gång (pausad).
-- ❚❚ eller Bakåt pausar. Avslutar du räknas matchen inte. Välj Lätt, Normal eller Svår före matchen.
+- Du vinner när en av dina stridsvagnar kör in i fiendens bas uppe på kartan. Fienden vinner om en av deras kör in i din.
+- Tryck var som helst på planen och dra: åt sidan svänger roboten, uppåt kör den framåt och nedåt backar den. Tangentbord: A/D eller ← → svänger, W/S eller ↑ ↓ kör fram och bak.
+- Roboten låser på fiender som är framför den (röd laser och gröna hörn) och skjuter själv med kanonen. Tungt vapen och special avfyras med de runda knapparna till höger (Q och E). Utan mål går det tunga vapnet rakt fram.
+- ⇄ växlar mellan gående och svävande. Gående tar sig upp på plattan i mitten via ramperna men inte över floderna (bara broarna). Svävande är snabb, glider och åker över vatten men kommer inte upp på plattan.
+- Köp stridsvagnar och drönare längst ner. Stridsvagnar kör längs vägarna mot fiendens bas; köper du flera tätt kör de ihop. Basens kanon stoppar en ensam stridsvagn, så skicka dem i grupp. Drönare stannar vid din bas och skjuter på fiender som kommer nära.
+- Poäng får du när du förstör fiender, deras torn och farkosten (och lite hela tiden).
+- Tornen: stå bredvid ett grönt torn en stund så blir det ditt och skjuter på fienden. Fiendens torn kan skjutas sönder; då blir de gröna (neutrala) igen.
+- Stationer: gul fyller på ammunition, grön lagar roboten, lila ger dubbel skada i 15 sekunder. De kommer tillbaka efter en stund.
+- Motståndaren Vråken flyger. Varje gång du skjuter ner den kommer den tillbaka starkare, och vinner du matcher börjar nästa på en högre nivå.
+- Mätarna uppe visar hur långt lagens främsta stridsvagn har kommit. Den gröna mätaren till vänster är robotens liv. Står roboten vid din bas lagas den och ammunitionen fylls på; förstörs den kommer den tillbaka efter 6 sekunder.
+- Radarn uppe till höger vrids med dig: du är pilen i mitten. Röd = fiender, blå = dina, grön = neutrala torn, gul = stationer.
+- Välj vapen före matchen: kanon (pulskanon, spridare eller blixtkanon), tungt (raketer eller slagkanon) och special (mörsare, minor eller störpuls).
+- Kameran: ▲ ▼ till höger (eller två fingrar upp och ner).
+- Matchen sparas hela tiden. Stänger du appen fortsätter den där du var nästa gång (pausad). ❚❚ eller Bakåt pausar. Avslutar du räknas matchen inte.
 
 ## Inställningar
 - Grafik: Bilder/s 30 (sparar batteri), 60 eller Obegränsad. Upplösning Låg (retro, som förr), Mellan eller Hög (skarpast, drar mest batteri). Scanlines ger ränder som på en gammal tv.

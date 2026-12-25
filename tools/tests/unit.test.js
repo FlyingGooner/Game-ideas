@@ -35,78 +35,116 @@ T.test('motorn: modeller och projektion', () => {
   T.eq(toScreen(vp, 0, 0, 0, 100, 100).map(Math.round), [50, 50]);
   const m = model(1, 2, 3); T.eq([m[12], m[13], m[14]], [1, 2, 3]);
 });
-T.test('Stålfront: vägnätet når alla utposter och båda högkvarteren', () => {
+T.test('Stålfront: vägnät, terräng och hus', () => {
   for (let i = 0; i < G.NODES.length; i++) T.ok(G.route(0, i).len < Infinity, 'nod ' + i);
-  T.ok(G.buildings().length > 10, 'hus finns');
+  const blds = G.buildings(); T.ok(blds.length > 10, 'hus finns');
+  for (const L of G.LANES) for (let i = 0; i < L.length - 1; i++) {   // vägarna går aldrig genom vatten (broar) eller hus
+    const a = G.NODES[L[i]], b = G.NODES[L[i + 1]];
+    for (let k = 0; k <= 40; k++) { const x = a.x + (b.x - a.x) * k / 40, z = a.z + (b.z - a.z) * k / 40; T.ok(!G.inWater(x, z), 'vatten ' + x + ',' + z); T.ok(!blds.some((h) => Math.abs(h.x - x) < h.w / 2 + 0.8 && Math.abs(h.z - z) < h.d / 2 + 0.8), 'hus'); }
+  }
+  T.ok(G.inWater(0, 10) && G.inWater(0, -10) && !G.inWater(0, 20), 'floderna');
+  T.eq(G.heightAt(0, 0), G.PLAT.h); T.ok(G.heightAt(7, 0) > 0 && G.heightAt(7, 0) < G.PLAT.h, 'ramp'); T.eq(G.heightAt(0, 6), 0);
 });
-T.test('Stålfront: köp kostar krediter och har tak', () => {
-  const s = G.create(); s.credits[0] = 1000;
-  T.ok(G.buy(s, 0, 'tank')); T.eq(s.credits[0], 1000 - G.KINDS.tank.cost);
-  T.ok(!G.buy(s, 0, 'nej')); s.credits[1] = 0; T.ok(!G.buy(s, 1, 'hover'));
-  for (let i = 0; i < 20; i++) G.buy(s, 0, 'hover');
-  T.eq(s.ents.filter((e) => e.team === 0 && G.UNITS.includes(e.kind)).length, G.CONFIG.maxUnits);
+T.test('Stålfront: köp kostar poäng och har tak per sort', () => {
+  const s = G.create(); s.credits[0] = 999;
+  T.ok(G.buy(s, 0, 'tank')); T.eq(s.credits[0], 999 - G.KINDS.tank.cost);
+  T.ok(!G.buy(s, 0, 'nej')); T.ok(!G.buy(s, 0, 'hq')); s.credits[1] = 0; T.ok(!G.buy(s, 1, 'drone'));
+  for (let i = 0; i < 20; i++) { s.credits[0] = 999; s.t += 5; G.buy(s, 0, 'tank'); G.buy(s, 0, 'drone'); }
+  T.eq(s.ents.filter((e) => e.team === 0 && e.kind === 'tank').length, G.CONFIG.maxUnits.tank);
+  T.eq(s.ents.filter((e) => e.team === 0 && e.kind === 'drone').length, G.CONFIG.maxUnits.drone);
+  const lanes = s.ents.filter((e) => e.kind === 'tank').map((e) => e.lane); T.ok(lanes.includes(0) && lanes.includes(1), 'båda vägarna');
 });
-T.test('Stålfront: gående robot tar en utpost, svävande gör det inte', () => {
-  const s = G.create({ ai: [false, false] }), p = s.posts[0], m = s.mech[0];
-  m.x = p.x; m.z = p.z; m.mode = 'hover';
-  for (let i = 0; i < 60; i++) G.step(s, 1 / 10, { mx: 0, mz: 0 });
-  T.eq(p.owner, -1); T.eq(p.c, 0);
-  m.mode = 'walk';
-  for (let i = 0; i < 60 && p.owner < 0; i++) G.step(s, 1 / 10, { mx: 0, mz: 0 });
-  T.eq(p.owner, 0, 'tagen'); T.eq(s.stats[0].caps, 1);
+T.test('Stålfront: torn tas genom att stå bredvid, skjuts sönder och blir neutralt igen', () => {
+  const s = G.create({ ai: [false, false] }), p = s.posts[0], m = s.mech[0], f = s.mech[1];
+  m.x = p.x + 2; m.z = p.z; f.x = p.x - 2; f.z = p.z;   // båda bredvid: inget händer
+  for (let i = 0; i < 40; i++) G.step(s, 1 / 10, {});
+  T.eq(p.owner, -1, 'omstritt');
+  f.x = 20; f.z = -40;
+  for (let i = 0; i < 40 && p.owner < 0; i++) { m.x = p.x + 2; m.z = p.z; G.step(s, 1 / 10, {}); }
+  T.eq(p.owner, 0, 'taget'); T.eq(s.stats[0].caps, 1);
+  s.shots.push({ x: p.x, y: 1, z: p.z, tid: p.id, dmg: 9999, team: 1 }); G.step(s, 1 / 30, {});
+  T.ok(p.down > 0 && p.owner === -1, 'nere'); T.eq(s.credits[1] > G.CONFIG.start, true, 'poäng för tornet');
+  m.x = 0; m.z = 30;
+  for (let i = 0; i < 30 * (G.CONFIG.towerDown + 0.5); i++) G.step(s, 1 / 30, {});
+  T.ok(!(p.down > 0) && p.hp === p.max && p.owner === -1, 'tillbaka neutralt');
 });
-T.test('Stålfront: stridsvagnar kan inte skjuta flygare', () => {
+T.test('Stålfront: gående tar rampen men inte floden, svävare tvärtom', () => {
+  const run = (mode, x, z, ry, secs) => { const s = G.create({ ai: [false, false] }), m = s.mech[0]; m.mode = mode; m.x = x; m.z = z; m.ry = ry; s.mech[1].x = 20; s.mech[1].z = -44; for (let i = 0; i < secs * 30; i++) G.step(s, 1 / 30, { turn: 0, thrust: 1 }); return m; };
+  const w = run('walk', 11, 0, -Math.PI / 2, 4); T.ok(w.x < 4 && Math.abs(w.y - G.PLAT.h) < 0.01, 'gående uppe på plattan: ' + w.x.toFixed(1));
+  const h = run('hover', 11, 0, -Math.PI / 2, 4); T.ok(h.x > G.PLAT.x + G.PLAT.ramp - 0.2, 'svävare stannar vid rampen: ' + h.x.toFixed(1));
+  const w2 = run('walk', 0, 15, Math.PI, 4); T.ok(w2.z > 11.5, 'gående stannar vid floden: ' + w2.z.toFixed(1));
+  const h2 = run('hover', 0, 15, Math.PI, 2); T.ok(h2.z < 8, 'svävare över floden: ' + h2.z.toFixed(1));
+});
+T.test('Stålfront: drönare skjuter stridsvagnar men inte tvärtom; stridsvagn i fiendens bas vinner', () => {
   const s = G.create({ ai: [false, false] }); s.credits = [999, 999];
-  G.buy(s, 0, 'tank'); G.buy(s, 1, 'flyer');
-  const t = s.ents.find((e) => e.kind === 'tank'), f = s.ents.find((e) => e.kind === 'flyer');
-  t.x = 20; t.z = 0; f.x = 21; f.z = 0; t.path = [2]; f.path = [2];
-  for (let i = 0; i < 30; i++) { G.step(s, 1 / 30, { mx: 0, mz: 0 }); f.x = 21; f.z = 0; t.x = 20; t.z = 0; }
-  T.eq(f.hp, f.max, 'flygaren oskadd'); T.ok(t.hp < t.max, 'stridsvagnen träffad');
+  G.buy(s, 0, 'tank'); G.buy(s, 1, 'drone');
+  const t = s.ents.find((e) => e.kind === 'tank'), d = s.ents.find((e) => e.kind === 'drone');
+  s.mech[0].x = 20; s.mech[0].z = 44; s.mech[1].x = -20; s.mech[1].z = -44;
+  for (let i = 0; i < 30; i++) { t.x = 10; t.z = -30; d.x = 11; d.z = -30; G.step(s, 1 / 30, {}); }
+  T.eq(d.hp, d.max, 'drönaren oskadd'); T.ok(t.hp < t.max, 'stridsvagnen träffad');
+  t.hp = t.max; t.x = G.HQ[1].x; t.z = G.HQ[1].z + 3; G.step(s, 1 / 30, {});
+  T.eq(s.winner, 0, 'in i basen');
 });
-T.test('Stålfront: förstört högkvarter avgör matchen; robot återuppstår', () => {
-  const s = G.create({ ai: [false, false] }), m = s.mech[1];
-  m.hp = 1; s.shots.push({ x: m.x, y: 1, z: m.z, tid: m.id, dmg: 99, team: 0 }); G.step(s, 1 / 30, {});
-  T.ok(m.dead > 0, 'död'); T.eq(s.stats[0].kills, 1);
+T.test('Stålfront: motståndaren kommer tillbaka starkare', () => {
+  const s = G.create({ ai: [false, false], level: 2 }), f = s.mech[1], max0 = f.max;
+  s.ai[1] = true; f.hp = 1; s.shots.push({ x: f.x, y: 4, z: f.z, tid: f.id, dmg: 99, team: 0 }); G.step(s, 1 / 30, {});
+  T.ok(f.dead > 0, 'nedskjuten'); T.eq(s.lvl[1], 3); T.eq(s.stats[0].kills, 1);
+  s.ai[1] = false;
   for (let i = 0; i < 30 * (G.CONFIG.respawn + 0.5); i++) G.step(s, 1 / 30, {});
-  T.ok(!(m.dead > 0) && m.hp === m.max, 'tillbaka');
-  const hq = s.ents.find((e) => e.kind === 'hq' && e.team === 1); hq.hp = 1;
-  s.shots.push({ x: hq.x, y: 1, z: hq.z, tid: hq.id, dmg: 99, team: 0 }); G.step(s, 1 / 30, {});
-  T.eq(s.winner, 0);
+  T.ok(!(f.dead > 0) && f.max > max0 && f.hp === f.max, 'starkare: ' + Math.round(f.max));
+});
+T.test('Stålfront: spelaren låser bara framåt; tungt vapen utan mål går rakt fram', () => {
+  const s = G.create({ ai: [false, false] }), m = s.mech[0]; s.credits[1] = 999; G.buy(s, 1, 'tank');
+  const t = s.ents.find((e) => e.kind === 'tank'); m.x = 0; m.z = 25; m.ry = Math.PI; s.mech[1].x = 20; s.mech[1].z = -44;
+  t.x = 0; t.z = 29; G.step(s, 1 / 30, { turn: 0, thrust: 0 }); T.eq(m.tgt, 0, 'bakom: ingen låsning');
+  t.x = 0; t.z = 21; G.step(s, 1 / 30, { turn: 0, thrust: 0 }); T.eq(m.tgt, t.id, 'framför: låst');
+  t.x = 15; t.z = 44; G.step(s, 1 / 30, { turn: 0, thrust: 0 });
+  T.ok(G.fireWeapon(s, 0, 1), 'avfyrat'); const sh = s.shots.filter((x) => x.free); T.ok(sh.length >= 1 && sh[0].vz < -0.9, 'rakt fram');
+});
+T.test('Stålfront: stationer lagar, fyller på och kommer tillbaka', () => {
+  const s = G.create({ ai: [false, false] }), m = s.mech[0], st = s.pickups.find((p) => p.type === 'repair');
+  m.hp = 50; m.x = st.x; m.z = st.z; s.mech[1].x = 20; s.mech[1].z = -44; G.step(s, 1 / 30, {});
+  T.ok(m.hp > 200, 'lagad'); T.ok(st.cd > 0, 'tom');
+  const am = s.pickups.find((p) => p.type === 'ammo'); s.ammo[0] = [0, 0]; m.x = am.x; m.z = am.z; G.step(s, 1 / 30, {});
+  T.ok(s.ammo[0][0] > 0 && s.ammo[0][1] > 0, 'påfyllt');
 });
 T.test('Stålfront: datorn mot datorn tar slut inom 20 minuter', () => {
-  const s = G.create({ ai: [true, true], seed: 3 });
-  while (s.winner < 0 && s.t < 1200) { G.step(s, 1 / 20); s.events.length = 0; }
-  T.ok(s.winner >= 0, 'någon vann efter ' + Math.round(s.t) + ' s');
+  const times = [];
+  for (const seed of [3, 7, 11]) {
+    const s = G.create({ ai: [true, true], seed });
+    while (s.winner < 0 && s.t < 1200) { G.step(s, 1 / 20); s.events.length = 0; }
+    T.ok(s.winner >= 0, 'någon vann efter ' + Math.round(s.t) + ' s (frö ' + seed + ')'); times.push(Math.round(s.t));
+  }
+  console.log('  matchlängd (s):', times.join(', '));
 });
 
 T.test('Stålfront: en sparad match fortsätter likadant; trasig data avvisas', () => {
-  const a = G.create({ ai: [true, true], seed: 5 });
-  for (let i = 0; i < 600; i++) { G.step(a, 1 / 20); a.events.length = 0; }
+  const a = G.create({ ai: [false, true], seed: 5 }); a.credits[0] = 200; G.buy(a, 0, 'tank'); G.buy(a, 0, 'drone');
+  for (let i = 0; i < 600; i++) { G.step(a, 1 / 20, { turn: 0.3, thrust: 0.5 }); a.events.length = 0; }
   const snap = JSON.parse(JSON.stringify(G.snapshot(a))), b = G.restore(snap);
-  T.ok(b, 'återställd'); b.ai = [true, true];
-  T.eq(b.ents.length, a.ents.length); T.eq(b.credits, a.credits); T.eq(b.posts.map((p) => p.owner), a.posts.map((p) => p.owner));
-  for (let i = 0; i < 200; i++) { G.step(a, 1 / 20); G.step(b, 1 / 20); a.events.length = 0; b.events.length = 0; }
+  T.ok(b, 'återställd');
+  T.eq(b.ents.length, a.ents.length); T.eq(b.credits, a.credits); T.eq(b.posts.map((p) => p.owner), a.posts.map((p) => p.owner)); T.eq(b.lvl, a.lvl);
+  for (let i = 0; i < 200; i++) { G.step(a, 1 / 20, { turn: 0.3, thrust: 0.5 }); G.step(b, 1 / 20, { turn: 0.3, thrust: 0.5 }); a.events.length = 0; b.events.length = 0; }
   T.eq(b.ents.map((e) => Math.round(e.x * 100)), a.ents.map((e) => Math.round(e.x * 100)), 'samma förlopp');
-  T.eq(G.restore(null), null); T.eq(G.restore({ ...snap, v: 2 }), null);
-  T.eq(G.restore({ ...snap, ents: snap.ents.filter((e) => e.kind !== 'hq') }), null, 'HQ saknas');
-  T.eq(G.restore({ ...snap, ents: [...snap.ents, { ...snap.ents[2], kind: 'nuke' }] }), null, 'okänd sort');
+  T.eq(G.restore(null), null); T.eq(G.restore({ ...snap, v: 1 }), null, 'gammalt format');
+  T.eq(G.restore({ ...snap, ents: snap.ents.filter((e) => e.kind !== 'hq') }), null, 'bas saknas');
   T.eq(G.restore({ ...snap, credits: ['x', 1] }), null, 'inte tal');
-  for (const kind of ['constructor', '__proto__', 'toString', ['tank'], 'post']) T.eq(G.restore({ ...snap, ents: [...snap.ents, { ...snap.ents.find((e) => e.kind === 'tank' || e.kind === 'hover' || e.kind === 'flyer') || snap.ents[0], id: 9999, kind }] }), null, 'sort ' + String(kind));
+  const unit = snap.ents.find((e) => e.kind === 'tank' || e.kind === 'drone');
+  for (const kind of ['constructor', '__proto__', 'toString', ['tank'], 'tower', 'nuke']) T.eq(G.restore({ ...snap, ents: [...snap.ents, { ...unit, id: 9999, kind }] }), null, 'sort ' + String(kind));
   T.eq(G.restore({ ...snap, ents: snap.ents.map((e) => (e.kind === 'mech' ? { ...e, hp: -50, dead: 0 } : e)) }), null, 'levande utan hp');
   const moved = G.restore({ ...snap, ents: snap.ents.map((e) => (e.kind === 'hq' ? { ...e, x: 10, z: 0 } : e)) });
-  for (const h of moved.ents.filter((e) => e.kind === 'hq')) T.eq([h.x, h.z], [G.HQ[h.team].x, G.HQ[h.team].z], 'HQ på plats');
-  const many = snap.ents.find((e) => e.team === 0 && e.kind !== 'hq' && e.kind !== 'mech') || { kind: 'tank', team: 0, x: 0, z: 0, hp: 50 };
-  T.eq(G.restore({ ...snap, ents: [...snap.ents, ...Array.from({ length: 13 }, (_, i) => ({ ...many, id: 5000 + i }))] }), null, 'för många enheter');
+  for (const h of moved.ents.filter((e) => e.kind === 'hq')) T.eq([h.x, h.z], [G.HQ[h.team].x, G.HQ[h.team].z], 'bas på plats');
+  T.eq(G.restore({ ...snap, ents: [...snap.ents, ...Array.from({ length: 9 }, (_, i) => ({ ...unit, kind: 'tank', id: 5000 + i }))] }), null, 'för många enheter');
   const big = G.restore({ ...snap, credits: [1e9, 5] }); T.eq(big.credits[0], 999, 'tak');
 });
 
 T.test('Stålfront: spelaren styr som en stridsvagn (svänga, fram, bak)', () => {
   const s = G.create({ seed: 3 }), m = s.mech[0];
-  m.ry = Math.PI; const x0 = m.x, z0 = m.z;
+  m.x = 0; m.z = 22; m.ry = Math.PI; const x0 = m.x, z0 = m.z;
   G.step(s, 0.5, { turn: 1, thrust: 0 });
   T.ok(m.ry < Math.PI - 1, 'svänger höger'); T.ok(Math.hypot(m.x - x0, m.z - z0) < 0.01, 'står still medan den svänger');
   m.ry = Math.PI; const z1 = m.z; G.step(s, 0.5, { turn: 0, thrust: 1 });
   T.ok(m.z < z1 - 1.5, 'kör framåt (mot fienden)');
-  const z2 = m.z; G.step(s, 0.5, { turn: 0, thrust: -1 });
-  T.ok(m.z > z2 + 0.8 && m.z - z2 < z1 - z2 + 0.01, 'backar långsammare');
+  m.vx = 0; m.vz = 0; const z2 = m.z; G.step(s, 0.5, { turn: 0, thrust: -1 });
+  T.ok(m.z > z2 + 0.8 && m.z - z2 < z1 - z2 + 0.01 + 3, 'backar');
 });

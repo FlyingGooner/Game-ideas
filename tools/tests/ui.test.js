@@ -46,11 +46,13 @@ T.test('Stålfront: genomgång, start, köp, paus med Bakåt, avsluta', async ()
   await click('#slots [data-i="0"]'); await click('#slots [data-i="0"]', 400);
   T.eq(self.GI.S.phase, 'game'); T.ok(!q('#game').hidden, 'spelet syns');
   T.ok(q('.sf-panel') && !q('.sf-panel').hidden, 'genomgången'); T.eq(self.GI.game.phase, 'brief');
-  await click('.sf-panel [data-sf=diff][data-v="0"]'); T.eq(JSON.parse(localStorage.getItem('gi.data')).opt.stalfront.diff, 0);
+  await click('.sf-panel [data-sf=weapon][data-i="1"][data-v="1"]'); T.eq(JSON.parse(localStorage.getItem('gi.data')).opt.stalfront.w1, 1, 'vapen valt');
   await click('.sf-panel [data-sf=go]', 300);
   T.eq(self.GI.game.phase, 'play'); T.ok(q('.sf-panel').hidden, 'panelen borta');
   const s = self.GI.game.state, n0 = s.ents.length; s.credits[0] = 100;
-  await click('.sf-buy[data-k=hover]'); T.eq(s.ents.length, n0 + 1, 'svävare köpt');
+  await click('.sf-buy[data-k=tank]'); T.eq(s.ents.length, n0 + 1, 'stridsvagn köpt');
+  await click('.sf-buy[data-k=drone]'); T.eq(s.ents.length, n0 + 2, 'drönare köpt');
+  T.eq(s.load[0][1], 1, 'slagkanonen med'); await click('[data-sf=fire][data-slot="1"]'); T.ok(s.shots.some((x) => x.free) || s.ammo[0][0] < 8, 'tungt avfyrat');
   await click('.sf-morph'); T.eq(s.mech[0].mode, 'hover');
   const c0 = JSON.parse(localStorage.getItem('gi.data')).opt.stalfront.cam ?? 4;
   await click('.sf-cam [data-sf=camup]'); T.eq(JSON.parse(localStorage.getItem('gi.data')).opt.stalfront.cam, Math.min(9, c0 + 1), 'kameran lägre');
@@ -77,8 +79,9 @@ T.test('Stålfront: matchen sparas och fortsätter efter omstart', async () => {
 });
 T.test('Stålfront: vinst sparas som rekord', async () => {
   await click('[data-act=play]', 300); await click('.sf-panel [data-sf=go]', 300);
-  const s = self.GI.game.state, hq = s.ents.find((e) => e.kind === 'hq' && e.team === 1);
-  hq.hp = 1; s.shots.push({ x: hq.x, y: 1, z: hq.z, tid: hq.id, dmg: 50, team: 0, kind: 'mech' });
+  const s = self.GI.game.state; s.credits[0] = 100;
+  await click('.sf-buy[data-k=tank]');
+  const t = s.ents.find((e) => e.kind === 'tank' && e.team === 0); t.x = s.ents.find((e) => e.kind === 'hq' && e.team === 1).x; t.z = -37;   // stridsvagnen kör in i fiendens bas
   await T.until(() => self.GI.game.phase === 'end', 'slutrutan', 6000);
   T.ok(/SEGER|VICTORY/.test(q('.sf-panel').textContent), 'seger');
   T.eq(JSON.parse(localStorage.getItem('gi.data')).rec.stalfront.wins, 1);

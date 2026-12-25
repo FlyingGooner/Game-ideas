@@ -177,3 +177,11 @@ details summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
 .sf-slot-head small { min-width: 54px; font-weight: 800; color: #ffb27a; }
 .sf-slot p { margin: 4px 0 0 62px; }
 .sf-how summary { cursor: pointer; font-weight: 800; margin: 4px 0; }
+
+/* Stålfront: robotens liv (lodrät mätare till vänster) och motståndarens namn */
+.sf-hp { position: absolute; left: 10px; bottom: calc(96px + var(--safe-b)); width: 12px; height: 34%; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.5); border-radius: 3px; display: flex; align-items: flex-end; pointer-events: none; overflow: hidden; }
+.sf-hp i { display: block; width: 100%; background: repeating-linear-gradient(#5dff8a 0 6px, #2c9e4f 6px 8px); }
+.sf-hp.low i { background: repeating-linear-gradient(#ff5b4a 0 6px, #9e2c22 6px 8px); animation: sfblink .5s steps(2) infinite; }
+@keyframes sfblink { 50% { opacity: .35; } }
+.sf-foe { margin: 10px 0 0; } .sf-foe b { color: #ff7a6b; }
+.sf-msg .foe { color: #ffb0a0; }

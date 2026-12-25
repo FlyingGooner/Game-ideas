@@ -41,5 +41,7 @@ export const SFX = {
   lost: () => [523, 415, 330].forEach((f, i) => tone(f, 0.2, 0.05, 'square', i * 0.09)),
   alarm: () => { for (let i = 0; i < 3; i++) tone(880, 0.12, 0.05, 'square', i * 0.22, 660); },
   win: () => [392, 523, 659, 784, 1047].forEach((f, i) => { tone(f, 0.6, 0.05, 'square', i * 0.12); tone(f / 2, 0.6, 0.04, 'triangle', i * 0.12); }),
+  // radiosprak när motståndaren pratar
+  radio: () => { hiss(0.12, 0.05, 3000, 4); for (let i = 0; i < 4; i++) tone(700 + Math.random() * 500, 0.05, 0.02, 'square', 0.1 + i * 0.06); hiss(0.1, 0.04, 2500, 4, 0.38); },
   lose: () => [392, 349, 311, 262].forEach((f, i) => tone(f, 0.5, 0.05, 'triangle', i * 0.2)),
 };

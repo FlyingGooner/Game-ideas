@@ -1,7 +1,7 @@
 // games/stalfront/models.js – Stålfronts egna lågpolygonmodeller: robot (gående och svävande), stridsvagn, svävare,
 // flygare, högkvarter, utpost och staden (mark, vägar, hus med upplysta fönster). Allt byggs i koden, framåt = +z.
 import { Mesh } from '../engine.js';
-import { MAP, NODES, ROADS, POSTS, HQ, rng } from './sim.js';
+import { MAP, NODES, ROADS, POSTS, HQ, RIVERS, PLAT, rng, inWater, heightAt } from './sim.js';
 
 export const TEAM = [{ main: '#3d7bff', light: '#a8ccff', dark: '#1d3a80' }, { main: '#e8463a', light: '#ffb7a8', dark: '#7a1f18' }];
 const METAL = '#8b909e', DARK = '#33373f', GLASS = '#1b2238';
@@ -47,6 +47,23 @@ function hoverUnit(c) {
   return new Mesh().box(0, 0.3, 0, 1.0, 0.35, 1.6, c.main, c.light, 0.55).box(0, 0.62, -0.3, 0.45, 0.25, 0.6, GLASS).box(0, 0.6, -0.65, 0.08, 0.5, 0.35, c.dark)
     .box(-0.55, 0.1, 0, 0.25, 0.25, 1.3, c.dark).box(0.55, 0.1, 0, 0.25, 0.25, 1.3, c.dark);
 }
+// Motståndarens flygande farkost: kropp, cockpit, korta vingar med motorer, kanoner under nosen.
+function gunship(c) {
+  const m = new Mesh().box(0, 0, 0, 1.2, 0.7, 2.6, c.main, c.light, 0.7).box(0, 0.45, 0.6, 0.8, 0.4, 0.9, GLASS, GLASS, 0.7).box(0, 0.2, -1.5, 0.5, 0.35, 1.2, c.dark);
+  for (const x of [-1, 1]) { m.box(x * 1.15, 0.1, -0.1, 1.2, 0.12, 1.0, c.dark); m.cyl(x * 1.6, -0.2, -0.1, 0.32, 0.7, METAL, 6); m.box(x * 0.35, -0.35, 1.2, 0.12, 0.12, 0.9, DARK); }
+  return m.box(0, 0.4, -2, 0.08, 0.6, 0.5, c.main).box(0, 0.15, -2.1, 1.4, 0.06, 0.35, c.dark);
+}
+function gunshipGlow() { const m = new Mesh(); for (const x of [-1.6, 1.6]) m.box(x, -0.25, -0.1, 0.4, 0.06, 0.4, '#ffb36b'); return m.box(0, 0.05, 1.31, 0.6, 0.12, 0.04, '#fff3b0'); }
+// Tornet: fundament (i staden), huvud med kanon i ägarens färg, och skrot när det skjutits sönder.
+function towerHead() { return new Mesh().box(0, 0, 0, 1.3, 0.8, 1.3, '#ffffff', '#ffffff', 0.8).box(0, 0.25, 0.8, 0.22, 0.22, 1.1, '#3a3f48').box(0, 0.8, 0, 0.1, 0.8, 0.1, METAL); }
+function rubble() { const m = new Mesh(), R = rng(4); for (let i = 0; i < 7; i++) m.box((R() - 0.5) * 2, 0, (R() - 0.5) * 2, 0.4 + R() * 0.6, 0.2 + R() * 0.5, 0.4 + R() * 0.6, '#4a4d55', '#5a5d66'); return m; }
+function station(type) {
+  const col = type === 'repair' ? '#5dff8a' : type === 'ammo' ? '#ffd23f' : '#c78bff', m = new Mesh();
+  if (type === 'repair') m.box(0, 0, 0, 0.9, 0.3, 0.3, col).box(0, -0.3, 0, 0.3, 0.9, 0.3, col);
+  else if (type === 'ammo') m.box(0, -0.3, 0, 0.8, 0.6, 0.55, col, '#fff1a8').box(0, 0, 0, 0.82, 0.08, 0.57, '#3a3214');
+  else m.cyl(0, -0.4, 0, 0.35, 0.8, col, 6, 0.05);
+  return m;
+}
 function flyer(c) {
   return new Mesh().box(0, 0, 0, 0.5, 0.4, 1.7, c.main, c.light, 0.7).box(0, 0.08, -0.1, 2.4, 0.08, 0.7, c.dark).box(0, 0.08, -0.75, 1.0, 0.06, 0.35, c.dark)
     .box(0, 0.2, -0.75, 0.06, 0.45, 0.35, c.main).box(0, 0.25, 0.3, 0.3, 0.2, 0.5, GLASS);
@@ -69,7 +86,7 @@ function waterGlint() {
   const m = new Mesh(), R = rng(31);
   for (let i = 0; i < 160; i++) {
     let x = (R() - 0.5) * 150, z = (R() - 0.5) * 190;
-    if (Math.abs(x) < MAP.hw + 2 && Math.abs(z) < MAP.hh + 2) continue;
+    if (Math.abs(x) < MAP.hw + 2 && Math.abs(z) < MAP.hh + 2 && !inWater(x, z)) continue;
     const w = 1 + R() * 3; m.quad([x - w, -0.25, z], [x - w, -0.25, z + 0.15], [x + w, -0.25, z + 0.15], [x + w, -0.25, z], '#9bb8ff');
   }
   return m;
@@ -78,10 +95,11 @@ function waterGlint() {
 function city(blds) {
   const g = new Mesh(), lights = new Mesh(), R = rng(5), T = 4;
   g.quad([-80, -0.6, -100], [-80, -0.6, 100], [80, -0.6, 100], [80, -0.6, -100], '#0f1b33');   // vattnet
-  for (const [x0, z0, x1, z1] of [[-MAP.hw - 1, -MAP.hh - 1, MAP.hw + 1, MAP.hh + 1]]) {   // kajkant
+  for (const [x0, z0, x1, z1] of [[-MAP.hw - 1, -MAP.hh - 1, MAP.hw + 1, -12], [-MAP.hw - 1, -8, MAP.hw + 1, 8], [-MAP.hw - 1, 12, MAP.hw + 1, MAP.hh + 1]]) {   // kajkanter (floderna emellan)
     g.box((x0 + x1) / 2, -0.6, (z0 + z1) / 2, x1 - x0, 0.3, z1 - z0, '#4a4e5a', '#4a4e5a');
   }
   for (let x = -MAP.hw; x < MAP.hw; x += T) for (let z = -MAP.hh; z < MAP.hh; z += T) {
+    if (RIVERS.some((r) => z + T / 2 > r.z0 && z + T / 2 < r.z1)) continue;   // flod
     const c = (Math.round((x + MAP.hw) / T) + Math.round((z + MAP.hh) / T)) % 2 ? '#283042' : '#343c54';
     g.quad([x, 0, z], [x, 0, z + T], [x + T, 0, z + T], [x + T, 0, z], c);
   }
@@ -93,7 +111,29 @@ function city(blds) {
       lights.quad([px + wx, 0.16, pz + wz], [px + ex + wx, 0.16, pz + ez + wz], [px + ex - wx, 0.16, pz + ez - wz], [px - wx, 0.16, pz - wz], '#b89a3c');
     }
   }
-  for (const p of POSTS) g.cyl(p.x, 0, p.z, 2.3, 0.3, METAL, 6, 2.1, '#6f7482').box(p.x, 0.3, p.z, 0.8, 2.0, 0.8, DARK, DARK, 0.6);
+  // broar: sidor och räcken där vägarna går över floderna
+  for (const [i, j] of ROADS) {
+    const a = NODES[i], b = NODES[j];
+    for (const r of RIVERS) {
+      if ((a.z - r.z0) * (b.z - r.z0) > 0 && (a.z - r.z1) * (b.z - r.z1) > 0 && !(Math.min(a.z, b.z) < r.z0 && Math.max(a.z, b.z) > r.z1)) continue;
+      const t0 = (r.z0 - 0.4 - a.z) / (b.z - a.z), t1 = (r.z1 + 0.4 - a.z) / (b.z - a.z), P = (t) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+      const p0 = P(Math.min(t0, t1)), p1 = P(Math.max(t0, t1)), l = Math.hypot(p1.x - p0.x, p1.z - p0.z), nx = -(p1.z - p0.z) / l * 1.9, nz = (p1.x - p0.x) / l * 1.9;
+      const wall = (sg, y0, y1, col) => { const q = [[p0.x + nx * sg, y0, p0.z + nz * sg], [p1.x + nx * sg, y0, p1.z + nz * sg], [p1.x + nx * sg, y1, p1.z + nz * sg], [p0.x + nx * sg, y1, p0.z + nz * sg]]; g.quad(...q, col); g.quad(q[3], q[2], q[1], q[0], col); };
+      g.quad([p0.x + nx, 0.07, p0.z + nz], [p1.x + nx, 0.07, p1.z + nz], [p1.x - nx, 0.07, p1.z - nz], [p0.x - nx, 0.07, p0.z - nz], '#5a5048');
+      for (const sg of [-1, 1]) { wall(sg, -0.6, 0.07, '#3a3530'); wall(sg * 1.02, 0.07, 0.55, '#7a7f8a'); }
+    }
+  }
+  // plattan i mitten med ramper åt väster och öster
+  g.box(0, 0, 0, PLAT.x * 2, PLAT.h, PLAT.z * 2, '#4d4a44', '#3a3833');
+  g.box(0, PLAT.h, 0, PLAT.x * 2 + 0.2, 0.12, PLAT.z * 2 + 0.2, '#6a665d');
+  for (const sg of [-1, 1]) {
+    const xa = sg * PLAT.x, xb = sg * (PLAT.x + PLAT.ramp), w = PLAT.rw, h = PLAT.h + 0.02;
+    const top = sg > 0 ? [[xa, h, -w], [xa, h, w], [xb, 0.03, w], [xb, 0.03, -w]] : [[xa, h, w], [xa, h, -w], [xb, 0.03, -w], [xb, 0.03, w]];
+    g.quad(...top, '#5c574e');
+    for (const z of [-w, w]) { const tri = [[xa, 0, z], [xb, 0, z], [xa, h, z]]; g.tri(...tri, '#3a3833'); g.tri(tri[2], tri[1], tri[0], '#3a3833'); }
+    for (let k = 0.4; k < PLAT.ramp; k += 0.7) { const x = xa + sg * k, y = h * (1 - k / PLAT.ramp) + 0.02; g.quad([x, y, -w + 0.1], [x, y, w - 0.1], [x + sg * 0.15, y - 0.01, w - 0.1], [x + sg * 0.15, y - 0.01, -w + 0.1], '#77715f'); }   // räfflor
+  }
+  for (const p of POSTS) { const y = heightAt(p.x, p.z); g.cyl(p.x, y, p.z, 2.0, 0.3, METAL, 6, 1.8, '#6f7482').box(p.x, y + 0.3, p.z, 0.9, 1.6, 0.9, DARK, DARK, 0.7); }
   for (const h of HQ) g.disc(h.x, 0.12, h.z, 9, '#262b3a', 16);
   const COLS = ['#59606f', '#6b6f7c', '#4f5566', '#706a64', '#5b6470'];
   for (const b of blds) {
@@ -175,6 +215,8 @@ export function buildModels(R, blds) {
   const per = (f) => TEAM.map((c) => R.upload(f(c)));
   const c = city(blds), lampPos = lamps(c.ground, c.lights); skyline(c.ground, c.lights);
   return {
+    gunship: per(gunship), gunshipGlow: R.upload(gunshipGlow()), towerHead: R.upload(towerHead()), rubble: R.upload(rubble()),
+    station: { repair: R.upload(station('repair')), ammo: R.upload(station('ammo')), power: R.upload(station('power')) },
     torso: per(walkerTorso), walkerGlow: R.upload(walkerGlow()), hoverGlow: R.upload(hoverGlow()), hqGlow: per(hqGlow),
     dish: R.upload(dish()), beacon: R.upload(beacon()), glint: R.upload(waterGlint()), leg: per(leg), hoverMech: per(hoverMech), tankHull: per(tankHull), tankTurret: per(tankTurret), hover: per(hoverUnit), flyer: per(flyer), hq: per(hq),
     ground: R.upload(c.ground), lights: R.upload(c.lights),
