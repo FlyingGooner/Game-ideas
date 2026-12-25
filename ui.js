@@ -21,11 +21,7 @@ export function el(tag, props = {}, ...children) {
   for (const c of children.flat(Infinity)) if (c != null && c !== false) n.append(c);
   return n;
 }
-// Sidan är vriden 90° (stående telefon, se styles.css html.rot): skärmens (x, y) → sidans (y, bredd − x).
-export const rotated = () => document.documentElement.classList.contains('rot');
 export const btn = (text, act, props = {}) => el('button', { type: 'button', 'data-act': act, ...props, text });
-export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-export const addDays = (day, n) => { const d = new Date(day + 'T12:00:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 /* ---------- Snackbar ---------- */
 let snackTimer = 0;
