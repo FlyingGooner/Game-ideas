@@ -26,6 +26,8 @@ Eget strategispel i samma genre som robot-/basstrategispel från slutet av 90-ta
 - Enheter (köps vid HQ, högst 12): Svävare 20 (snabb, luftvärn), Stridsvagn 35 (stark, kan inte skjuta flygare), Flygare 45 (flyger fritt, tar inte utposter). De går längs vägarna till närmaste utpost som inte är lagets (stannar tills den är tagen) och sedan till fiendens HQ.
 - Krediter: 40 från start, 1,2/s + 0,9/s per utpost, 6 per förstörd enhet, 20 för roboten. HQ 1100 hp med eget torn.
 - Datorn: köper motdrag (mot många stridsvagnar flygare osv.), roboten tar närmaste utpost, slåss när den har övertag, drar sig hem när den är skadad. Svårighet ändrar datorns inkomst (0,75 / 1 / 1,3) och hur ofta den tänker. Dator mot dator tar 5–10 min (`tools/tests/unit.test.js`).
+- Kamera (0.2.2, användaren): ▲ ▼ till höger, två fingrar upp/ner eller mushjulet. 0 = rakt ovanifrån och nära, 9 = lågt bakom roboten och långt fram (ser hela vägen till fiendens bas); sparas i `opt.stalfront.cam` (förval 4). Dimman flyttas längre bort ju lägre kameran är.
+- Miljö (0.2.2): himmel med horisontglöd, stjärnor och måne (följer kameran, ingen dimma), stadssiluett på andra sidan vattnet, gatlyktor med ljuspölar, färgat ljus under egna utposter, högkvarter och robotar (`add` = ljus som läggs på).
 - Demo i menyn: datorn mot datorn, kameran följer något som händer.
 - Paus: ❚❚, Bakåt eller när appen göms. Slut: Seger/Förlust med tid, utposter, köpta enheter och förstörda fiender; rekord i `rec.stalfront`.
 

@@ -11,6 +11,7 @@
 - ⇄ switches between walking (stronger, takes outposts) and hovering (twice as fast, weaker and takes more damage).
 - Stand on an outpost (the walking mech) until the ring is full. Outposts give more credits and fire at nearby enemies. Enemy units can take them back.
 - Buy units with the buttons at the bottom. They drive by themselves along the roads to the nearest outpost that is not yours and then to the enemy headquarters. Hovers (fast, also fire at flyers) beat flyers, tanks beat hovers and flyers beat tanks (which cannot fire upwards).
+- The camera: ▲ ▼ on the right (or two fingers up and down) – a lower camera sees further ahead, a higher one sees more from above.
 - The map at the top right shows the outposts and all units. Standing by your headquarters repairs the mech. If it is destroyed it comes back after 6 seconds.
 - ❚❚ or Back pauses. If you quit, the match does not count. Choose Easy, Normal or Hard before the match.
 

@@ -155,3 +155,7 @@ details summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
 #pw-dialog [hidden] { display: none; }
 .pw-preview-row { display: flex; align-items: center; gap: 8px; }
 .pw-preview { flex: 1; margin: 0; font-family: ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+.sf-cam { position: absolute; right: 8px; top: 40%; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border-radius: 14px; background: rgba(10,12,36,.7); border: 1px solid rgba(255,255,255,.2); }
+.sf-cam button { width: 40px; height: 40px; border: 0; border-radius: 10px; background: rgba(255,255,255,.1); color: #fff; font-size: .9rem; cursor: pointer; }
+.sf-cam button:active { transform: scale(.92); background: rgba(255,255,255,.25); }
+.sf-cam-ico { font-size: .8rem; line-height: 1.2; }

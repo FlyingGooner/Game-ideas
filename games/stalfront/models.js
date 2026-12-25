@@ -79,10 +79,56 @@ function city(blds) {
   }
   return { ground: g, lights };
 }
+// Himlen: en cylinder (insidan) med glöd vid horisonten, stjärnor högre upp. Ritas utan dimma och följer kameran.
+export const HORIZON = [0.24, 0.11, 0.26];
+function sky() {
+  const m = new Mesh(), R = rng(9), n = 24, r = 150, bands = [[-20, '#3d1c42'], [0, '#3d1c42'], [14, '#5a2a52'], [32, '#24163f'], [70, '#0d0b26'], [130, '#05061a']];
+  for (let i = 0; i < n; i++) {
+    const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2;
+    for (let b = 0; b < bands.length - 1; b++) {
+      const [y0, c0] = bands[b], [y1, c1] = bands[b + 1];
+      const p = (a, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
+      m.quad(p(a0, y0), p(a1, y0), p(a1, y1), p(a0, y1), c0, c1);   // vänd inåt
+    }
+  }
+  for (let i = 0; i < 140; i++) {   // stjärnor
+    const a = R() * Math.PI * 2, y = 40 + R() * 80, x = Math.cos(a) * (r - 2), z = Math.sin(a) * (r - 2), s = 0.25 + R() * 0.5, tx = -Math.sin(a) * s, tz = Math.cos(a) * s;
+    m.quad([x - tx, y - s, z - tz], [x + tx, y - s, z + tz], [x + tx, y + s, z + tz], [x - tx, y + s, z - tz], R() < 0.2 ? '#ffe6b0' : '#dfe8ff');
+  }
+  // månen
+  const mx = -40, my = 42, mz = -140, mr = 6;
+  for (let i = 0; i < 16; i++) { const a0 = i / 16 * Math.PI * 2, a1 = (i + 1) / 16 * Math.PI * 2; m.tri([mx, my, mz], [mx + Math.cos(a0) * mr, my + Math.sin(a0) * mr, mz], [mx + Math.cos(a1) * mr, my + Math.sin(a1) * mr, mz], '#f4ecd2'); }
+  return m;
+}
+// Stadssiluetten på andra sidan vattnet (mörka hus med några fönster).
+function skyline(m, lights) {
+  const R = rng(21);
+  for (let i = 0; i < 90; i++) {
+    const a = i / 90 * Math.PI * 2 + R() * 0.03, r = 78 + R() * 30, x = Math.cos(a) * r * 0.75, z = Math.sin(a) * r, w = 4 + R() * 7, h = 6 + R() * R() * 34;
+    if (Math.abs(x) < MAP.hw + 12 && Math.abs(z) < MAP.hh + 12) continue;
+    m.box(x, -0.6, z, w, h, w, R() < 0.5 ? '#1c1a33' : '#231d38', '#15142a');
+    for (let k = 0; k < h / 3; k++) if (R() < 0.5) lights.box(x + (R() - 0.5) * w * 0.6, k * 3 + 1, z + (z > 0 ? -1 : 1) * (w / 2 + 0.05), 0.9, 0.5, 0.1, R() < 0.8 ? '#ffcf7a' : '#ff5fa2');
+    if (h > 26) lights.box(x, h - 0.6, z, 0.4, 0.4, 0.4, '#ff3b3b');   // flyglampa
+  }
+}
+// Gatlyktor längs vägarna: stolpe, lampa (självlysande) och var de står (för ljuspölarna).
+function lamps(g, lights) {
+  const out = [];
+  for (const [i, j] of ROADS) {
+    const a = NODES[i], b = NODES[j], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz), nx = -dz / l, nz = dx / l;
+    for (let k = 7; k < l - 6; k += 11) {
+      const side = (Math.round(k / 11) % 2 ? 1 : -1) * 2.2, x = a.x + dx / l * k + nx * side, z = a.z + dz / l * k + nz * side;
+      g.box(x, 0, z, 0.16, 3.2, 0.16, '#3b4050');
+      lights.box(x - nx * side * 0.18, 3.1, z - nz * side * 0.18, 0.5, 0.18, 0.5, '#fff1c2');
+      out.push([x - nx * side * 0.5, z - nz * side * 0.5]);
+    }
+  }
+  return out;
+}
 // Laddar upp alla modeller till ritaren. → {walker: [lag0, lag1], …}
 export function buildModels(R, blds) {
   const per = (f) => TEAM.map((c) => R.upload(f(c)));
-  const c = city(blds);
+  const c = city(blds), lampPos = lamps(c.ground, c.lights); skyline(c.ground, c.lights);
   return {
     torso: per(walkerTorso), leg: per(leg), hoverMech: per(hoverMech), tankHull: per(tankHull), tankTurret: per(tankTurret), hover: per(hoverUnit), flyer: per(flyer), hq: per(hq),
     ground: R.upload(c.ground), lights: R.upload(c.lights),
@@ -90,5 +136,7 @@ export function buildModels(R, blds) {
     ring: R.upload(new Mesh().disc(0, 0.2, 0, 4, '#ffffff', 24, 3.75)),
     shadow: R.upload(new Mesh().disc(0, 0.22, 0, 1, '#000000', 10)),
     cube: R.upload(new Mesh().box(0, -0.5, 0, 1, 1, 1, '#ffffff')),
+    sky: R.upload(sky()), lampPos,
+    pool: R.upload(new Mesh().disc(0, 0.25, 0, 1, '#ffffff', 14)),   // ljuspöl (ritas med add)
   };
 }

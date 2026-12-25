@@ -2,11 +2,11 @@
 // förstör fiendens högkvarter. Simuleringen finns i sim.js, modellerna i models.js, 3D-motorn i games/engine.js.
 import { createRenderer, model, toScreen } from '../engine.js';
 import * as G from './sim.js';
-import { buildModels, TEAM } from './models.js';
+import { buildModels, TEAM, HORIZON } from './models.js';
 import { el } from '../../ui.js';
 
 const RGB = TEAM.map((c) => [parseInt(c.main.slice(1, 3), 16) / 255, parseInt(c.main.slice(3, 5), 16) / 255, parseInt(c.main.slice(5, 7), 16) / 255]);
-const NEUTRAL = [0.75, 0.75, 0.7], FOG = [0.09, 0.08, 0.17];
+const NEUTRAL = [0.75, 0.75, 0.7], FOG = HORIZON, LAMP = [1, 0.82, 0.5];
 const NAME = { hover: 'Svävare', tank: 'Stridsvagn', flyer: 'Flygare' };
 const ICON = { hover: '◆', tank: '■', flyer: '▲' };
 const DIFF = ['Lätt', 'Normal', 'Svår'];
@@ -39,9 +39,14 @@ function stepView(v, s, dt) {
   }
 }
 function drawWorld(v, s, w, h, t) {
-  const vp = R.frame(w, h, v.cam, FOG, [40, 85]);
+  const k = v.camK ?? 0.4, vp = R.frame(w, h, v.cam, FOG, [40 + 25 * k, 85 + 60 * k]);
+  R.draw(M.sky, model(v.cam.eye[0], 0, v.cam.eye[2]), { unlit: true, nofog: true });
   R.draw(M.ground, model());
   R.draw(M.lights, model(), { unlit: true });
+  // ljuspölar: gatlyktor, utposter, högkvarter (läggs på marken som ljus)
+  for (const [x, z] of M.lampPos) R.draw(M.pool, model(x, 0, z, 0, 2.3), { tint: [...LAMP, 1], unlit: true, alpha: 0.08, add: true });
+  for (const p of s.posts) if (p.owner >= 0) R.draw(M.pool, model(p.x, 0, p.z, 0, 4.6), { tint: [...RGB[p.owner], 1], unlit: true, alpha: 0.2, add: true });
+  for (const e of s.ents) if (e.kind === 'hq') R.draw(M.pool, model(e.x, 0, e.z, 0, 9), { tint: [...RGB[e.team], 1], unlit: true, alpha: 0.12, add: true });
   const shadows = [];
   // utposter: lock och ring i ägarens färg, blinkar när de tas
   for (const p of s.posts) {
@@ -72,14 +77,19 @@ function drawWorld(v, s, w, h, t) {
   for (const sh of s.shots) R.draw(M.cube, model(sh.x, sh.y, sh.z, 0, sh.kind === 'tank' ? 0.35 : 0.22), { tint: [...mix(RGB[sh.team], [1, 1, 1], 0.55), 1], unlit: true });
   for (const p of v.parts) R.draw(M.cube, model(p.x, p.y, p.z, p.life * 5, p.size * Math.min(1, p.life * 2.5)), { tint: [...p.col, 1], unlit: true });
   for (const [x, z, r] of shadows) R.draw(M.shadow, model(x, 0, z, 0, r), { alpha: 0.35 });
+  for (const e of s.ents) if (e.kind === 'mech' && !(e.dead > 0)) R.draw(M.pool, model(e.x, 0, e.z, 0, 2.4), { tint: [...RGB[e.team], 1], unlit: true, alpha: 0.28, add: true });
   return vp;
 }
 const mix = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k);
-function follow(v, x, z, dt, back = 17, up = 27) {
-  const tx = x, tz = z - 3;
+// Kameran: k = 0 rakt ovanifrån och nära, k = 1 lågt bakom roboten och långt fram (ser längre).
+const CAM = { up: [36, 13], back: [7, 19], ahead: [1.5, 12] };
+const lerp = (a, k) => a[0] + (a[1] - a[0]) * k;
+function follow(v, x, z, dt, camK) {
+  v.camK = v.camK == null ? camK : v.camK + (camK - v.camK) * Math.min(1, dt * 8);
+  const k = v.camK, up = lerp(CAM.up, k), back = lerp(CAM.back, k), tx = x, tz = z - lerp(CAM.ahead, k);
   if (!v.cam) v.cam = { tgt: [tx, 0, tz], eye: [tx, up, tz + back], fov: 0.95 };
-  const k = Math.min(1, dt * 5), T = v.cam.tgt;
-  T[0] += (tx - T[0]) * k; T[2] += (tz - T[2]) * k;
+  const f = Math.min(1, dt * 5), T = v.cam.tgt;
+  T[0] += (tx - T[0]) * f; T[2] += (tz - T[2]) * f;
   v.cam.eye = [T[0], up, T[2] + back];
 }
 
@@ -95,7 +105,7 @@ function preview(ctx, w, h, t, api) {
   // kameran följer något som händer och byter var sjätte sekund
   d.ft -= dt;
   if (d.ft <= 0 || !d.s.ents.includes(d.focus)) { const list = d.s.ents.filter((e) => e.kind !== 'hq' && !(e.dead > 0)); d.focus = list[Math.floor(Math.random() * list.length)] || d.s.mech[0]; d.ft = 6; }
-  follow(d.v, d.focus.x, d.focus.z + 3, dt * 0.5, 15, 20);
+  follow(d.v, d.focus.x, d.focus.z + 3, dt * 0.5, 0.55);
   drawWorld(d.v, d.s, w, h, t);
   ctx.drawImage(R.canvas, 0, 0, w, h);
 }
@@ -104,6 +114,7 @@ function preview(ctx, w, h, t, api) {
 function start(api) {
   const root = api.root, canvas = api.canvas;
   if (!ensure(canvas)) { root.replaceChildren(el('div', { class: 'sf-panel' }, el('h2', { text: 'Kan inte visa 3D' }), el('p', { text: 'Den här webbläsaren har inte WebGL, som spelet behöver.' }), el('button', { type: 'button', class: 'btn primary', 'data-sf': 'quit', text: 'Till menyn' }))); bindQuit(); return { step() {}, draw() {}, stop() {} }; }
+  let camK = api.opt('cam', 4) / 9, pinch = null;
   let s = null, v = newView(), phase = 'brief', diff = api.opt('diff', 1), msgT = 0, alarmT = 0, joy = null, keys = new Set(), lastShot = 0, endShown = false;
   const ov = el('canvas', { class: 'sf-ov' }), mini = el('canvas', { class: 'sf-mini', width: 104, height: 188, 'aria-hidden': 'true' });
   const credits = el('b', { 'data-no-tr': '', text: '0' }), bars = [el('i'), el('i')], msg = el('div', { class: 'sf-msg', role: 'status', 'aria-live': 'polite' });
@@ -111,14 +122,20 @@ function start(api) {
     el('span', { class: 'sf-ico', 'data-no-tr': '', text: ICON[k] }), el('span', { text: NAME[k] }), el('b', { 'data-no-tr': '', text: '◆' + G.KINDS[k].cost })));
   const morph = el('button', { type: 'button', class: 'sf-morph', 'data-sf': 'morph', 'aria-label': 'Förvandla' }, el('span', { 'data-no-tr': '', text: '⇄' }), el('small', { text: 'Sväv' }));
   const panel = el('div', { class: 'sf-panel' });
+  // Kamerans vinkel: ▲ lägre och längre fram, ▼ högre upp och närmare. Även två fingrar upp/ner och mushjulet.
+  const camBox = el('div', { class: 'sf-cam', role: 'group', 'aria-label': 'Kamera' },
+    el('button', { type: 'button', 'data-sf': 'camup', 'aria-label': 'Se längre fram' }, '▲'), el('span', { class: 'sf-cam-ico', 'aria-hidden': 'true' }, '🎥'),
+    el('button', { type: 'button', 'data-sf': 'camdown', 'aria-label': 'Se mer uppifrån' }, '▼'));
+  const setCam = (k) => { camK = Math.max(0, Math.min(1, k)); api.setOpt('cam', Math.round(camK * 9)); };
   root.replaceChildren(ov,
     el('div', { class: 'sf-top' }, el('button', { type: 'button', class: 'sf-pause', 'data-sf': 'pause', 'aria-label': 'Paus' }, '❚❚'),
       el('span', { class: 'sf-cred' }, el('span', { 'data-no-tr': '', text: '◆ ' }), credits),
       el('div', { class: 'sf-bars' }, el('span', { class: 'sf-bar foe' }, el('small', { text: 'Fienden' }), el('span', { class: 'track' }, bars[1])), el('span', { class: 'sf-bar me' }, el('small', { text: 'Du' }), el('span', { class: 'track' }, bars[0])))),
-    mini, msg, morph, el('div', { class: 'sf-bottom' }, ...buyBtns), panel);
+    mini, msg, camBox, morph, el('div', { class: 'sf-bottom' }, ...buyBtns), panel);
   const say = (text, cls = '') => { msg.replaceChildren(el('span', { class: cls, text })); msg.classList.remove('show'); void msg.offsetWidth; msg.classList.add('show'); msgT = 2.6; };
 
   function briefing() {
+    follow(v, 0, 30, 1, camK);
     phase = 'brief';
     const best = api.best() || {};
     panel.hidden = false;
@@ -156,6 +173,8 @@ function start(api) {
     if (a === 'buy' && phase === 'play') { if (G.buy(s, 0, b.dataset.k)) api.sfx('buy'); else { api.sfx('deny'); say(s.credits[0] < G.KINDS[b.dataset.k].cost ? 'För få krediter' : 'Max antal enheter'); } }
     else if (a === 'morph' && phase === 'play') { if (G.transform(s, 0)) api.sfx('morph'); }
     else if (a === 'pause') api.pause();
+    else if (a === 'camup') setCam(camK + 1 / 9);
+    else if (a === 'camdown') setCam(camK - 1 / 9);
     else if (a === 'diff') { diff = Number(b.dataset.v); api.setOpt('diff', diff); briefing(); }
     else if (a === 'go') go();
     else if (a === 'quit') api.exit();
@@ -163,8 +182,15 @@ function start(api) {
   function bindQuit() { root.addEventListener('click', (e) => { if (e.target.closest('[data-sf=quit]')) api.exit(); }); }
   root.addEventListener('click', onClick);
   /* --- styrspaken: tryck var som helst på planen, dra åt hållet du vill köra --- */
-  ov.addEventListener('pointerdown', (e) => { if (phase !== 'play' || joy) return; api.unlock(); joy = { id: e.pointerId, x: e.offsetX, y: e.offsetY, dx: 0, dy: 0 }; try { ov.setPointerCapture(e.pointerId); } catch { /* syntetisk */ } });
-  ov.addEventListener('pointermove', (e) => { if (!joy || e.pointerId !== joy.id) return; joy.dx = e.offsetX - joy.x; joy.dy = e.offsetY - joy.y; });
+  // två fingrar: dra upp = se längre fram, ner = mer uppifrån
+  const pts = new Map();
+  ov.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, e.offsetY); if (pts.size === 2) { joy = null; pinch = { y: [...pts.values()].reduce((a, b) => a + b) / 2, k: camK }; } }, true);
+  ov.addEventListener('pointermove', (e) => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e.offsetY); if (pinch && pts.size === 2) { const y = [...pts.values()].reduce((a, b) => a + b) / 2; setCam(pinch.k + (pinch.y - y) / 250); } }, true);
+  const drop = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; };
+  ov.addEventListener('pointerup', drop, true); ov.addEventListener('pointercancel', drop, true);
+  ov.addEventListener('wheel', (e) => { e.preventDefault(); setCam(camK - Math.sign(e.deltaY) / 9); }, { passive: false });
+  ov.addEventListener('pointerdown', (e) => { if (phase !== 'play' || joy || pinch) return; api.unlock(); joy = { id: e.pointerId, x: e.offsetX, y: e.offsetY, dx: 0, dy: 0 }; try { ov.setPointerCapture(e.pointerId); } catch { /* syntetisk */ } });
+  ov.addEventListener('pointermove', (e) => { if (!joy || pinch || e.pointerId !== joy.id) return; joy.dx = e.offsetX - joy.x; joy.dy = e.offsetY - joy.y; });
   const lift = (e) => { if (joy && e.pointerId === joy.id) joy = null; };
   ov.addEventListener('pointerup', lift); ov.addEventListener('pointercancel', lift);
   const kd = (e) => {
@@ -252,7 +278,7 @@ function start(api) {
       stepView(v, s, dt);
       if (msgT > 0 && (msgT -= dt) <= 0) msg.classList.remove('show');
       const m = s.mech[0], at = m.dead > 0 ? G.HQ[0] : m;
-      follow(v, at.x, at.z, dt);
+      follow(v, at.x, at.z, dt, camK);
     },
     draw(w, h, t, px) {
       const vp = drawWorld(v, s, Math.max(1, Math.round(w * px)), Math.max(1, Math.round(h * px)), t);

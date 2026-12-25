@@ -38,14 +38,15 @@ export class Mesh {
   constructor() { this.d = []; this.o = [0, 0, 0]; this.r = 0; }
   at(x = 0, y = 0, z = 0, ry = 0) { this.o = [x, y, z]; this.r = ry; return this; }
   p([x, y, z]) { const c = Math.cos(this.r), s = Math.sin(this.r); return [x * c + z * s + this.o[0], y + this.o[1], -x * s + z * c + this.o[2]]; }
-  tri(a, b, c, col) {
-    a = this.p(a); b = this.p(b); c = this.p(c); col = hex(col);
+  tri(a, b, c, col, cb = col, cc = col) {
+    a = this.p(a); b = this.p(b); c = this.p(c); col = hex(col); cb = hex(cb); cc = hex(cc);
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
-    for (const v of [a, b, c]) this.d.push(v[0], v[1], v[2], nx, ny, nz, col[0], col[1], col[2]);
+    [[a, col], [b, cb], [c, cc]].forEach(([v, k]) => this.d.push(v[0], v[1], v[2], nx, ny, nz, k[0], k[1], k[2]));
     return this;
   }
-  quad(a, b, c, d, col) { return this.tri(a, b, c, col).tri(a, c, d, col); }
+  // Fyrhörning; c2 = färg för c och d (övergång från a–b till c–d, t.ex. himlen).
+  quad(a, b, c, d, col, c2 = col) { return this.tri(a, b, c, col, col, c2).tri(a, c, d, col, c2, c2); }
   // Låda med mitten av botten i (x, y, z). top = annan färg ovanpå. taper < 1 gör toppen smalare.
   box(x, y, z, w, h, d, col, top = col, taper = 1) {
     const a = w / 2, b = d / 2, ta = a * taper, tb = b * taper, Y = y + h;
@@ -115,7 +116,7 @@ export function createRenderer(canvas) {
   gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CCW);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   const sun = [0.45, 0.8, 0.4], sl = Math.hypot(...sun); gl.uniform3f(U.uSun, sun[0] / sl, sun[1] / sl, sun[2] / sl);
-  let vp = null, bound = null;
+  let vp = null, bound = null, fogNow = [30, 70];
   const R = {
     gl, canvas,
     upload(mesh) {
@@ -126,12 +127,12 @@ export function createRenderer(canvas) {
     frame(w, h, cam, fogC = [0.1, 0.09, 0.2], fog = [30, 70]) {
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       gl.viewport(0, 0, w, h); gl.clearColor(fogC[0], fogC[1], fogC[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      vp = mul(perspective(cam.fov || 0.9, w / h, 3, 160), lookAt(cam.eye, cam.tgt));
+      vp = mul(perspective(cam.fov || 0.9, w / h, 2, 260), lookAt(cam.eye, cam.tgt));
       gl.uniformMatrix4fv(U.uVP, false, vp); gl.uniform2f(U.uSnap, w / 2, h / 2); gl.uniform3f(U.uEye, ...cam.eye);
-      gl.uniform2f(U.uFog, fog[0], fog[1]); gl.uniform3f(U.uFogC, ...fogC);
+      fogNow = fog; gl.uniform2f(U.uFog, fog[0], fog[1]); gl.uniform3f(U.uFogC, ...fogC);
       return vp;
     },
-    // Rita en uppladdad modell. o: {tint: [r,g,b,a], unlit, alpha}
+    // Rita en uppladdad modell. o: {tint: [r,g,b,a], unlit, alpha, add (ljus som lyser upp), nofog (himlen)}
     draw(m, M, o = {}) {
       if (bound !== m.buf) {
         gl.bindBuffer(gl.ARRAY_BUFFER, m.buf); bound = m.buf;
@@ -141,9 +142,11 @@ export function createRenderer(canvas) {
       const t = o.tint || [0, 0, 0, 0]; gl.uniform4f(U.uTint, t[0], t[1], t[2], t[3]);
       gl.uniform1f(U.uUnlit, o.unlit ? 1 : 0);
       const a = o.alpha == null ? 1 : o.alpha; gl.uniform1f(U.uA, a);
-      if (a < 1) { gl.enable(gl.BLEND); gl.depthMask(false); }
+      if (a < 1 || o.add) { gl.enable(gl.BLEND); gl.depthMask(false); if (o.add) gl.blendFunc(gl.SRC_ALPHA, gl.ONE); }
+      if (o.nofog) gl.uniform2f(U.uFog, 1e5, 2e5);
       gl.drawArrays(gl.TRIANGLES, 0, m.n);
-      if (a < 1) { gl.disable(gl.BLEND); gl.depthMask(true); }
+      if (o.nofog) gl.uniform2f(U.uFog, fogNow[0], fogNow[1]);
+      if (a < 1 || o.add) { gl.disable(gl.BLEND); gl.depthMask(true); if (o.add) gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); }
     },
   };
   return R;

@@ -52,6 +52,9 @@ T.test('Stålfront: genomgång, start, köp, paus med Bakåt, avsluta', async ()
   const s = self.GI.game.state, n0 = s.ents.length; s.credits[0] = 100;
   await click('.sf-buy[data-k=hover]'); T.eq(s.ents.length, n0 + 1, 'svävare köpt');
   await click('.sf-morph'); T.eq(s.mech[0].mode, 'hover');
+  const c0 = JSON.parse(localStorage.getItem('gi.data')).opt.stalfront.cam ?? 4;
+  await click('.sf-cam [data-sf=camup]'); T.eq(JSON.parse(localStorage.getItem('gi.data')).opt.stalfront.cam, Math.min(9, c0 + 1), 'kameran lägre');
+  await click('.sf-cam [data-sf=camdown]'); await click('.sf-cam [data-sf=camdown]'); T.eq(JSON.parse(localStorage.getItem('gi.data')).opt.stalfront.cam, Math.max(0, c0 - 1), 'kameran högre');
   const t0 = s.t; await T.wait(400); T.ok(s.t > t0, 'tiden går');
   history.back(); await T.until(() => q('#sheet').open, 'paus');
   const t1 = s.t; await T.wait(300); T.eq(s.t, t1, 'pausat');
