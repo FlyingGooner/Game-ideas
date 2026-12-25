@@ -62,7 +62,7 @@ function api(g) {
     sfx: (name, v) => { if (S.d.settings.sound && SFX[name]) SFX[name](v); },
     // ljud som pågår (turbin) och musiken: anropas varje bild medan de ska höras, tystnar själva annars
     loop: (name, level, pitch) => { if (S.d.settings.sound) loop(name, level, pitch); },
-    music: () => { if (S.d.settings.sound && S.d.settings.music) music(); },
+    music: (style) => { if (S.d.settings.sound && S.d.settings.music) music(true, style); },
     unlock, tr: (x) => (self.I18N && self.I18N.tr ? self.I18N.tr(x) : x),
     pause: () => { if (!S.sheet) { saveNow(); S.sheet = { kind: 'pause' }; render(); } },
     exit: () => { if (S.game) { S.sheet = null; S.sheet2 = null; S.game = null; render(); } },

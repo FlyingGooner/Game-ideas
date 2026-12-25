@@ -25,6 +25,12 @@
 - Styrkänslighet: reglaget före matchen (1–10). Högre svänger snabbare.
 - Matchen sparas hela tiden. Stänger du appen fortsätter den där du var nästa gång (pausad). ❚❚ eller Bakåt pausar. Avslutar du räknas matchen inte.
 
+## Blixtbana
+- Racing i hög fart genom neonstäder, tre varv mot fem datorförare. Farkosten gasar själv.
+- Styrning (välj i panelen före loppet): **Knappar** – ◀ ▶ på ena sidan och BOOST på den andra. **En hand** – allt i ett hörn, tummen kan glida mellan knapparna. **Halvorna** – håll på vänster eller höger halva av skärmen, båda samtidigt = boost. **Vänd sidorna** byter sida.
+- Boost kostar energi. Väggar och krockar tar energi. Det gröna laddfältet längs vänsterkanten laddar, gula pilar ger gratis boost. Tar energin slut är du ute.
+- Tre banor: Neonringen, Glasravinen och Motorvägsknuten. Bästa varvet sparas per bana. Datorförarna blir bättre ju fler lopp du vinner.
+
 ## Inställningar
 - Grafik: Konsolgeneration 5:e (32-bit: kantiga pixlar, darrande hörn), 6:e (128-bit, förval: ljus och skuggor per pixel från bränder, eld och lampor, glans på metall och våt asfalt, mjuka texturer, glöd) , 7:e (HD: som 6:e i telefonens fulla upplösning) eller 8:e (WebGL 2: skuggor från ljuset, fysikaliska material och skuggning i hörn; finns bara om webbläsaren har WebGL 2). Visa bilder/s visar en mätare längst ner (bilder/s, ms per bild, generation, upplösning). Kör benchmark spelar samma demomatch i 12 s per generation, så fort telefonen hinner, och visar snitt och sämsta 1 % under Grafik. Skärmen sätter taket (ofta 60 eller 120). Bilder/s 30 (sparar batteri), 60 eller Obegränsad. Upplösning Låg (retro, som förr), Mellan eller Hög (skarpast, drar mest batteri). Scanlines ger ränder som på en gammal tv (bara i 5:e och 6:e generationen).
 - Ljud, Musik i spelen, Intro vid start och Språk (svenska eller engelska).

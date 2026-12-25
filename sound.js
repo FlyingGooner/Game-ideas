@@ -138,17 +138,41 @@ function musicStep(i, T) {
   // vindsvep (brus som öppnar sig) inför var åttonde takt
   if (k === 8 && Math.floor(i / 16) % 8 === 7) { const a = ac, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(), tt = Math.max(T, a.currentTime); s.buffer = noise; s.loop = true; f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(300, tt); f.frequency.exponentialRampToValueAtTime(3000, tt + STEP * 8); g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(0.06, tt + STEP * 7); g.gain.exponentialRampToValueAtTime(0.0001, tt + STEP * 8.5); s.connect(f).connect(g).connect(W); s.start(tt); s.stop(tt + STEP * 9); }
 }
-export function music(on = true) {
+// Racingmusik (Blixtbana): mörk, snabb synth i a-moll, 132 slag/min – bastrumma på varje slag, virvel på två och fyra,
+// sextondelsbas som går upp och ner, en kall arpeggio och en egen melodi. Fyra takter per varv: Am, F, C, G.
+const RSTEP = 60 / 132 / 4, RROOT = [0, -4, 3, -2], RARP = [[0, 3, 7, 12], [-4, 0, 3, 8], [3, 7, 10, 15], [-2, 2, 5, 10]];
+const RMEL = [[0, 0, 12, 6], [0, 6, 15, 4], [0, 10, 14, 6], [1, 0, 12, 8], [1, 8, 10, 8], [2, 0, 15, 6], [2, 6, 19, 4], [2, 10, 17, 6], [3, 0, 14, 12], [3, 12, 12, 4]];
+function raceStep(i, T) {
+  const t = Math.max(0, T - ac.currentTime), bar = Math.floor(i / 16) % 4, k = i % 16, round = Math.floor(i / 64), B = musicBus, W = verbM;
+  if (k % 4 === 0) { tone(150, 0.18, 0.5, 'sine', t, 42, B); hiss(0.02, 0.1, 1200, 1, t, 'lowpass', B); }   // bastrumma
+  if (k === 4 || k === 12) { hiss(0.16, 0.16, 2200, 0.8, t, 'bandpass', W); tone(190, 0.08, 0.08, 'triangle', t, 120, B); }   // virvel
+  if (k % 2 === 1) hiss(0.025, k % 4 === 3 ? 0.05 : 0.025, 8000, 3, t, 'highpass', B);   // hihat
+  if (k % 4 !== 0 || round > 0) {   // sextondelsbas (oktavhopp)
+    const a = ac, o = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain(), tt = Math.max(T, a.currentTime);
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(hz(RROOT[bar] + (k % 4 === 2 ? 12 : 0)), tt);
+    f.type = 'lowpass'; f.Q.value = 8; f.frequency.setValueAtTime(400 + 500 * (0.5 + 0.5 * Math.sin(i / 24)), tt); f.frequency.exponentialRampToValueAtTime(90, tt + RSTEP * 0.9);
+    g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(0.2, tt + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, tt + RSTEP * 0.95);
+    o.connect(f).connect(g).connect(B); o.start(tt); o.stop(tt + RSTEP);
+  }
+  if (round > 0 && k % 2 === 0) synth(hz(RARP[bar][(k / 2) % 4] + 36), RSTEP * 1.6, 0.018, t, 2600, 0.005, W, 0.003);   // arpeggio
+  if (k === 0) RARP[bar].slice(0, 3).forEach((n) => synth(hz(n + 24), RSTEP * 16 + 0.2, 0.014, t, 1200, 0.6, W));   // matta
+  if (round > 1 && round % 4 !== 0) for (const [b, st, n, len] of RMEL) if (b === bar && st === k) synth(hz(n + 24), RSTEP * len, 0.04, t, 2400, 0.03, W, 0.005, 0.01);
+}
+// music(true, 'race') = racingmusiken, annars marschen. Byter man stil börjar den nya från början.
+export function music(on = true, style = 'march') {
   const a = ctx(); if (!a) return;
   if (!on) { M.last = 0; return; }
   M.last = performance.now();
-  if (M.on) return;
+  if (M.on && M.style === style) return;
+  if (M.on) { clearInterval(M.timer); M.on = false; }
+  M.style = style;
+  const fn = style === 'race' ? raceStep : musicStep, len = style === 'race' ? RSTEP : STEP;
   M.on = true; M.next = a.currentTime + 0.1; M.step = 0; musicBus.gain.setTargetAtTime(0.2, a.currentTime, 0.05);
   M.timer = setInterval(() => {
     if (performance.now() - M.last > 300) {   // ingen har bett om musik på en stund: tona ut och sluta
       musicBus.gain.setTargetAtTime(0, a.currentTime, 0.1); clearInterval(M.timer); M.on = false; return;
     }
-    while (M.next < a.currentTime + 0.2) { musicStep(M.step++, M.next); M.next += STEP; }
+    while (M.next < a.currentTime + 0.2) { fn(M.step++, M.next); M.next += len; }
   }, 50);
 }
 // servo: kort ylande motor (robotens leder), hydraulik: fräsande tryckluft
@@ -186,5 +210,12 @@ export const SFX = {
   voiceFoe: (n = 6) => voice(Math.max(3, Math.min(14, n)), 78),
   voiceHq: (n = 4) => voice(Math.max(2, Math.min(10, n)), 140),
   radio: () => { hiss(0.14, 0.05, 2600, 4); for (let i = 0; i < 4; i++) tone(500 + Math.random() * 400, 0.05, 0.02, 'square', 0.1 + i * 0.06); hiss(0.1, 0.04, 2200, 4, 0.38); },
+  boost: () => { hiss(0.9, 0.2, 900, 0.8, 0, 'bandpass', verbF); tone(220, 0.8, 0.08, 'sawtooth', 0, 880); tone(110, 0.6, 0.1, 'square', 0, 330); },
+  pad: () => { tone(660, 0.25, 0.05, 'square', 0, 1320); tone(990, 0.2, 0.04, 'triangle', 0.05, 1980); },
+  scrape: (v = 1) => { hiss(0.3, 0.16 * v, 3200, 2, 0, 'bandpass'); tone(90, 0.2, 0.08 * v, 'sawtooth', 0, 60); },
+  bump: () => { tone(80, 0.15, 0.12, 'square', 0, 50); hiss(0.1, 0.1, 1500, 1); },
+  beep: () => tone(880, 0.15, 0.06, 'square'),
+  go: () => { tone(1320, 0.4, 0.07, 'square'); tone(660, 0.4, 0.05, 'square'); },
+  lap: () => [880, 1175].forEach((f, i) => tone(f, 0.15, 0.05, 'square', i * 0.09)),
   flame: () => { hiss(1.8, 0.15, 600, 0.6, 0, 'lowpass', verbF); tone(48, 1.4, 0.06, 'sawtooth', 0, 40); },
 };

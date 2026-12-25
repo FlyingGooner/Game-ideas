@@ -25,6 +25,12 @@
 - Steering sensitivity: the slider before the match (1–10). Higher turns faster.
 - The match is saved all the time. If you close the app it continues where you were next time (paused). ❚❚ or Back pauses. If you quit, the match does not count.
 
+## Blixtbana
+- High-speed racing through neon cities, three laps against five computer drivers. The craft accelerates by itself.
+- Controls (choose in the panel before the race): **Buttons** – ◀ ▶ on one side and BOOST on the other. **One hand** – everything in one corner, your thumb can slide between the buttons. **Halves** – hold the left or right half of the screen, both at once = boost. **Flip sides** swaps them.
+- Boost costs energy. Walls and crashes drain energy. The green charging strip along the left edge recharges, yellow arrows give a free boost. If your energy runs out, you are out.
+- Three tracks: Neon Ring, Glass Ravine and Freeway Knot. Your best lap is saved per track. The computer drivers get better the more races you win.
+
 ## Settings
 - Graphics: Console generation 5th (32-bit: chunky pixels, wobbly vertices), 6th (128-bit, default: per-pixel lighting and shadows from fires, flames and lamps, gloss on metal and wet asphalt, smooth textures, glow) , 7th (HD: like 6th at the phone's full resolution) or 8th (WebGL 2: cast shadows, physically based materials and ambient occlusion in corners; only if the browser has WebGL 2). Show frames/s shows a meter at the bottom (frames/s, ms per frame, generation, resolution). Run benchmark plays the same demo match for 12 s per generation, as fast as the phone can go, and shows the average and worst 1 % under Graphics. The screen sets the ceiling (often 60 or 120). Frames/s 30 (saves battery), 60 or Unlimited. Resolution Low (retro, like the old days), Medium or High (sharpest, uses the most battery). Scanlines add stripes like an old TV (5th and 6th generation only).
 - Sound, Music in the games, Intro at start and Language (Swedish or English).

@@ -306,6 +306,8 @@ export function hasWebGL2() {
   return gl2Cache;
 }
 export function ortho(l, r, b, t, n, f) { return new Float32Array([2 / (r - l), 0, 0, 0, 0, 2 / (t - b), 0, 0, 0, 0, -2 / (f - n), 0, -(r + l) / (r - l), -(t + b) / (t - b), -(f + n) / (f - n), 1]); }
+// En ritare per canvas, delad mellan spelen (WebGL-tillståndet – aktivt program m.m. – får inte delas av två ritare).
+export function renderer(canvas) { if (!canvas.__R) canvas.__R = createRenderer(canvas) || false; return canvas.__R; }
 export function createRenderer(canvas) {
   const opts = { antialias: false, alpha: false, depth: true, preserveDrawingBuffer: true, powerPreference: 'low-power' };
   let gl = null; try { gl = canvas.getContext('webgl2', opts); } catch { gl = null; }   // WebGL 2 om det finns (gen 8), annars WebGL 1

@@ -1,6 +1,6 @@
 // games/stalfront/index.js – Stålfront: eget strategispel i stående läge. Ta utposter med din robot, köp enheter och
 // förstör fiendens högkvarter. Simuleringen finns i sim.js, modellerna i models.js, 3D-motorn i games/engine.js.
-import { createRenderer, model, toScreen, SPR, gfx } from '../engine.js';
+import { renderer, model, toScreen, SPR, gfx } from '../engine.js';
 import * as G from './sim.js';
 import { buildModels, buildCity, TEAM, HORIZON } from './models.js';
 import { el, rotated } from '../../ui.js';
@@ -48,7 +48,7 @@ function wIcon(id, size = 36) {
 let R = null, M = null;
 const CITY = [];   // kartans stad byggs första gången kartan visas och sparas
 function ensure(canvas) {
-  if (R === null) { try { R = createRenderer(canvas) || false; } catch { R = false; } if (R) M = buildModels(R); }
+  if (R === null) { try { R = renderer(canvas); } catch { R = false; } if (R) M = buildModels(R); }
   return R;
 }
 // Välj matchens karta (sim.js delar kartdata mellan demon och spelet) och dess stad.

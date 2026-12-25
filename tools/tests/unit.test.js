@@ -3,6 +3,7 @@ import { validate, defaults, addResult, exportText, importText } from '../../sto
 import * as G from '../../games/stalfront/sim.js';
 import { Mesh, model, toScreen, mul, perspective, lookAt, makeAtlas, TEX, SPR, spriteMesh } from '../../games/engine.js';
 import { GAMES, SLOTS, slots } from '../../games/index.js';
+import * as BX from '../../games/blixtbana/track.js';
 import { VERTS, EDGES } from '../../render.js';
 
 T.test('store: trasigt eller okänt blir standardvärden', () => {
@@ -25,6 +26,7 @@ T.test('ikosaedern: 12 hörn och 30 kanter', () => { T.eq(VERTS.length, 12); T.e
 T.test('store: rekord och val per spel städas', () => {
   const d = validate({ rec: { stalfront: { wins: 2.4, losses: -1, best: 'x' }, 'BAD id': { wins: 9 } }, opt: { stalfront: { diff: 7, evil: 'x' } } });
   T.eq(d.rec, { stalfront: { wins: 2, losses: 0, best: 0 } }); T.eq(d.opt.stalfront.diff, 7); T.eq(d.opt.stalfront.evil, 0);
+  T.eq(validate({ opt: { blixtbana: { best0: 6543, x: 5e9 } } }).opt.blixtbana, { best0: 6543, x: 1e6 });   // bästa varv i hundradelar (sedan 0.3.13)
   addResult(d, 'stalfront', { win: true, time: 400 }); addResult(d, 'stalfront', { win: true, time: 300 }); addResult(d, 'stalfront', { win: false, time: 100 });
   T.eq(d.rec.stalfront, { wins: 4, losses: 1, best: 300 });
   const r = importText(exportText(d, '2026-12-25')); T.eq(r.data.rec, d.rec); T.ok(importText('{"app":"x"}').error);
@@ -186,4 +188,43 @@ T.test('Stålfront: spelaren styr som en stridsvagn (svänga, fram, bak)', () =>
   T.ok(m.z < z1 - 1.5, 'kör framåt (mot fienden)');
   m.vx = 0; m.vz = 0; const z2 = m.z; G.step(s, 0.5, { turn: 0, thrust: -1 });
   T.ok(m.z > z2 + 0.8 && m.z - z2 < z1 - z2 + 0.01 + 3, 'backar');
+});
+
+/* ---------- Blixtbana ---------- */
+T.test('Blixtbana: banorna är slutna, breda nog och korsar sig bara på olika höjd', () => {
+  for (const tr of BX.TRACKS) {
+    const T2 = BX.build(tr); let km = 0, ymin = 1e9; for (const k of T2.K) km = Math.max(km, Math.abs(k)); for (const y of T2.Y) ymin = Math.min(ymin, y);
+    T.ok(T2.L > 1000 && T2.L < 2000, tr.id + ' längd ' + T2.L.toFixed(0)); T.ok(1 / km > 35, tr.id + ' snävaste kurvan ' + (1 / km).toFixed(0) + ' m'); T.ok(ymin >= 0, tr.id + ' ovan mark');
+    const a = BX.at(T2, 0), b = BX.at(T2, T2.L - 0.01); T.ok(Math.hypot(a.x - b.x, a.z - b.z) < 3, tr.id + ' sluten');
+    for (let i = 0; i < T2.n; i += 3) for (let j = i + 40; j < T2.n; j += 3) { if (T2.n - (j - i) < 40) continue; const d = Math.hypot(T2.X[i] - T2.X[j], T2.Z[i] - T2.Z[j]); if (d < 2 * BX.CONFIG.hw + 6) T.ok(Math.abs(T2.Y[i] - T2.Y[j]) > 8, tr.id + ' korsar sig på samma höjd'); }
+    for (const [f, d] of tr.pads) T.ok(f >= 0 && f < 1 && Math.abs(d) < BX.CONFIG.hw - 1, tr.id + ' boostplatta på banan');
+  }
+});
+T.test('Blixtbana: datorn kör klart på alla banor utan att alla tappar energin', () => {
+  for (let ti = 0; ti < BX.TRACKS.length; ti++) for (const seed of [3, 7]) {
+    const r = BX.create({ track: ti, seed, level: 3, ai: [true] });
+    while (r.t < 400 && r.finished + r.cars.filter((c) => c.out).length < BX.CONFIG.cars) { r.events.length = 0; BX.step(r, 1 / 30); }
+    T.ok(r.finished >= 4, `bana ${ti} frö ${seed}: ${r.finished} i mål`);
+    const times = r.cars.filter((c) => c.done).map((c) => c.time); T.ok(Math.min(...times) > 40 && Math.max(...times) < 120, 'rimliga tider ' + times.map((x) => x.toFixed(0)).join(' '));
+  }
+});
+T.test('Blixtbana: styrning, vägg, boost och laddfält', () => {
+  const r = BX.create({ track: 0, seed: 5 }), me = r.cars[0];
+  for (let i = 0; i < 80; i++) BX.step(r, 1 / 30);   // nedräkningen (3 s)
+  T.eq(me.v, 0, 'står still under nedräkningen');
+  for (let i = 0; i < 60; i++) BX.step(r, 1 / 30);
+  T.ok(me.v > 15, 'gasar själv');
+  const d0 = me.d; r.input.steer = 1; for (let i = 0; i < 20; i++) BX.step(r, 1 / 30); T.ok(me.d > d0 + 0.5, 'svänger åt höger');
+  r.input.steer = 1; const e0 = me.energy; me.vd = 20; for (let i = 0; i < 30; i++) BX.step(r, 1 / 30); T.ok(me.energy < e0, 'väggen tar energi'); T.ok(me.d <= BX.CONFIG.hw, 'stannar innanför väggen');
+  r.input.steer = 0; me.cd = 0; const e1 = me.energy; r.input.boost = true; BX.step(r, 1 / 30); T.ok(me.boostT > 0 && me.energy < e1, 'boost kostar energi');
+  const T2 = BX.trackOf(r); me.s = T2.tr.pit[0] * T2.L + 2; me.d = -BX.CONFIG.hw + 1.2; me.vd = 0; me.energy = 50; me.boostT = 0; for (let i = 0; i < 6; i++) BX.step(r, 1 / 30);
+  T.ok(me.energy > 50, 'laddfältet laddar');
+  me.energy = 0.5; me.d = BX.CONFIG.hw; me.vd = 30; for (let i = 0; i < 5; i++) BX.step(r, 1 / 30); T.ok(me.out, 'utan energi är man ute');
+});
+T.test('Blixtbana: loppet sparas och läses, trasigt blir null', () => {
+  const r = BX.create({ track: 2, seed: 9 }); for (let i = 0; i < 300; i++) BX.step(r, 1 / 30);
+  const o = JSON.parse(JSON.stringify(BX.snapshot(r))), r2 = BX.restore(o);
+  T.eq(r2.track, 2); T.eq(r2.cars[0].s, r.cars[0].s); T.eq(Math.round(r2.t * 10), Math.round(r.t * 10));
+  T.eq(BX.restore({ cars: [] }), null); T.eq(BX.restore(null), null);
+  o.cars[0].energy = 1e9; o.cars[0].s = 'x'; const r3 = BX.restore(o); T.eq(r3.cars[0].energy, 100); T.ok(typeof r3.cars[0].s === 'number');
 });

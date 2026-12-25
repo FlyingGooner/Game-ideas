@@ -99,3 +99,21 @@ T.test('Stålfront: vinst sparas som rekord', async () => {
   T.eq(JSON.parse(localStorage.getItem('gi.data')).rec.stalfront.wins, 1);
   await click('.sf-panel [data-sf=quit]', 300); await T.until(() => self.GI.S.phase === 'menu', 'menyn');
 });
+T.test('Blixtbana: start, knappar, vänd sidorna, mål och rekord', async () => {
+  await click('#slots [data-i="1"]'); await click('#slots [data-i="1"]', 400);
+  T.eq(self.GI.S.phase, 'game'); T.ok(q('.bl-panel') && !q('.bl-panel').hidden, 'panelen'); T.eq(self.GI.game.phase, 'brief');
+  await click('.bl-panel [data-bl=ctl][data-v="0"]'); T.ok(q('.bl-pad.steer').classList.contains('left'), '◀ ▶ till vänster');
+  await click('.bl-panel [data-bl=flip]'); T.ok(q('.bl-pad.steer').classList.contains('right') && q('.bl-pad.boostk').classList.contains('left'), 'vända sidor');
+  T.eq(JSON.parse(localStorage.getItem('gi.data')).opt.blixtbana.flip, 1, 'sparat');
+  await click('.bl-panel [data-bl=go]'); T.eq(self.GI.game.phase, 'race'); T.ok(q('.bl-panel').hidden, 'panelen borta');
+  await T.until(() => self.GI.game.race.t > 3.3, 'nedräkningen', 6000);
+  const r = self.GI.game.race, me = r.cars[0]; T.ok(me.v > 1, 'gasar själv');
+  const key = q('.bl-key.r'), b = key.getBoundingClientRect(), ev = (el, t, id) => { const bb = el.getBoundingClientRect(); el.closest('.bl-pad').dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: id, clientX: bb.left + bb.width / 2, clientY: bb.top + bb.height / 2 })); };
+  void b; ev(key, 'pointerdown', 11); T.eq(r.input.steer, 1, 'höger'); ev(key, 'pointerup', 11); T.eq(r.input.steer, 0, 'släppt');
+  me.cd = 0; me.energy = 80; ev(q('.bl-key.b'), 'pointerdown', 12); await T.wait(80); T.ok(me.boostT > 0, 'boost'); ev(q('.bl-key.b'), 'pointerup', 12);
+  const L = (() => { let x = 0; for (const c of r.cars) x = Math.max(x, c.s); return x; })(); void L;
+  me.lap = 2; me.s = 1150; me.ai = true;
+  await T.until(() => self.GI.game.phase === 'end', 'resultatet', 12000);
+  T.ok(JSON.parse(localStorage.getItem('gi.data')).rec.blixtbana, 'rekordet sparat');
+  await click('.bl-panel [data-bl=menu]', 300); await T.until(() => self.GI.S.phase === 'menu', 'menyn');
+});

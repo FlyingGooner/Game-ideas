@@ -23,7 +23,7 @@ export function validate(o) {
   // rekord per spel: vinster, förluster, snabbaste seger (s, 0 = ingen)
   d.rec = perGame(o.rec, (r) => ({ wins: int(r.wins, 0, 1e6, 0), losses: int(r.losses, 0, 1e6, 0), best: int(r.best, 0, 1e6, 0) }));
   // spelens egna val (t.ex. svårighet): små heltal
-  d.opt = perGame(o.opt, (r) => { const x = {}; for (const k of Object.keys(r).slice(0, 10)) if (ID.test(k)) x[k] = int(r[k], 0, 9, 0); return x; });
+  d.opt = perGame(o.opt, (r) => { const x = {}; for (const k of Object.keys(r).slice(0, 10)) if (ID.test(k)) x[k] = int(r[k], 0, 1e6, 0); return x; });   // heltal 0–1 000 000 (sedan 0.3.13; Blixtbana sparar bästa varv i hundradelar)
   return d;
 }
 export function load() { try { return validate(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch { return defaults(); } }

@@ -51,6 +51,15 @@ Eget action-strategispel (användarens spec "Precinct Assault-inspirerat"): du s
 - **Polering (0.3.5):** trottoarer med kantsten längs vägarna, vattenpölar, regn runt kameran (tunna streck som läggs på som ljus), högre hus med indragen överdel och takskyltar, större stadssiluett och himmel, dimman längre bort, låga hus närmast vägarna (skymmer inte kameran). Kameran vågrätt lite längre bak (×0,82) med bredare synfält. HUD:en mindre och mer genomskinlig. Datorns gående robot pendlade vid basen (vägvalet) – rättat, så demon och balansen stämmer.
 - Demo i menyn: datorn mot datorn (gående robot mot farkosten). Paus: ❚❚, Bakåt eller när appen göms. Slut: Seger/Förlust med tid, torn, köpta enheter, förstörda fiender och en replik; rekord i `rec.stalfront`.
 
+## Blixtbana (andra spelet, 0.3.13, användarens idé)
+Eget racingspel i hög fart med svävare (inspirerat av genren, inga namn, banor eller figurer från andra spel), cyberpunkstil: banorna går genom futuristiska städer.
+- **Loppet** (`games/blixtbana/track.js`, ren simulering): räknas i banans koordinater (s längs banan, d i sidled). 6 farkoster, 3 varv, nedräkning 3 s, spelaren startar sist. Farkosten gasar själv (toppfart 62 m/s, visas ×1,6 som km/h). Styrning −1…1 ger sidoacceleration; i kurvor trycker farten utåt (v²·kurvatur). Väggar studsar, sänker farten och tar energi; krockar mellan farkoster puttar och tar lite energi. Boost: +45 % i 1,5 s, kostar 12 energi. Boostplattor (gula pilar) ger gratis boost; laddfältet (grönt, längs vänsterkanten vid ett ställe per varv) laddar. Energi 0 = ute. Datorförarna kör en ideallinje (innerkurva), väjer för den framför, boostar på raksträckor och har ett litet gummiband (högst ±5 %); deras nivå 0–5 = vinster − förluster.
+- **Banor**: tre slutna kurvor ~1300–1400 m, kurvradie ≥ 44 m: Neonringen (centrum, bred), Glasravinen (backar, snäva kurvor), Motorvägsknuten (en åtta, korsar sig själv på en bro 12 m högre).
+- **Grafik** (`index.js`): väg med neonkanter, energiväggar, pelare, startlinje, skyskrapor tätt längs banan med neonband, skyltar och hologram, flygande trafik, regn, himmel med megatorn. Tre färgteman (lila, blågrön, rökorange). Jagkamera bakom farkosten, synfältet vidgas med farten och i boost, fartlinjer. Alla grafikgenerationer gäller (punktljus från munstycken och plattor).
+- **Styrning** (vågrätt): Knappar (◀ ▶ på ena sidan, BOOST på andra, förval), En hand (allt i ett hörn, tummen glider mellan knapparna) eller Halvorna (håll på skärmens halvor, båda = boost); Vänd sidorna. Tangentbord: ←/→ (A/D), mellanslag/↑ = boost.
+- **Ljud**: egen racingmusik (132 slag/min, a-moll), turbin efter farten, boost, platta, skrap, krock, nedräkning, varv.
+- Vinst = första plats (rekordet: vinster, förluster, snabbaste seger). Bästa varv per bana i `opt` (hundradelar). Loppet sparas i `gi.match` och fortsätter efter omstart.
+
 ## Ett spel
 En ES-modul i `games/` som läggs till i `GAMES` (`games/index.js`), `ASSETS` i `sw.js` och här:
 - `id`, `name`, `genre`, `blurb`, `color` (fackets färg)
