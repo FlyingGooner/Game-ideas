@@ -44,15 +44,32 @@ T.test('motorn: texturatlas och sprites', () => {
   const m = new Mesh(); m.with(TEX.metal, () => m.box(0, 0, 0, 1, 1, 1, '#fff')); T.eq(m.d[9], TEX.metal); T.eq(m.mat, 0);
   T.eq(spriteMesh().count, 6);
 });
-T.test('Stålfront: vägnät, terräng och hus', () => {
-  for (let i = 0; i < G.NODES.length; i++) T.ok(G.route(0, i).len < Infinity, 'nod ' + i);
-  const blds = G.buildings(); T.ok(blds.length > 10, 'hus finns');
-  for (const L of G.LANES) for (let i = 0; i < L.length - 1; i++) {   // vägarna går aldrig genom vatten (broar) eller hus
-    const a = G.NODES[L[i]], b = G.NODES[L[i + 1]];
-    for (let k = 0; k <= 40; k++) { const x = a.x + (b.x - a.x) * k / 40, z = a.z + (b.z - a.z) * k / 40; T.ok(!G.inWater(x, z), 'vatten ' + x + ',' + z); T.ok(!blds.some((h) => Math.abs(h.x - x) < h.w / 2 + 0.8 && Math.abs(h.z - z) < h.d / 2 + 0.8), 'hus'); }
-  }
-  T.ok(G.inWater(0, 13.5) && G.inWater(0, -13.5) && !G.inWater(0, 25), 'floderna');
-  T.eq(G.heightAt(0, 0), G.PLAT.h); T.ok(G.heightAt(7, 0) > 0 && G.heightAt(7, 0) < G.PLAT.h, 'ramp'); T.eq(G.heightAt(0, 6), 0);
+T.test('Stålfront: alla kartor – vägnät, terräng, hus, symmetri och storlek', () => {
+  T.eq(G.MAPS.length, 5);
+  G.MAPS.forEach((M, mi) => {
+    G.useMap(mi); const tag = M.id + ': ';
+    for (let i = 0; i < G.NODES.length; i++) T.ok(G.route(0, i).len < Infinity, tag + 'nod ' + i);
+    const blds = G.buildings(); T.ok(blds.length >= 16, tag + 'hus finns (' + blds.length + ')');
+    const inB = (x, z, m) => blds.some((h) => Math.abs(h.x - x) < h.w / 2 + m && Math.abs(h.z - z) < h.d / 2 + m);
+    for (const [ia, ib] of G.ROADS) {   // vägarna: aldrig vatten eller hus, och höjden ändras jämnt (ramper, inga trappsteg)
+      const a = G.NODES[ia], b = G.NODES[ib]; let h0 = G.heightAt(a.x, a.z), ok = true;
+      for (let k = 0; k <= 80; k++) { const x = a.x + (b.x - a.x) * k / 80, z = a.z + (b.z - a.z) * k / 80, h = G.heightAt(x, z); if (G.inWater(x, z) || inB(x, z, 0.8) || Math.abs(h - h0) > 0.4) ok = false; h0 = h; }
+      T.ok(ok, tag + 'väg ' + ia + '–' + ib);
+    }
+    for (const p of [...G.STATIONS, ...G.HAZARDS, ...G.POSTS, ...G.HQ]) T.ok(!inB(p.x, p.z, 1) && !G.inWater(p.x, p.z) && Math.abs(p.x) < M.hw && Math.abs(p.z) < M.hh, tag + 'fritt vid ' + p.x + ',' + p.z);
+    for (const h of G.HAZARDS) T.ok(!G.nearRoad(h, G.CONFIG.vent.r + 1.8), tag + 'ventil inte på vägen');
+    // speglad: samma terräng och hus för båda lagen
+    const r = G.rng(mi + 1);
+    for (let k = 0; k < 300; k++) { const x = (r() - 0.5) * 2 * M.hw, z = (r() - 0.5) * 2 * M.hh; T.ok(G.heightAt(x, z) === G.heightAt(-x, -z) && G.inWater(x, z) === G.inWater(-x, -z), tag + 'symmetri ' + x.toFixed(1) + ',' + z.toFixed(1)); }
+    T.ok(blds.every((b) => blds.some((c) => Math.abs(c.x + b.x) < 1e-9 && Math.abs(c.z + b.z) < 1e-9)), tag + 'husen speglade');
+    // kompakt (kartspecen): svävaren tar sig mellan baser och torn på några sekunder
+    const hv = G.KINDS.mech.hover.spd, sec = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) / hv;
+    T.ok(Math.max(...G.POSTS.map((p) => sec(G.HQ[0], p))) < 5, tag + 'bas → torn under 5 s');
+    T.ok(sec(G.POSTS[0], G.POSTS[2]) < 4.5, tag + 'torn → torn under 4,5 s');
+  });
+  G.useMap(0);
+  T.ok(G.inWater(0, 9) && G.inWater(0, -9) && !G.inWater(0, 20), 'Centrum: floderna');
+  const P = G.PLATS[0]; T.eq(G.heightAt(0, 0), P.h); T.ok(G.heightAt(7, 0) > 0 && G.heightAt(7, 0) < P.h, 'ramp'); T.eq(G.heightAt(0, 6), 0);
 });
 T.test('Stålfront: köp kostar poäng och har tak per sort', () => {
   const s = G.create(); s.credits[0] = 999;
@@ -79,10 +96,11 @@ T.test('Stålfront: torn tas genom att stå bredvid, skjuts sönder och blir neu
 });
 T.test('Stålfront: gående tar rampen men inte floden, svävare tvärtom', () => {
   const run = (mode, x, z, ry, secs) => { const s = G.create({ ai: [false, false] }), m = s.mech[0]; s.blds = []; m.mode = mode; m.x = x; m.z = z; m.ry = ry; s.mech[1].x = 20; s.mech[1].z = -44; for (let i = 0; i < secs * 30; i++) G.step(s, 1 / 30, { turn: 0, thrust: 1 }); return m; };
-  const w = run('walk', 11, 0, -Math.PI / 2, 4); T.ok(w.x < 4 && Math.abs(w.y - G.PLAT.h) < 0.01, 'gående uppe på plattan: ' + w.x.toFixed(1));
-  const h = run('hover', 11, 0, -Math.PI / 2, 4); T.ok(h.x > G.PLAT.x + G.PLAT.ramp - 0.2, 'svävare stannar vid rampen: ' + h.x.toFixed(1));
-  const w2 = run('walk', 0, 20, Math.PI, 4); T.ok(w2.z > 15, 'gående stannar vid floden: ' + w2.z.toFixed(1));
-  const h2 = run('hover', 0, 20, Math.PI, 2); T.ok(h2.z < 11, 'svävare över floden: ' + h2.z.toFixed(1));
+  G.useMap(0); const P = G.PLATS[0];
+  const w = run('walk', 11, 0, -Math.PI / 2, 4); T.ok(w.x < 4 && Math.abs(w.y - P.h) < 0.01, 'gående uppe på plattan: ' + w.x.toFixed(1));
+  const h = run('hover', 11, 0, -Math.PI / 2, 4); T.ok(h.x > P.w + P.ramps[0].len - 0.2, 'svävare stannar vid rampen: ' + h.x.toFixed(1));
+  const w2 = run('walk', 0, 20, Math.PI, 4); T.ok(w2.z > 11, 'gående stannar vid floden: ' + w2.z.toFixed(1));
+  const h2 = run('hover', 0, 20, Math.PI, 2); T.ok(h2.z < 7, 'svävare över floden: ' + h2.z.toFixed(1));
 });
 T.test('Stålfront: drönare skjuter stridsvagnar men inte tvärtom; stridsvagn i fiendens bas vinner', () => {
   const s = G.create({ ai: [false, false] }); s.credits = [999, 999];
@@ -117,21 +135,33 @@ T.test('Stålfront: stationer lagar, fyller på och kommer tillbaka', () => {
   const am = s.pickups.find((p) => p.type === 'ammo'); s.ammo[0] = [0, 0]; m.x = am.x; m.z = am.z; G.step(s, 1 / 30, {});
   T.ok(s.ammo[0][0] > 0 && s.ammo[0][1] > 0, 'påfyllt');
 });
-T.test('Stålfront: datorn mot datorn tar slut inom 20 minuter', () => {
+T.test('Stålfront: datorn mot datorn tar slut inom 20 minuter på alla kartor', () => {
   const times = [];
-  for (const seed of [3, 7, 11]) {
-    const s = G.create({ ai: [true, true], seed });
+  for (let map = 0; map < G.MAPS.length; map++) for (const seed of [3, 7]) {
+    const s = G.create({ ai: [true, true], seed, map });
     while (s.winner < 0 && s.t < 1200) { G.step(s, 1 / 20); s.events.length = 0; }
-    T.ok(s.winner >= 0, 'någon vann efter ' + Math.round(s.t) + ' s (frö ' + seed + ')'); times.push(Math.round(s.t));
+    T.ok(s.winner >= 0, G.MAPS[map].id + ': någon vann efter ' + Math.round(s.t) + ' s (frö ' + seed + ')'); times.push(G.MAPS[map].id + ' ' + Math.round(s.t));
   }
   console.log('  matchlängd (s):', times.join(', '));
 });
+T.test('Stålfront: gasventilen skadar det som står på marken när den flammar', () => {
+  const s = G.create({ ai: [false, false], map: 2 }); s.credits[0] = 999; G.buy(s, 0, 'tank'); G.buy(s, 0, 'drone');
+  const h = G.HAZARDS[0], t = s.ents.find((e) => e.kind === 'tank'), d = s.ents.find((e) => e.kind === 'drone');
+  s.mech[0].x = 20; s.mech[0].z = 30; s.mech[1].x = -20; s.mech[1].z = -30;
+  const put = () => { t.x = h.x; t.z = h.z; t.wp = 0; t.stun = 9; d.x = h.x; d.z = h.z; };
+  while (G.ventOn(h, s.t)) { put(); G.step(s, 1 / 30, {}); }
+  t.hp = t.max; for (let i = 0; i < 30 && !G.ventOn(h, s.t); i++) { put(); G.step(s, 1 / 30, {}); }
+  if (!G.ventOn(h, s.t)) T.eq(t.hp, t.max, 'släckt: ingen skada');
+  while (!G.ventOn(h, s.t)) { put(); G.step(s, 1 / 30, {}); }
+  for (let i = 0; i < 15; i++) { put(); G.step(s, 1 / 30, {}); }
+  T.ok(t.hp < t.max, 'stridsvagnen bränns'); T.eq(d.hp, d.max, 'drönaren flyger över');
+});
 
 T.test('Stålfront: en sparad match fortsätter likadant; trasig data avvisas', () => {
-  const a = G.create({ ai: [false, true], seed: 5 }); a.credits[0] = 200; G.buy(a, 0, 'tank'); G.buy(a, 0, 'drone');
+  const a = G.create({ ai: [false, true], seed: 5, map: 3 }); a.credits[0] = 200; G.buy(a, 0, 'tank'); G.buy(a, 0, 'drone');
   for (let i = 0; i < 600; i++) { G.step(a, 1 / 20, { turn: 0.3, thrust: 0.5 }); a.events.length = 0; }
   const snap = JSON.parse(JSON.stringify(G.snapshot(a))), b = G.restore(snap);
-  T.ok(b, 'återställd');
+  T.ok(b, 'återställd'); T.eq(b.map, 3, 'samma karta');
   T.eq(b.ents.length, a.ents.length); T.eq(b.credits, a.credits); T.eq(b.posts.map((p) => p.owner), a.posts.map((p) => p.owner)); T.eq(b.lvl, a.lvl);
   for (let i = 0; i < 200; i++) { G.step(a, 1 / 20, { turn: 0.3, thrust: 0.5 }); G.step(b, 1 / 20, { turn: 0.3, thrust: 0.5 }); a.events.length = 0; b.events.length = 0; }
   T.eq(b.ents.map((e) => Math.round(e.x * 100)), a.ents.map((e) => Math.round(e.x * 100)), 'samma förlopp');

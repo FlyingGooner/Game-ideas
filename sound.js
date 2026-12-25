@@ -146,5 +146,6 @@ export const SFX = {
   voiceFoe: (n = 6) => voice(Math.max(3, Math.min(14, n)), 92),
   voiceHq: (n = 4) => voice(Math.max(2, Math.min(10, n)), 150),
   radio: () => { hiss(0.12, 0.05, 3000, 4); for (let i = 0; i < 4; i++) tone(700 + Math.random() * 500, 0.05, 0.02, 'square', 0.1 + i * 0.06); hiss(0.1, 0.04, 2500, 4, 0.38); },
+  flame: () => { hiss(1.6, 0.14, 650, 0.6); tone(55, 1.2, 0.05, 'sawtooth', 0, 42); },
   lose: () => [392, 349, 311, 262].forEach((f, i) => tone(f, 0.5, 0.05, 'triangle', i * 0.2)),
 };

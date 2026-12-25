@@ -1,7 +1,7 @@
 // games/stalfront/models.js – Stålfronts egna lågpolygonmodeller: robot (gående och svävande), stridsvagn, svävare,
 // flygare, högkvarter, utpost och staden (mark, vägar, hus med upplysta fönster). Allt byggs i koden, framåt = +z.
 import { Mesh, TEX, spriteMesh } from '../engine.js';
-import { MAP, NODES, ROADS, POSTS, HQ, RIVERS, PLAT, rng, inWater, heightAt } from './sim.js';
+import { MAP, NODES, ROADS, POSTS, HQ, WATER, PLATS, HAZARDS, rng, inWater, heightAt } from './sim.js';
 
 // Lagfärger enligt grafikspecen: blått/cyan mot rött/orange. Resten av världen är dämpad (asfaltgrått, mörkblått, brunt, oliv).
 export const TEAM = [{ main: '#2f68c8', light: '#6fdcf0', dark: '#1a2f5c' }, { main: '#c83a26', light: '#ff9440', dark: '#5e1c12' }];
@@ -96,14 +96,24 @@ function waterGlint() {
 function city(blds) {
   const g = new Mesh(), lights = new Mesh(), R = rng(5), T = 4;
   g.quad([-120, -0.6, -150], [-120, -0.6, 150], [120, -0.6, 150], [120, -0.6, -150], '#0b141c');   // vattnet (mörkt, smutsigt)
-  for (const [x0, z0, x1, z1] of [[-MAP.hw - 1, -MAP.hh - 1, MAP.hw + 1, -12], [-MAP.hw - 1, -8, MAP.hw + 1, 8], [-MAP.hw - 1, 12, MAP.hw + 1, MAP.hh + 1]]) {   // kajkanter (floderna emellan)
-    g.with(TEX.concrete, () => g.box((x0 + x1) / 2, -0.6, (z0 + z1) / 2, x1 - x0, 0.3, z1 - z0, '#46474a', '#46474a'));
+  const inW = (x, z) => WATER.some((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
+  const wet = (x0, z0, x1, z1) => WATER.some((r) => x1 > r.x0 && x0 < r.x1 && z1 > r.z0 && z0 < r.z1);
+  // kajkanter: runt kartan och runt vattnet (betong från vattenytan upp till marken, båda sidor)
+  const wall = (x0, z0, x1, z1) => g.with(TEX.concrete, () => { const q = [[x0, -0.6, z0], [x1, -0.6, z1], [x1, 0, z1], [x0, 0, z0]]; g.quad(...q, '#46474a'); g.quad(q[3], q[2], q[1], q[0], '#46474a'); });
+  const W = MAP.hw, H = MAP.hh;
+  wall(-W, -H, W, -H); wall(W, -H, W, H); wall(W, H, -W, H); wall(-W, H, -W, -H);
+  for (const r of WATER) {
+    const x0 = Math.max(-W, r.x0), x1 = Math.min(W, r.x1), z0 = Math.max(-H, r.z0), z1 = Math.min(H, r.z1);
+    if (z0 > -H) wall(x0, z0, x1, z0); if (z1 < H) wall(x0, z1, x1, z1); if (x0 > -W) wall(x0, z0, x0, z1); if (x1 < W) wall(x1, z0, x1, z1);
   }
-  for (let x = -MAP.hw; x < MAP.hw; x += T) for (let z = -MAP.hh; z < MAP.hh; z += T) {
-    if (RIVERS.some((r) => z + T / 2 > r.z0 && z + T / 2 < r.z1)) continue;   // flod
-    // marken: asfalt med fläckar av jord i brunt och oliv
-    const r = R(), dirt = r < 0.22, c = dirt ? (r < 0.11 ? '#3b3a2a' : '#40372c') : (Math.round((x + MAP.hw) / T) + Math.round((z + MAP.hh) / T)) % 2 ? '#35373a' : '#3c3e42';
-    g.mat = dirt ? TEX.dirt : TEX.asphalt; g.quad([x, 0, z], [x, 0, z + T], [x + T, 0, z + T], [x + T, 0, z], c); g.mat = 0;
+  // marken: asfalt med fläckar av jord i brunt och oliv (rutor som når vattnet delas i bitar om 1 m)
+  for (let x = -W; x < W; x += T) for (let z = -H; z < H; z += T) {
+    const tw = Math.min(T, W - x), td = Math.min(T, H - z);
+    const r = R(), dirt = r < 0.22, c = dirt ? (r < 0.11 ? '#3b3a2a' : '#40372c') : (Math.round((x + W) / T) + Math.round((z + H) / T)) % 2 ? '#35373a' : '#3c3e42';
+    g.mat = dirt ? TEX.dirt : TEX.asphalt;
+    if (!wet(x, z, x + tw, z + td)) g.quad([x, 0, z], [x, 0, z + td], [x + tw, 0, z + td], [x + tw, 0, z], c);
+    else for (let i = 0; i < tw; i++) for (let j = 0; j < td; j++) if (!inW(x + i + 0.5, z + j + 0.5)) { const a = Math.min(1, tw - i), b = Math.min(1, td - j); g.quad([x + i, 0, z + j], [x + i, 0, z + j + b], [x + i + a, 0, z + j + b], [x + i + a, 0, z + j], c); }
+    g.mat = 0;
   }
   // vattenpölar på marken (mörkblå, glänser lite)
   for (let i = 0; i < 70; i++) {
@@ -125,7 +135,8 @@ function city(blds) {
       const ox = nx / 1.6 * sg, oz = nz / 1.6 * sg, segs = Math.ceil(l / 3);
       for (let q = 1; q < segs - 1; q++) {
         const u0 = q / segs, u1 = (q + 1) / segs, x0 = a.x + dx * u0, z0 = a.z + dz * u0, x1 = a.x + dx * u1, z1 = a.z + dz * u1;
-        if (inWater(x0 + ox * 2.4, z0 + oz * 2.4) || inWater(x1 + ox * 2.4, z1 + oz * 2.4) || RIVERS.some((r) => Math.min(z0, z1) < r.z1 + 1 && Math.max(z0, z1) > r.z0 - 1) || heightAt(x0 + ox * 2.4, z0 + oz * 2.4) > 0 || heightAt(x1 + ox * 2.4, z1 + oz * 2.4) > 0) continue;
+        const xs = [x0 + ox * 2.4, x1 + ox * 2.4, x0, x1], zs = [z0 + oz * 2.4, z1 + oz * 2.4, z0, z1];
+        if (wet(Math.min(...xs) - 1, Math.min(...zs) - 1, Math.max(...xs) + 1, Math.max(...zs) + 1) || heightAt(xs[0], zs[0]) > 0 || heightAt(xs[1], zs[1]) > 0 || HAZARDS.some((h) => Math.hypot(h.x - xs[0], h.z - zs[0]) < 3)) continue;
         const P = (x, z, o, y) => [x + ox * o, y, z + oz * o];
         const q4 = [P(x0, z0, 1.6, 0.14), P(x1, z1, 1.6, 0.14), P(x1, z1, 2.6, 0.14), P(x0, z0, 2.6, 0.14)];
         g.with(TEX.concrete, () => { g.quad(...q4, '#505255'); g.quad(q4[3], q4[2], q4[1], q4[0], '#505255'); });   // båda sidor (bara den uppåt syns)
@@ -138,34 +149,64 @@ function city(blds) {
     }
   }
   // broar: sidor och räcken där vägarna går över floderna
+  // (vägens del över vattnet: t-intervallet där sträckan ligger i vattnets rektangel, i bitar om ca 1,5 m; inte under plattor)
   for (const [i, j] of ROADS) {
-    const a = NODES[i], b = NODES[j];
-    for (const r of RIVERS) {
-      if ((a.z - r.z0) * (b.z - r.z0) > 0 && (a.z - r.z1) * (b.z - r.z1) > 0 && !(Math.min(a.z, b.z) < r.z0 && Math.max(a.z, b.z) > r.z1)) continue;
-      const t0 = (r.z0 - 0.4 - a.z) / (b.z - a.z), t1 = (r.z1 + 0.4 - a.z) / (b.z - a.z), P = (t) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
-      const p0 = P(Math.min(t0, t1)), p1 = P(Math.max(t0, t1)), l = Math.hypot(p1.x - p0.x, p1.z - p0.z), nx = -(p1.z - p0.z) / l * 1.9, nz = (p1.x - p0.x) / l * 1.9;
-      const wall = (sg, y0, y1, col) => { const q = [[p0.x + nx * sg, y0, p0.z + nz * sg], [p1.x + nx * sg, y0, p1.z + nz * sg], [p1.x + nx * sg, y1, p1.z + nz * sg], [p0.x + nx * sg, y1, p0.z + nz * sg]]; g.quad(...q, col); g.quad(q[3], q[2], q[1], q[0], col); };
-      g.with(TEX.grate, () => g.quad([p0.x + nx, 0.07, p0.z + nz], [p1.x + nx, 0.07, p1.z + nz], [p1.x - nx, 0.07, p1.z - nz], [p0.x - nx, 0.07, p0.z - nz], '#55504a'));
-      g.with(TEX.concrete, () => { for (const sg of [-1, 1]) wall(sg, -0.6, 0.07, '#3a3530'); });
-      g.with(TEX.hazard, () => { for (const sg of [-1, 1]) wall(sg * 1.02, 0.07, 0.55, '#8a7a3a'); });
+    const a = NODES[i], b = NODES[j], dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz);
+    const span = (p, d, lo, hi) => (Math.abs(d) < 1e-9 ? (p > lo && p < hi ? [-Infinity, Infinity] : [1, 0]) : [Math.min((lo - p) / d, (hi - p) / d), Math.max((lo - p) / d, (hi - p) / d)]);
+    for (const r of WATER) {
+      const sx = span(a.x, dx, r.x0 - 0.4, r.x1 + 0.4), sz = span(a.z, dz, r.z0 - 0.4, r.z1 + 0.4), t0 = Math.max(0, sx[0], sz[0]), t1 = Math.min(1, sx[1], sz[1]);
+      if (t1 <= t0) continue;
+      const n = Math.max(1, Math.round((t1 - t0) * L / 1.5)), nx = -dz / L * 1.9, nz = dx / L * 1.9;
+      for (let k = 0; k < n; k++) {
+        const u0 = t0 + (t1 - t0) * k / n, u1 = t0 + (t1 - t0) * (k + 1) / n, p0 = { x: a.x + dx * u0, z: a.z + dz * u0 }, p1 = { x: a.x + dx * u1, z: a.z + dz * u1 };
+        if (heightAt((p0.x + p1.x) / 2, (p0.z + p1.z) / 2) > 0.3) continue;
+        const wall = (sg, y0, y1, col) => { const q = [[p0.x + nx * sg, y0, p0.z + nz * sg], [p1.x + nx * sg, y0, p1.z + nz * sg], [p1.x + nx * sg, y1, p1.z + nz * sg], [p0.x + nx * sg, y1, p0.z + nz * sg]]; g.quad(...q, col); g.quad(q[3], q[2], q[1], q[0], col); };
+        g.with(TEX.grate, () => g.quad([p0.x + nx, 0.07, p0.z + nz], [p1.x + nx, 0.07, p1.z + nz], [p1.x - nx, 0.07, p1.z - nz], [p0.x - nx, 0.07, p0.z - nz], '#55504a'));
+        g.with(TEX.concrete, () => { for (const sg of [-1, 1]) wall(sg, -0.6, 0.07, '#3a3530'); });
+        g.with(TEX.hazard, () => { for (const sg of [-1, 1]) wall(sg * 1.02, 0.07, 0.55, '#8a7a3a'); });
+      }
     }
   }
-  // plattan i mitten med ramper åt väster och öster
-  g.with(TEX.concrete, () => g.box(0, 0, 0, PLAT.x * 2, PLAT.h, PLAT.z * 2, '#4a463e', '#3a3833'));
-  g.with(TEX.metal, () => { for (let px = -PLAT.x; px < PLAT.x - 0.01; px += PLAT.x / 2) for (let pz = -PLAT.z; pz < PLAT.z - 0.01; pz += PLAT.z / 2) g.quad([px, PLAT.h + 0.12, pz], [px, PLAT.h + 0.12, pz + PLAT.z / 2], [px + PLAT.x / 2, PLAT.h + 0.12, pz + PLAT.z / 2], [px + PLAT.x / 2, PLAT.h + 0.12, pz], '#575a4c'); });   // plåtgolv i rutor
-  g.with(TEX.hazard, () => { for (const sz of [-1, 1]) g.box(0, PLAT.h, sz * PLAT.z, PLAT.x * 2 + 0.2, 0.12, 0.3, '#8a7a3a'); });
-  for (const sg of [-1, 1]) {
-    const xa = sg * PLAT.x, xb = sg * (PLAT.x + PLAT.ramp), w = PLAT.rw, h = PLAT.h + 0.02;
-    const top = sg > 0 ? [[xa, h, -w], [xa, h, w], [xb, 0.03, w], [xb, 0.03, -w]] : [[xa, h, w], [xa, h, -w], [xb, 0.03, -w], [xb, 0.03, w]];
-    g.with(TEX.grate, () => g.quad(...top, '#57534a'));
-    for (const z of [-w, w]) { const tri = [[xa, 0, z], [xb, 0, z], [xa, h, z]]; g.tri(...tri, '#3a3833'); g.tri(tri[2], tri[1], tri[0], '#3a3833'); }
-    for (let k = 0.4; k < PLAT.ramp; k += 0.7) { const x = xa + sg * k, y = h * (1 - k / PLAT.ramp) + 0.02; g.quad([x, y, -w + 0.1], [x, y, w - 0.1], [x + sg * 0.15, y - 0.01, w - 0.1], [x + sg * 0.15, y - 0.01, -w + 0.1], '#77715f'); }   // räfflor
+  // plattorna med ramper (och pelare under höga plattor över vatten)
+  const both = (q, col) => { g.quad(...q, col); g.quad(q[3], q[2], q[1], q[0], col); };
+  for (const p of PLATS) {
+    g.with(TEX.concrete, () => g.box(p.x, inW(p.x, p.z) ? -0.6 : 0, p.z, p.w * 2, p.h + (inW(p.x, p.z) ? 0.6 : 0), p.d * 2, '#4a463e', '#3a3833'));
+    g.with(TEX.metal, () => { const nx = Math.max(1, Math.round(p.w / 2.5)), nz = Math.max(1, Math.round(p.d / 2.5)), sx = p.w * 2 / nx, sz = p.d * 2 / nz; for (let a = 0; a < nx; a++) for (let b = 0; b < nz; b++) { const x = p.x - p.w + a * sx, z = p.z - p.d + b * sz; g.quad([x, p.h + 0.12, z], [x, p.h + 0.12, z + sz], [x + sx, p.h + 0.12, z + sz], [x + sx, p.h + 0.12, z], (a + b) % 2 ? '#575a4c' : '#5d5f52'); } });   // plåtgolv i rutor
+    g.with(TEX.hazard, () => {
+      if (!p.ramps.some((r) => r.ax === 'z')) for (const sz of [-1, 1]) g.box(p.x, p.h, p.z + sz * p.d, p.w * 2 + 0.2, 0.12, 0.3, '#8a7a3a');
+      if (!p.ramps.some((r) => r.ax === 'x')) for (const sx of [-1, 1]) g.box(p.x + sx * p.w, p.h, p.z, 0.3, 0.12, p.d * 2 + 0.2, '#8a7a3a');
+    });
+    for (const r of p.ramps) {
+      const hw = r.ax === 'x' ? p.w : p.d, o = r.o || 0, h = p.h + 0.02, w = r.rw, L = r.len;
+      const Pt = (u, v, y) => (r.ax === 'x' ? [p.x + r.sg * u, y, p.z + o + v] : [p.x + o + v, y, p.z + r.sg * u]);
+      g.with(TEX.grate, () => both([Pt(hw, -w, h), Pt(hw, w, h), Pt(hw + L, w, 0.03), Pt(hw + L, -w, 0.03)], '#57534a'));
+      for (const v of [-w, w]) { const tri = [Pt(hw, v, 0), Pt(hw + L, v, 0), Pt(hw, v, h)]; g.tri(...tri, '#3a3833'); g.tri(tri[2], tri[1], tri[0], '#3a3833'); }
+      for (let k = 0.4; k < L; k += 0.7) { const y = h * (1 - k / L) + 0.02; both([Pt(hw + k, -w + 0.1, y), Pt(hw + k, w - 0.1, y), Pt(hw + k + 0.15, w - 0.1, y - 0.01), Pt(hw + k + 0.15, -w + 0.1, y - 0.01)], '#77715f'); }   // räfflor
+    }
+  }
+  // gasventiler: galler i en gul-svart ring (lågan ritas i spelet)
+  for (const h of HAZARDS) {
+    g.with(TEX.grate, () => g.disc(h.x, 0.1, h.z, 1.6, '#2a2624', 10));
+    g.with(TEX.hazard, () => g.disc(h.x, 0.11, h.z, 2.3, '#8a7a3a', 14, 1.7));
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.4; g.box(h.x + Math.cos(a) * 1.1, 0.1, h.z + Math.sin(a) * 1.1, 0.35, 0.3, 0.35, '#3a3430'); }
   }
   g.with(TEX.metal, () => { for (const p of POSTS) { const y = heightAt(p.x, p.z); g.cyl(p.x, y, p.z, 2.0, 0.3, METAL, 6, 1.8, '#5f6268').box(p.x, y + 0.3, p.z, 0.9, 1.6, 0.9, DARK, DARK, 0.7); } });
   g.with(TEX.grate, () => { for (const h of HQ) g.disc(h.x, 0.12, h.z, 9, '#2a2c30', 16); });
   // husen: betong, tegel och fasader i grått, brunt, oliv och mörkblått
   const COLS = [['#4d5056', TEX.facade], ['#5a4a3c', TEX.brick], ['#4a4f3a', TEX.concrete], ['#36405a', TEX.facade], ['#55504a', TEX.concrete], ['#4f3e34', TEX.brick]];
   for (const b of blds) {
+    if (b.style === 'tank') {   // oljecistern: rund, med gul rand och stege
+      g.with(TEX.metal, () => g.cyl(b.x, 0, b.z, b.w / 2, b.h, '#7a7a72', 12, b.w / 2, '#5a5a54'));
+      g.with(TEX.hazard, () => g.cyl(b.x, b.h * 0.7, b.z, b.w / 2 + 0.03, 0.35, '#8a7a3a', 12, b.w / 2 + 0.03));
+      g.box(b.x + b.w / 2 + 0.05, 0, b.z, 0.1, b.h, 0.4, DARK); lights.box(b.x, b.h + 0.05, b.z, 0.2, 0.2, 0.2, '#ff3b3b');
+      continue;
+    }
+    if (b.style === 'pipe') {   // rörbrygga: två rör på ben
+      const long = b.w > b.d;
+      for (const k of [-0.18, 0.18]) g.with(TEX.metal, () => g.box(b.x + (long ? 0 : k), 0.75, b.z + (long ? k : 0), long ? b.w : 0.32, 0.32, long ? 0.32 : b.d, '#6b6a60', '#4a4944'));
+      for (let u = -0.5; u <= 0.5; u += 0.25) g.box(b.x + (long ? u * (b.w - 0.3) : 0), 0, b.z + (long ? 0 : u * (b.d - 0.3)), 0.15, 1.1, 0.15, DARK);
+      continue;
+    }
     const [col, tx] = COLS[Math.floor(R() * COLS.length)];
     g.with(tx, () => g.box(b.x, 0, b.z, b.w, b.h, b.d, col, '#34363a'));
     g.with(TEX.metal, () => g.box(b.x, b.h, b.z, b.w + 0.1, 0.25, b.d + 0.1, '#2a2b2e'));   // takkant
@@ -232,6 +273,7 @@ function lamps(g, lights) {
     const a = NODES[i], b = NODES[j], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz), nx = -dz / l, nz = dx / l;
     for (let k = 7; k < l - 6; k += 11) {
       const side = (Math.round(k / 11) % 2 ? 1 : -1) * 2.2, x = a.x + dx / l * k + nx * side, z = a.z + dz / l * k + nz * side;
+      if (WATER.some((r) => x > r.x0 - 0.3 && x < r.x1 + 0.3 && z > r.z0 - 0.3 && z < r.z1 + 0.3) || heightAt(x, z) > 0) continue;
       g.box(x, 0, z, 0.16, 3.2, 0.16, '#34363a');
       lights.box(x - nx * side * 0.18, 3.1, z - nz * side * 0.18, 0.32, 0.14, 0.32, '#e0c070');
       out.push([x - nx * side * 0.5, z - nz * side * 0.5]);
@@ -258,20 +300,23 @@ function octa() {
 // Laddar upp alla modeller till ritaren. → {walker: [lag0, lag1], …}
 // Fordonen får metallplåt: alla ytor som inte redan har en textur.
 const plated = (m, t = TEX.metal) => { for (let i = 9; i < m.d.length; i += 10) if (!m.d[i]) m.d[i] = t; return m; };
-export function buildModels(R, blds) {
-  const per = (f) => TEAM.map((c) => R.upload(plated(f(c))));
+// Kartans egna modeller (staden, vattnet, lyktorna) för den karta som är vald i sim.js (useMap).
+export function buildCity(R, blds) {
   const c = city(blds), lampPos = lamps(c.ground, c.lights); skyline(c.ground, c.lights);
+  return { ground: R.upload(c.ground), lights: R.upload(c.lights), glint: R.upload(waterGlint()), lampPos };
+}
+export function buildModels(R) {
+  const per = (f) => TEAM.map((c) => R.upload(plated(f(c))));
   return {
     gunship: per(gunship), gunshipGlow: R.upload(gunshipGlow()), towerHead: R.upload(plated(towerHead(), TEX.metal)), rubble: R.upload(plated(rubble(), TEX.concrete)),
     station: { repair: R.upload(station('repair')), ammo: R.upload(station('ammo')), power: R.upload(station('power')) },
     torso: per(walkerTorso), walkerGlow: R.upload(walkerGlow()), hoverGlow: R.upload(hoverGlow()), hqGlow: per(hqGlow),
-    dish: R.upload(plated(dish())), beacon: R.upload(beacon()), glint: R.upload(waterGlint()), leg: per(leg), hoverMech: per(hoverMech), tankHull: per(tankHull), tankTurret: per(tankTurret), hover: per(hoverUnit), flyer: per(flyer), hq: per(hq),
-    ground: R.upload(c.ground), lights: R.upload(c.lights),
+    dish: R.upload(plated(dish())), beacon: R.upload(beacon()), leg: per(leg), hoverMech: per(hoverMech), tankHull: per(tankHull), tankTurret: per(tankTurret), hover: per(hoverUnit), flyer: per(flyer), hq: per(hq),
     cap: R.upload(new Mesh().cyl(0, 0, 0, 0.55, 0.55, '#ffffff', 6, 0.3)),
     ring: R.upload(new Mesh().disc(0, 0.2, 0, 4, '#ffffff', 24, 3.75)),
     shadow: R.upload(new Mesh().disc(0, 0.22, 0, 1, '#000000', 10)),
     cube: R.upload(new Mesh().box(0, -0.5, 0, 1, 1, 1, '#ffffff')),
-    sky: R.upload(sky()), lampPos,
+    sky: R.upload(sky()),
     pool: R.upload(new Mesh().disc(0, 0.25, 0, 1, '#ffffff', 14)),   // ljuspöl (ritas med add)
     ball: R.upload(octa()), mine: R.upload(new Mesh().cyl(0, 0, 0, 0.45, 0.22, '#3a3f4a', 8, 0.35, '#5a606c').box(0, 0.22, 0, 0.2, 0.2, 0.2, '#22252c')), scorch: R.upload(new Mesh().disc(0, 0.18, 0, 1, '#000000', 9)),
     beam: R.upload(new Mesh().cyl(0, 0, 0, 1, 1, '#ffffff', 8, 0.6)),

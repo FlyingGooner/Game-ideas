@@ -9,7 +9,10 @@
 - Du vinner när en av dina stridsvagnar kör in i fiendens bas uppe på kartan. Fienden vinner om en av deras kör in i din.
 - Spelet spelas med telefonen vågrätt. Är skärmrotationen låst vrids appen själv – lägg bara ner telefonen. Styrkorset nere till vänster: ◀ ▶ svänger roboten, ▲ kör framåt och ▼ backar (diagonalt gör båda). Tangentbord: A/D eller ← → svänger, W/S eller ↑ ↓ kör fram och bak.
 - Roboten låser på fiender som är framför den (röd laser och gröna hörn) och skjuter själv med kanonen. Tungt vapen och special avfyras med knapparna nere till höger (Q och E). Utan mål går det tunga vapnet rakt fram.
-- ⇄ växlar mellan gående och svävande. Gående tar sig upp på plattan i mitten via ramperna men inte över floderna (bara broarna). Svävande är snabb, glider och åker över vatten men kommer inte upp på plattan.
+- Välj karta före matchen: Centrum (två floder och en platta), Hamnen (bred hamnbassäng – bra för svävaren), Raffinaderiet (gasventiler som flammar upp), Viadukten (hög viadukt och terrasser – bra för den gående) eller Gränderna (minst och tätast). Efter matchen byter du med Byt karta.
+- ⇄ växlar mellan gående och svävande. Gående tar sig upp på plattor via ramperna men inte över vatten (bara broarna). Svävande är snabb, glider och åker över vatten men kommer inte upp på plattor.
+- Gasventiler (gul-svart ring): blinkar orange en sekund innan de flammar upp, och lågan skadar allt på marken. Drönare och farkosten flyger över.
+- Efter åtta minuter blir baskanonerna svagare så att matchen avgörs.
 - Köp stridsvagnar och drönare längst ner. Stridsvagnar kör längs vägarna mot fiendens bas; köper du flera tätt kör de ihop. Basens kanon stoppar en ensam stridsvagn, så skicka dem i grupp. Drönare stannar vid din bas och skjuter på fiender som kommer nära.
 - Poäng får du när du förstör fiender, deras torn och farkosten (och lite hela tiden).
 - Tornen: stå bredvid ett grönt torn en stund så blir det ditt och skjuter på fienden. Fiendens torn kan skjutas sönder; då blir de gröna (neutrala) igen.

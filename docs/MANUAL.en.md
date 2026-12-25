@@ -9,7 +9,10 @@
 - You win when one of your tanks drives into the enemy base at the top of the map. The enemy wins if one of theirs drives into yours.
 - The game is played with the phone in landscape. If screen rotation is locked the app turns itself – just tilt the phone sideways. The d-pad at the bottom left: ◀ ▶ turn the mech, ▲ drives forward and ▼ reverses (diagonally does both). Keyboard: A/D or ← → turn, W/S or ↑ ↓ drive forward and back.
 - The mech locks on to enemies in front of it (red laser and green corners) and fires its gun by itself. Heavy and special weapons fire with the buttons at the bottom right (Q and E). Without a target the heavy weapon fires straight ahead.
-- ⇄ switches between walking and hovering. Walking climbs onto the platform in the middle via the ramps but cannot cross the rivers (only the bridges). Hovering is fast, drifts and crosses water but cannot climb the platform.
+- Pick a map before the match: Centre (two rivers and a platform), Harbour (a wide harbour basin – good for hovering), Refinery (gas vents that flare up), Viaduct (a high viaduct and terraces – good for walking) or Alleys (smallest and densest). After the match, switch with Change map.
+- ⇄ switches between walking and hovering. Walking climbs onto platforms via the ramps but cannot cross water (only the bridges). Hovering is fast, drifts and crosses water but cannot climb platforms.
+- Gas vents (yellow-and-black ring): they flash orange for a second before they flare up, and the flame damages everything on the ground. Drones and the gunship fly over.
+- After eight minutes the base cannons get weaker, so that the match is decided.
 - Buy tanks and drones at the bottom. Tanks drive along the roads towards the enemy base; buy several close together and they drive together. The base cannon stops a lone tank, so send them in groups. Drones stay at your base and fire at enemies that come close.
 - You earn points by destroying enemies, their towers and the craft (and a little all the time).
 - Towers: stand next to a green tower for a moment and it becomes yours and fires at the enemy. Enemy towers can be shot down; they turn green (neutral) again.
