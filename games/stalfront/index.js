@@ -1,6 +1,6 @@
 // games/stalfront/index.js – Stålfront: eget strategispel i stående läge. Ta utposter med din robot, köp enheter och
 // förstör fiendens högkvarter. Simuleringen finns i sim.js, modellerna i models.js, 3D-motorn i games/engine.js.
-import { renderer, model, toScreen, SPR, gfx } from '../engine.js';
+import { model, toScreen, SPR, mix, stage, look, drawRain, beamMesh, drawBeams, drawLampCones } from '../kit.js';   // mallen ovanpå motorn
 import * as G from './sim.js';
 import { buildModels, buildCity, TEAM, HORIZON } from './models.js';
 import { el, rotated } from '../../ui.js';
@@ -47,10 +47,8 @@ function wIcon(id, size = 36) {
 
 let R = null, M = null;
 const CITY = [];   // kartans stad byggs första gången kartan visas och sparas
-function ensure(canvas) {
-  if (R === null) { try { R = renderer(canvas); } catch { R = false; } if (R) M = buildModels(R); }
-  return R;
-}
+const ST = stage((r) => ({ ...buildModels(r), cone: r.upload(beamMesh()), beams: [[-70, -90, 0, 0.21], [80, -60, 2, -0.17], [-60, 110, 4, 0.13], [90, 120, 1, -0.19]] }));   // strålkastare som sveper över staden
+function ensure(canvas) { const ok = ST.ensure(canvas); R = ST.R; M = ST.M; return ok; }
 // Välj matchens karta (sim.js delar kartdata mellan demon och spelet) och dess stad.
 function useMap(s) {
   G.useMap(s.map);
@@ -133,9 +131,8 @@ function drawWorld(v, s, w, h, t) {
   useMap(s);
   v.wide = w > h * 1.2;
   const k = v.camK ?? 0.4, sh = v.shake * 1.5, cam = sh ? { ...v.cam, eye: v.cam.eye.map((c) => c + (Math.random() - 0.5) * sh) } : v.cam;
-  R.setStyle(gfx.gen);
+  look(R, { sun: 1, wet: 0.45 });
   const vp = R.frame(w, h, cam, FOG, [36 + 26 * k, 125 + 60 * k]);   // tät, mörk dimma (men så att staden känns stor)
-  R.setSun(1); R.setWet(0.45); R.speedFx(0);
   if (R.style !== 'gen5') R.lights(pointLights(v, s, t));
   R.draw(M.sky, model(v.cam.eye[0], 0, v.cam.eye[2]), { unlit: true, nofog: true });
   R.draw(M.ground, model());
@@ -253,12 +250,12 @@ function drawWorld(v, s, w, h, t) {
     else if (f.k === 'flash') R.sprite(M.spr, f.x, f.y, f.z, f.size * 2.4, SPR.flash, { tint: [...mix(f.col, [1, 1, 1], 0.4), 1], add: true });
   }
   // regn runt kameran: två lager som faller med olika fart (lådan upprepas var 16:e meter i höjd)
-  if (M.rain) { const cx = Math.round(v.cam.tgt[0] / 40) * 40, cz = Math.round(v.cam.tgt[2] / 40) * 40; for (const [sp, off] of [[14, 0], [11, 8]]) for (const dx of [-40, 0, 40]) for (const dz of [-40, 0, 40]) R.draw(M.rain, model(cx + dx, 16 - ((t * sp + off) % 16) - 2, cz + dz), { unlit: true, alpha: 0.16, add: true }); }
+  if (M.rain) drawRain(R, M.rain, v.cam.tgt, t, { cell: 40, height: 16, y0: 14, layers: [[14, 0], [11, 8]], alpha: 0.16, around: [[-1, -1], [0, -1], [1, -1], [-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] });   // regn runt kameran: två lager
+  if (R.style !== 'gen5') { drawBeams(R, M.cone, M.beams, t, { alpha: 0.045, tint: [0.85, 0.9, 1, 1] }); drawLampCones(R, M.cone, M.lampPos.map(([x, z]) => [x, 3.4, z]), { s: [0.26, 0.021, 0.26], alpha: 0.05, tint: [...LAMP, 1] }); }   // strålkastare i diset och ljuskäglor under lyktorna
   for (const e of s.ents) if (e.kind === 'mech' && !(e.dead > 0)) R.draw(M.pool, model(e.x, 0, e.z, 0, 2.4), { tint: [...RGB[e.team], 1], unlit: true, alpha: 0.28, add: true });
   R.finish();
   return vp;
 }
-const mix = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k);
 // Kameran: k = 0 rakt ovanifrån och nära, k = 1 lågt bakom roboten och långt fram (ser längre).
 // Jaktkamera högt bakom och snett ovanför: roboten långt ner i bilden, vägen framåt syns (k 0 = brant, 1 = låg).
 const CAM = { up: [24, 6], back: [15, 22], ahead: [5, 14] };

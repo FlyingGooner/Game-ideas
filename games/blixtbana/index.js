@@ -1,20 +1,16 @@
 // games/blixtbana/index.js – Blixtbana: eget racingspel i hög fart med svävare genom cyberpunkstäder.
 // Farkosten gasar själv; håll på vänster eller höger halva av skärmen för att styra, båda samtidigt = boost.
 // Loppet (fysik, datorförare, varv) finns i track.js, 3D-motorn i games/engine.js.
-import { renderer, Mesh, model, toScreen, SPR, TEX, spriteMesh, gfx } from '../engine.js';
+import { Mesh, model, toScreen, SPR, TEX, spriteMesh, hex, rng, stage, look, lights as setLights, skyDome, rainMesh, drawRain, beamMesh, drawBeams, trailPush, drawTrail, stepParts, drawParts } from '../kit.js';   // mallen ovanpå motorn
 import * as B from './track.js';
 import { LOOK, blocked, building, dress } from './city.js';
 import { el, rotated } from '../../ui.js';
 
-const hex = (c) => [parseInt(c.slice(1, 3), 16) / 255, parseInt(c.slice(3, 5), 16) / 255, parseInt(c.slice(5, 7), 16) / 255];
-const rng = (seed) => { let r = seed >>> 0 || 1; return () => { r ^= r << 13; r >>>= 0; r ^= r >> 17; r ^= r << 5; r >>>= 0; return r / 4294967296; }; };
 
 let R = null, M = null;
 const WORLD = [];   // banans stad byggs första gången banan visas och sparas
-function ensure(canvas) {
-  if (R === null) { try { R = renderer(canvas); } catch { R = false; } if (R) M = models(R); }
-  return R;
-}
+const ST = stage((r) => models(r));
+function ensure(canvas) { const ok = ST.ensure(canvas); R = ST.R; M = ST.M; return ok; }
 // Farkoster (en per färg), sprites, ljuspöl och regn – delas av alla banor.
 function car(col) {
   const m = new Mesh(), dark = '#1a1c24', glass = '#0e1a2a';
@@ -30,12 +26,11 @@ function car(col) {
   return m;
 }
 function models(R) {
-  const rain = new Mesh(), rr = rng(9);
-  for (let i = 0; i < 260; i++) { const x = (rr() - 0.5) * 60, z = (rr() - 0.5) * 60, y = rr() * 30, a = rr() * Math.PI; rain.quad([x, y, z], [x + Math.cos(a) * 0.03, y, z + Math.sin(a) * 0.03], [x + Math.cos(a) * 0.03, y + 1.4, z + Math.sin(a) * 0.03], [x, y + 1.4, z], '#9fb8d8'); }
+  const rain = rainMesh({ seed: 9 });
   return { cars: B.COLORS.map((c) => R.upload(car(c))), spr: R.upload(spriteMesh()), pool: R.upload(new Mesh().disc(0, 0.05, 0, 1, '#ffffff', 14)), rain: R.upload(rain),
     spark: R.upload(new Mesh().box(0, -0.5, 0, 1, 1, 1, '#ffffff')),
     blade: R.upload((() => { const m = new Mesh(); m.box(-0.6, -0.6, -0.6, 1.2, 1.2, 1.2, '#d8dce4'); for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a); m.quad([0, c * 0.4 - sn * 0.5, sn * 0.4 + c * 0.5], [0, c * 0.4 + sn * 0.5, sn * 0.4 - c * 0.5], [0, c * 22, sn * 22], [0, c * 22, sn * 22], '#e8ecf4'); m.quad([0, c * 0.4 + sn * 0.5, sn * 0.4 - c * 0.5], [0, c * 0.4 - sn * 0.5, sn * 0.4 + c * 0.5], [0, c * 22, sn * 22], [0, c * 22, sn * 22], '#c8ccd4'); } return m; })()),
-    cone: R.upload((() => { const m = new Mesh(); m.cyl(0, 0, 0, 0.6, 160, '#ffffff', 10, 9); return m; })()),
+    cone: R.upload(beamMesh()),
     drone: R.upload(new Mesh().box(0, 0, 0, 0.9, 0.25, 0.9, '#1a1c22').box(-0.7, 0.1, -0.7, 0.4, 0.06, 0.4, '#3a3c44').box(0.7, 0.1, 0.7, 0.4, 0.06, 0.4, '#3a3c44')),
     train: R.upload((() => { const m = new Mesh(); for (let k = 0; k < 24; k++) m.with(TEX.metal, () => m.box(k * 9, 0, 0, 8.4, 3.2, 2.8, ['#5a2a22', '#2a3a4a', '#4a4a4a', '#6a5a2a'][k % 4], '#2a2a2a')); m.box(-4, 0, 0, 3, 3.6, 3, '#c83a2a'); return m; })()),
     ship: R.upload((() => { const m = new Mesh(); m.cyl(0, 0, 0, 7, 50, '#2a2c34', 12, 7); m.box(-2, -3, 18, 4, 3, 10, '#1a1c22'); return m; })()) };
@@ -97,11 +92,7 @@ function world(R, ti) {
   dress(dist, { T, tr, hw, P, clear, r, L, m });
   for (const [cx, top, cz, ang, len] of m.gantry) { g.at(cx, top, cz, ang); g.box(0, 0, 0, 0.7, 1, len, '#1e2028'); lights.at(cx, top, cz, ang); lights.box(0, -0.15, 0, 0.75, 0.25, len - 1, L.neon[0]); lights.box(0, 0.6, 0, 0.75, 0.12, len - 1, L.neon[1]); g.at(); lights.at(); }   // portaler över banan
   // himlen kring kameran: glöd vid horisonten och megatorn i silhuett med glesa ljus
-  const RS = 280, bands = [[-30, L.sky[3]], [0, L.sky[2]], [25, L.sky[1]], [90, L.sky[0]], [220, L.sky[0]]];
-  for (let i = 0; i < 32; i++) {
-    const a0 = i / 32 * Math.PI * 2, a1 = (i + 1) / 32 * Math.PI * 2, p = (a, y) => [Math.cos(a) * RS, y, Math.sin(a) * RS];
-    for (let k = 0; k < bands.length - 1; k++) sky.quad(p(a1, bands[k][0]), p(a0, bands[k][0]), p(a0, bands[k + 1][0]), p(a1, bands[k + 1][0]), bands[k][1], bands[k + 1][1]);
-  }
+  skyDome(sky, [[-30, L.sky[3]], [0, L.sky[2]], [25, L.sky[1]], [90, L.sky[0]], [220, L.sky[0]]]);
   for (let i = 0; i < 90; i++) {
     const a = r() * Math.PI * 2, d = 230 + r() * 35, w = 8 + r() * 22, h = 40 + r() * r() * 170, x = Math.cos(a) * d, z = Math.sin(a) * d;
     sky.box(x, -30, z, w, h + 30, w, '#07060c', '#05040a', r() < 0.3 ? 0.6 : 1);
@@ -150,23 +141,22 @@ function effects(v, r) {
   }
 }
 function stepView(v, dt) {
-  for (const p of v.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vy -= 16 * dt; p.life -= dt; }
-  v.parts = v.parts.filter((p) => p.life > 0).slice(-240);
+  stepParts(v.parts, dt);
   for (const f of v.traffic) f.a += f.w * dt;
   v.shake = Math.max(0, v.shake - dt * 1.6); v.flash = Math.max(0, v.flash - dt);
 }
 function drawWorld(v, r, w, h, t) {
   const W = useWorld(r.track), T = W.T, L = W.L;
-  R.setStyle(gfx.gen);
   const sh = v.shake, cam = sh ? { ...v.cam, eye: v.cam.eye.map((c) => c + (Math.random() - 0.5) * sh) } : v.cam;
-  R.setSun(0.45); R.setWet(0.9); const me0 = r.cars[0]; R.speedFx(Math.min(1, (me0.v || 0) / B.CONFIG.vmax * 0.6 + (me0.boostT > 0 ? 0.5 : 0)));   // mulen natt, blöta ytor; färgfransar i fart
+  const me0 = r.cars[0]; look(R, { sun: 0.45, wet: 0.9, speed: Math.min(1, (me0.v || 0) / B.CONFIG.vmax * 0.6 + (me0.boostT > 0 ? 0.5 : 0)) });   // mulen natt, blöta ytor; färgfransar i fart
   const vp = R.frame(w, h, cam, L.fog, [70, 250]);
   const poses = r.cars.map((c) => carPose(T, c));
-  if (R.style !== 'gen5') {   // punktljus: farkosternas munstycken och boostplattor nära kameran
+  {   // punktljus: farkosternas munstycken och boostplattor nära kameran
     const ls = [];
     r.cars.forEach((c, i) => { if (c.out) return; const q = poses[i], k = c.boostT > 0 ? 2.2 : 1.1, cc = hex(B.COLORS[i]); ls.push([q.x - q.fx * 1.8, q.y + 0.2, q.z - q.fz * 1.8, c.boostT > 0 ? 9 : 6, cc[0] * k, cc[1] * k, cc[2] * k]); });
     for (const [f, d] of T.tr.pads) { const p = B.at(T, f * T.L); ls.push([p.x + p.rx * d, p.y + 0.8, p.z + p.rz * d, 7, 1.4, 1.1, 0.3]); }
-    const c = cam.tgt; R.lights(ls.sort((a, b) => Math.hypot(a[0] - c[0], a[2] - c[2]) - Math.hypot(b[0] - c[0], b[2] - c[2])).slice(0, R.maxLights || 8));
+    for (const [x, y, z] of W.m.cams) ls.push([x, y - 1, z, 10, 0.5, 0.55, 0.7]);   // portalerna lyser ner på banan
+    setLights(R, ls, cam.tgt);
   }
   R.draw(W.sky, model(cam.eye[0], 0, cam.eye[2]), { unlit: true, nofog: true });
   R.draw(W.skyL, model(cam.eye[0], 0, cam.eye[2]), { unlit: true, nofog: true });
@@ -175,8 +165,11 @@ function drawWorld(v, r, w, h, t) {
   if (W.crowd) R.draw(W.crowd, model());
   R.draw(W.lights, model(), { unlit: true });
   r.cars.forEach((c, i) => { if (c.out) return; const q = poses[i]; R.draw(M.cars[i], model(q.x, q.y, q.z, q.ry, 1, q.rx)); });
-  for (const p of v.parts) R.draw(M.spark, model(p.x, p.y, p.z, p.life * 6, 0.12 * Math.min(1, p.life * 3)), { tint: [...p.col, 1], unlit: true });
+  drawParts(R, M.spark, v.parts);
   // additivt: munstycken, svävglöd, plattor, laddfält, hologram, väggar, trafiken, regn
+  // ljusspår bakom farkosterna (längre och ljusare i boost)
+  if (!v.trails) v.trails = r.cars.map(() => []);
+  r.cars.forEach((c, i) => { if (c.out) { v.trails[i].length = 0; return; } const q = poses[i]; trailPush(v.trails[i], [q.x - q.fx * 1.9, q.y + 0.3, q.z - q.fz * 1.9], c.boostT > 0 ? 18 : 10); drawTrail(R, M.spr, v.trails[i], c.boostT > 0 ? [1, 0.8, 0.5] : hex(B.COLORS[i]), { size: c.boostT > 0 ? 1.4 : 0.8, alpha: 0.55 }); });
   r.cars.forEach((c, i) => {
     if (c.out) return; const q = poses[i], cc = hex(B.COLORS[i]), bo = c.boostT > 0;
     R.draw(M.pool, model(q.x, q.p.y + 0.06, q.z, 0, 1.8), { tint: [...cc, 1], unlit: true, alpha: 0.35, add: true });
@@ -189,8 +182,7 @@ function drawWorld(v, r, w, h, t) {
   for (const f of v.traffic) R.sprite(M.spr, Math.cos(f.a) * f.rad * 1.3, f.y, Math.sin(f.a) * f.rad, 2.4, SPR.spark, { tint: [...f.c, 1], add: true });
   drawCity(W, v, r, t, cam);
   R.draw(W.wall, model(), { unlit: true, alpha: 0.12, add: true });
-  const cx = Math.round(cam.eye[0] / 60) * 60, cz = Math.round(cam.eye[2] / 60) * 60, ry = cam.eye[1];
-  for (const [dx, dz] of [[0, 0], [60, 0], [-60, 0], [0, 60], [0, -60]]) R.draw(M.rain, model(cx + dx, ry - 18 - ((t * 22) % 30) + 30 * 0, cz + dz), { unlit: true, alpha: 0.18, add: true });
+  drawRain(R, M.rain, cam.eye, t, { y0: cam.eye[1] - 18 });
   R.finish();
   return vp;
 }
@@ -199,12 +191,12 @@ function drawWorld(v, r, w, h, t) {
 function drawCity(W, v, r, t, cam) {
   const m = W.m, L = W.L, me = r.cars[0], T = W.T, q0 = carPose(T, me), n0 = hex(L.neon[0]), n1 = hex(L.neon[1]);
   for (const [x, y, z, ry, sc, ph] of m.turb) R.draw(M.blade, model(x, y, z, ry, sc, t * 0.5 + ph));
-  for (const [x, z, ph, sp] of m.search) R.draw(M.cone, model(x, -2, z, t * sp + ph, 1, 0.42 + 0.12 * Math.sin(t * 0.3 + ph)), { unlit: true, alpha: 0.05, add: true, tint: [0.75, 0.85, 1, 1] });
+  drawBeams(R, M.cone, m.search, t);
   for (const [x, y, z, k] of m.smoke) for (let j = 0; j < 4; j++) { const f = ((t * 0.12 + j / 4 + x * 0.001) % 1 + 1) % 1; R.sprite(M.spr, x + f * 6 * k, y + f * 22 * k, z, (2 + f * 9) * k, SPR.smoke, { alpha: 0.5 * (1 - f), tint: [...n0.map((c) => c * 0.5 + 0.25), 0.5] }); }   // upplyst rök
   for (const [x, z, h, ph, c] of m.elev) R.sprite(M.spr, x, (Math.sin(t * 0.25 + ph) * 0.5 + 0.5) * h, z, 1.6, SPR.spark, { tint: [...hex(c), 1], add: true });
   for (const [rz, dir] of m.train) { const x = ((t * 22 * dir) % 1100 + 1650) % 1100 - 550; R.draw(M.train, model(x, -0.2, rz + dir * 1.5, 0, 1)); R.sprite(M.spr, x - 5, 1.6, rz + dir * 1.5, 2.5, SPR.flash, { tint: [1, 0.9, 0.7, 1], add: true }); }
   for (const [x0, y, z0, rad, w] of m.ships) { const a = t * w, x = x0 + Math.cos(a) * rad, z = z0 + Math.sin(a) * rad; R.draw(M.ship, model(x, y, z, -a, 1, Math.PI / 2)); R.draw(M.cone, model(x, y - 4, z, a, 0.5, Math.PI - 0.5), { unlit: true, alpha: 0.05, add: true }); R.sprite(M.spr, x, y - 6, z, 4, SPR.flash, { tint: [1, 0.3, 0.3, 1], add: true, alpha: 0.5 + 0.5 * Math.sin(t * 4) }); }
-  for (const [x, y, z] of m.drones) { const dx = Math.sin(t * 0.7 + x) * 6; R.draw(M.drone, model(x + dx, y, z, t)); R.draw(M.cone, model(x + dx, y, z, 0, 0.06, Math.PI), { unlit: true, alpha: 0.07, add: true }); }
+  for (const [x, y, z] of m.drones) { const dx = Math.sin(t * 0.7 + x) * 6; R.draw(M.drone, model(x + dx, y, z, t)); R.draw(M.cone, model(x + dx, y, z, 0, [0.45, 0.06, 0.45], Math.PI), { unlit: true, alpha: 0.07, add: true }); }
   for (const [x, y, z] of m.arcs) if (Math.sin(t * 13 + x) > 0.93) R.sprite(M.spr, x + Math.random() * 3, y + Math.random() * 2, z, 4 + Math.random() * 3, SPR.spark, { tint: [0.7, 0.6, 1, 1], add: true });   // ljusbågar
   for (const [x, y, z] of m.sparks) for (let j = 0; j < 6; j++) { const f = ((t * 1.6 + j / 6) % 1); R.sprite(M.spr, x + Math.sin(j * 7) * f * 3, y + f * 4 - f * f * 7, z + Math.cos(j * 5) * f * 3, 0.6, SPR.spark, { tint: [1, 0.75, 0.3, 1], add: true }); }   // gnistregn
   // drönare som filmar loppet: följer dig snett framför

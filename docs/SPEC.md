@@ -73,6 +73,8 @@ En ES-modul i `games/` som läggs till i `GAMES` (`games/index.js`), `ASSETS` i 
 - `preview(ctx, w, h, t, {canvas})` får WebGL-ytan för att rita demon och kopiera in den i rutan.
 - `start(api)` → `{ step(dt), draw(w, h, t, scale), stop() }`. api: `root` (spelets DOM), `canvas` (WebGL), `sfx(namn, vol)`, `unlock`, `tr`, `pause`, `exit`, `record({win, time})`, `best()`, `opt(k, förval)`/`setOpt(k, v)`. Spelet som pågår är ett lager (`S.game` i `nav.js`): Bakåt pausar, Avsluta i pausrutan går till menyn.
 - Exporteras med namn (`export const X = {…}`), inte `export default` (single-HTML-bygget klarar bara namngivna importer).
+- **Mallen** (0.3.21, användaren: "utgå från en mall av motorer så jag kan använda det i nya spel"): spelen importerar från `games/kit.js`, inte direkt från motorn. Kit = motorn (`engine.js`, återexporterad) + det som alla spel delar: `stage(build)` (ritaren och modellerna en gång), `look(R, {sun, wet, speed})` (grafiknivån och ljusstämningen varje bild), `lights(R, lista, punkt)` (närmaste punktljusen, 8/16/24 efter nivå), `skyDome`, `rainMesh`/`drawRain`, `beamMesh`/`drawBeams`/`drawLampCones` (strålkastare och ljuskäglor), `trailPush`/`drawTrail` (ljusspår), `stepParts`/`drawParts` (partiklar), `hex`, `rng`, `mix`, `clamp`. Båda spelen använder den.
+- **Nytt spel:** kopiera `games/_mall/` (en liten stad i regn med strålkastare och en farkost; visar ordningen look → frame → ljus → modeller → additivt → finish), byt namn och id, lägg till i `GAMES`, `ASSETS` och `modulepreload`. Mallen är inte med i appen.
 
 ## Data
 Se `docs/DATA.md`.
