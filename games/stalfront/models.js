@@ -184,7 +184,7 @@ export function buildModels(R, blds) {
     cube: R.upload(new Mesh().box(0, -0.5, 0, 1, 1, 1, '#ffffff')),
     sky: R.upload(sky()), lampPos,
     pool: R.upload(new Mesh().disc(0, 0.25, 0, 1, '#ffffff', 14)),   // ljuspöl (ritas med add)
-    ball: R.upload(octa()), scorch: R.upload(new Mesh().disc(0, 0.18, 0, 1, '#000000', 9)),
+    ball: R.upload(octa()), mine: R.upload(new Mesh().cyl(0, 0, 0, 0.45, 0.22, '#3a3f4a', 8, 0.35, '#5a606c').box(0, 0.22, 0, 0.2, 0.2, 0.2, '#22252c')), scorch: R.upload(new Mesh().disc(0, 0.18, 0, 1, '#000000', 9)),
     beam: R.upload(new Mesh().cyl(0, 0, 0, 1, 1, '#ffffff', 8, 0.6)),
   };
 }

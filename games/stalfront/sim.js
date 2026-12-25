@@ -18,6 +18,26 @@ export const KINDS = {
   post: { range: 8, dmg: 9, rate: 0.6, air: true },
 };
 export const UNITS = ['hover', 'tank', 'flyer'];
+// Robotens vapen: väljs före matchen, ett per fack. Kanonen skjuter själv; tungt och special avfyras med knapparna och har ammunition
+// som fylls på långsamt (snabbt vid eget HQ).
+export const WEAPONS = {
+  gun: [
+    { id: 'puls', mul: 1, rate: 1, range: 8 },                 // pulskanon: jämn eld
+    { id: 'sprid', mul: 0.5, rate: 1.35, range: 6.5, n: 3 },   // spridare: upp till tre mål samtidigt
+    { id: 'blixt', mul: 0.8, rate: 1.1, range: 6.5, chain: 4 }, // blixtkanon: träffar direkt och hoppar vidare till en fiende till
+  ],
+  heavy: [
+    { id: 'raket', dmg: 38, n: 2, range: 14, ammo: 12, cd: 1.2, spd: 17, regen: 7 },   // två målsökande raketer
+    { id: 'slag', dmg: 105, n: 1, range: 12, ammo: 8, cd: 1.6, spd: 36, regen: 9 },    // slagkanon: en tung granat
+  ],
+  special: [
+    { id: 'morsare', dmg: 75, r: 4.5, range: 16, ammo: 5, cd: 2.5, regen: 14 },   // mörsare: granat i båge, skadar allt runt nedslaget
+    { id: 'minor', dmg: 95, r: 3.5, ammo: 6, cd: 0.8, regen: 12, max: 6 },        // minor: läggs bakom roboten
+    { id: 'stor', r: 8, stun: 3, ammo: 3, cd: 4, regen: 20 },                     // störpuls: fiender runt roboten stannar en stund
+  ],
+};
+export const SLOTS = ['gun', 'heavy', 'special'];
+const loadOf = (l) => SLOTS.map((k, i) => clamp(Math.round(Number(l && l[i]) || 0), 0, WEAPONS[k].length - 1));
 export const CONFIG = {
   start: 40, income: 1.2, postIncome: 0.9, bounty: 6, mechBounty: 20, cap: 4, capRate: 0.28, respawn: 6, heal: 30, healR: 9,
   maxUnits: 12, hoverTaken: 1.25, shotSpd: 26,
@@ -82,9 +102,12 @@ export function create(opts = {}) {
   const s = {
     t: 0, id: 1, diff: opts.diff ?? 1, ai: opts.ai || [false, true], seed: opts.seed ?? 1, blds: buildings(),
     credits: [CONFIG.start, CONFIG.start], posts: POSTS.map((p) => ({ x: p.x, z: p.z, c: 0, owner: -1, cd: 0 })),
-    ents: [], shots: [], events: [], winner: -1, stats: [{ built: 0, kills: 0, caps: 0, lost: 0 }, { built: 0, kills: 0, caps: 0, lost: 0 }], think: [0, 0.7],
+    ents: [], shots: [], lobs: [], mines: [], events: [], winner: -1, stats: [{ built: 0, kills: 0, caps: 0, lost: 0 }, { built: 0, kills: 0, caps: 0, lost: 0 }], think: [0, 0.7],
   };
   s.rs = s.seed >>> 0 || 1;
+  s.load = [loadOf(opts.load), loadOf(opts.load1 || [Math.floor(rand(s) * 3), Math.floor(rand(s) * 2), Math.floor(rand(s) * 3)])];
+  s.ammo = s.load.map((l) => [WEAPONS.heavy[l[1]].ammo, WEAPONS.special[l[2]].ammo]);
+  s.wcd = [[0, 0], [0, 0]]; s.regen = [[0, 0], [0, 0]];
   for (const team of [0, 1]) {
     add(s, { kind: 'hq', team, x: HQ[team].x, z: HQ[team].z });
     s.mech = s.mech || []; s.mech[team] = add(s, { kind: 'mech', team, x: HQ[team].x + (team ? -4 : 4), z: HQ[team].z + (team ? 5 : -5), mode: 'walk', aim: team ? 0 : Math.PI, mx: 0, mz: 0, dead: 0 });
@@ -126,8 +149,8 @@ function findTarget(s, from, team, range, air) {
   }
   return best;
 }
-function fire(s, from, target, dmg, team, kind) {
-  s.shots.push({ x: from.x, y: (from.y || 0) + 1.4, z: from.z, tid: target.id, dmg, team, kind });
+function fire(s, from, target, dmg, team, kind, spd) {
+  s.shots.push({ x: from.x, y: (from.y || 0) + 1.4, z: from.z, tid: target.id, dmg, team, kind, ...(spd ? { spd } : {}) });
   s.events.push({ k: 'shot', team, kind, x: from.x, z: from.z, y: from.y || 0, tid: target.id });
 }
 
@@ -142,6 +165,8 @@ export function step(s, dt, input) {
     s.credits[team] = Math.min(999, s.credits[team] + (CONFIG.income + owned * CONFIG.postIncome) * mult * dt);
   }
   for (const team of [0, 1]) if (s.ai[team]) think(s, team, dt);
+  stepAmmo(s, dt);
+  for (const team of [0, 1]) if (s.ai[team]) aiWeapons(s, team);
   // spelaren styr som en stridsvagn: turn (-1 vänster … 1 höger), thrust (-1 bakåt … 1 framåt)
   if (!s.ai[0] && input) { const m = s.mech[0]; if ('turn' in input || 'thrust' in input) { m.tank = true; m.turn = clamp(input.turn || 0, -1, 1); m.thrust = clamp(input.thrust || 0, -1, 1); } else { m.tank = false; m.mx = input.mx || 0; m.mz = input.mz || 0; } }
   for (const e of s.ents.slice()) {
@@ -166,6 +191,7 @@ function stepMech(s, m, dt) {
     return;
   }
   if (m.morph > 0) m.morph -= dt;
+  if (m.stun > 0) { m.stun -= dt; m.moving = false; return; }
   const k = KINDS.mech[m.mode], slow = m.morph > 0 ? 0.3 : 1;
   if (m.tank) {   // svänga på stället, köra fram och bak i den riktning roboten pekar (bakåt går långsammare)
     m.ry -= m.turn * k.turn * dt;
@@ -181,10 +207,23 @@ function stepMech(s, m, dt) {
   collide(m, s.blds);
   if (Math.hypot(m.x - HQ[m.team].x, m.z - HQ[m.team].z) < CONFIG.healR) m.hp = Math.min(m.max, m.hp + CONFIG.heal * dt);
   m.cd -= dt;
-  const t = findTarget(s, m, m.team, KINDS.mech.range, true);
+  const g = WEAPONS.gun[s.load[m.team][0]], t = findTarget(s, m, m.team, g.range, true);
   m.tgt = t ? t.id : 0;   // för siktet på skärmen
-  if (t) { m.aim = Math.atan2(t.x - m.x, t.z - m.z); if (m.cd <= 0 && !(m.morph > 0)) { fire(s, m, t, k.dmg, m.team, 'mech-' + m.mode); m.cd = k.rate; } }
-  else m.aim = m.ry;
+  if (t) {
+    m.aim = Math.atan2(t.x - m.x, t.z - m.z);
+    if (m.cd <= 0 && !(m.morph > 0) && !(m.stun > 0)) {
+      const dmg = k.dmg * g.mul;
+      if (g.chain) {   // blixt: direkt träff, sedan närmaste fiende inom chain från målet
+        const t2 = s.ents.find((e) => e !== t && e.team !== m.team && e.hp > 0 && !(e.dead > 0) && e.kind !== 'hq' && d2(e, t) < g.chain ** 2);
+        s.events.push({ k: 'zap', team: m.team, x: m.x, y: (m.y || 0) + 1.6, z: m.z, x1: t.x, y1: (t.y || 0) + 0.8, z1: t.z, x2: t2 ? t2.x : null, y2: t2 ? (t2.y || 0) + 0.8 : 0, z2: t2 ? t2.z : null });
+        damage(s, t, dmg, m.team); if (t2) damage(s, t2, dmg * 0.6, m.team);
+      } else if (g.n) {   // spridare: närmaste n målen
+        const list = s.ents.filter((e) => e.team !== m.team && e.hp > 0 && !(e.dead > 0) && d2(e, m) < g.range ** 2).sort((a, b) => d2(a, m) - d2(b, m)).slice(0, g.n);
+        for (const e of list) fire(s, m, e, dmg, m.team, 'mech-' + m.mode);
+      } else fire(s, m, t, dmg, m.team, 'mech-' + m.mode);
+      m.cd = k.rate * g.rate;
+    }
+  } else m.aim = m.ry;
 }
 // Vart en enhet ska: närmaste utpost som inte är lagets (längs vägarna), annars fiendens HQ.
 function goal(s, e) {
@@ -195,6 +234,7 @@ function goal(s, e) {
 }
 function stepUnit(s, e, dt) {
   const k = KINDS[e.kind];
+  if (e.stun > 0) { e.stun -= dt; return; }
   e.cd -= dt;
   const t = findTarget(s, e, e.team, k.range, k.air);
   if (t) {
@@ -257,12 +297,66 @@ function stepShots(s, dt) {
   for (const sh of s.shots) {
     const t = s.ents.find((e) => e.id === sh.tid);
     if (!t || t.hp <= 0 || t.dead > 0) { sh.done = true; continue; }
-    const ty = (t.y || 0) + 0.8, dx = t.x - sh.x, dy = ty - sh.y, dz = t.z - sh.z, d = Math.hypot(dx, dy, dz), sp = CONFIG.shotSpd * dt;
+    const ty = (t.y || 0) + 0.8, dx = t.x - sh.x, dy = ty - sh.y, dz = t.z - sh.z, d = Math.hypot(dx, dy, dz), sp = (sh.spd || CONFIG.shotSpd) * dt;
     if (d <= sp + 0.3) { sh.done = true; damage(s, t, sh.dmg, sh.team); continue; }
     sh.vx = dx / d; sh.vy = dy / d; sh.vz = dz / d;   // riktningen (för spåret)
     sh.x += dx / d * sp; sh.y += dy / d * sp; sh.z += dz / d * sp;
   }
   s.shots = s.shots.filter((x) => !x.done);
+  // mörsargranater i båge
+  for (const l of s.lobs) { l.t += dt; if (l.t >= l.T) { l.done = true; blast(s, l.x1, l.z1, l.r, l.dmg, l.team, true); } }
+  s.lobs = s.lobs.filter((l) => !l.done);
+  // minor: armeras efter en stund, smäller när en fiende (inte flygare) kommer nära
+  for (const mi of s.mines) {
+    if (mi.arm > 0) { mi.arm -= dt; continue; }
+    if (s.ents.some((e) => e.team !== mi.team && e.hp > 0 && !(e.dead > 0) && e.kind !== 'hq' && e.kind !== 'flyer' && !(e.kind === 'mech' && e.mode === 'hover') && d2(e, mi) < 1.8 ** 2)) { mi.done = true; blast(s, mi.x, mi.z, mi.r, mi.dmg, mi.team, false); }
+  }
+  s.mines = s.mines.filter((x) => !x.done);
+}
+// Skada runt en punkt (mindre längre ut). air: träffar även flygare.
+function blast(s, x, z, r, dmg, team, air) {
+  s.events.push({ k: 'blast', team, x, z, r });
+  for (const e of s.ents.slice()) {
+    if (e.team === team || e.hp <= 0 || e.dead > 0 || (!air && e.kind === 'flyer')) continue;
+    const d = Math.sqrt(d2(e, { x, z })) - (e.kind === 'hq' ? 2.5 : 0);
+    if (d < r) damage(s, e, dmg * (1 - 0.5 * Math.max(0, d) / r), team);
+  }
+}
+// Avfyra robotens tunga vapen (slot 1) eller special (slot 2). Svarar true om något avfyrades.
+export function fireWeapon(s, team, slot) {
+  const m = s.mech[team], i = slot - 1;
+  if (s.winner >= 0 || m.dead > 0 || m.stun > 0 || m.morph > 0 || !(slot === 1 || slot === 2) || s.wcd[team][i] > 0 || s.ammo[team][i] < 1) return false;
+  const w = slot === 1 ? WEAPONS.heavy[s.load[team][1]] : WEAPONS.special[s.load[team][2]], at = { x: m.x, z: m.z, y: m.y || 0 };
+  if (slot === 1) {
+    const t = findTarget(s, m, team, w.range, true); if (!t) return false;
+    for (let n = 0; n < w.n; n++) fire(s, { x: m.x + (n ? 0.6 : -0.6) * (w.n > 1 ? 1 : 0), z: m.z, y: m.y }, t, w.dmg, team, w.id, w.spd);
+    s.events.push({ k: 'weapon', team, w: w.id, ...at });
+  } else if (w.id === 'morsare') {
+    const t = findTarget(s, m, team, w.range, true), x1 = t ? t.x : m.x + Math.sin(m.ry) * 11, z1 = t ? t.z : m.z + Math.cos(m.ry) * 11;
+    s.lobs.push({ x0: m.x, z0: m.z, x1: clamp(x1, -MAP.hw, MAP.hw), z1: clamp(z1, -MAP.hh, MAP.hh), t: 0, T: 1.2, r: w.r, dmg: w.dmg, team });
+    s.events.push({ k: 'weapon', team, w: w.id, ...at });
+  } else if (w.id === 'minor') {
+    s.mines.push({ x: m.x - Math.sin(m.ry) * 1.4, z: m.z - Math.cos(m.ry) * 1.4, team, arm: 0.8, r: w.r, dmg: w.dmg });
+    const mine = s.mines.filter((x) => x.team === team); if (mine.length > w.max) s.mines.splice(s.mines.indexOf(mine[0]), 1);
+    s.events.push({ k: 'weapon', team, w: w.id, ...at });
+  } else {   // störpuls
+    for (const e of s.ents) if (e.team !== team && e.kind !== 'hq' && e.hp > 0 && !(e.dead > 0) && d2(e, m) < w.r ** 2) e.stun = e.kind === 'mech' ? w.stun / 2 : w.stun;
+    s.events.push({ k: 'weapon', team, w: w.id, r: w.r, ...at });
+  }
+  s.ammo[team][i]--; s.wcd[team][i] = w.cd;
+  return true;
+}
+// Ammunitionen fylls på med tiden, sex gånger snabbare vid eget HQ.
+function stepAmmo(s, dt) {
+  for (const team of [0, 1]) {
+    const m = s.mech[team], home = !(m.dead > 0) && Math.hypot(m.x - HQ[team].x, m.z - HQ[team].z) < CONFIG.healR;
+    [WEAPONS.heavy[s.load[team][1]], WEAPONS.special[s.load[team][2]]].forEach((w, i) => {
+      s.wcd[team][i] = Math.max(0, s.wcd[team][i] - dt);
+      if (s.ammo[team][i] >= w.ammo) { s.regen[team][i] = 0; return; }
+      s.regen[team][i] += dt * (home ? 6 : 1);
+      if (s.regen[team][i] >= w.regen) { s.regen[team][i] = 0; s.ammo[team][i]++; }
+    });
+  }
 }
 function damage(s, t, dmg, team) {
   if (s.winner >= 0) return;
@@ -290,6 +384,17 @@ function think(s, team, dt) {
   if (s.t < 25) want = 'hover';   // tidigt: snabba enheter som tar utposter
   if (s.credits[team] >= KINDS[want].cost) buy(s, team, want);
 }
+// Datorns robot använder sina vapen när det lönar sig.
+function aiWeapons(s, team) {
+  const m = s.mech[team]; if (m.dead > 0) return;
+  const foes = s.ents.filter((e) => e.team !== team && e.hp > 0 && !(e.dead > 0) && e.kind !== 'hq');
+  const near = (r) => foes.filter((e) => d2(e, m) < r * r).length;
+  if (findTarget(s, m, team, WEAPONS.heavy[s.load[team][1]].range, true) && rand(s) < 0.04) fireWeapon(s, team, 1);
+  const sp = WEAPONS.special[s.load[team][2]].id;
+  if (sp === 'morsare' && near(14) >= 2 && rand(s) < 0.03) fireWeapon(s, team, 2);
+  else if (sp === 'minor' && (m.retreat || near(8) >= 1) && rand(s) < 0.02) fireWeapon(s, team, 2);
+  else if (sp === 'stor' && near(7) >= 3) fireWeapon(s, team, 2);
+}
 function mechAi(s, team, m) {
   if (m.dead > 0) return;
   const foe = s.mech[1 - team], home = HQ[team];
@@ -314,12 +419,13 @@ function mechAi(s, team, m) {
 
 /* ---------- Spara och fortsätta en match ---------- */
 // Bara vanliga värden (inga funktioner). Husen räknas fram igen ur fröet.
-const ENT_KEYS = ['id', 'kind', 'team', 'x', 'z', 'y', 'hp', 'max', 'r', 'cd', 'ry', 'aim', 'path', 'node', 'goal', 'mode', 'dead', 'morph', 'retreat', 'mx', 'mz'];
+const ENT_KEYS = ['stun', 'id', 'kind', 'team', 'x', 'z', 'y', 'hp', 'max', 'r', 'cd', 'ry', 'aim', 'path', 'node', 'goal', 'mode', 'dead', 'morph', 'retreat', 'mx', 'mz'];
 export function snapshot(s) {
   return { v: 1, t: s.t, id: s.id, diff: s.diff, ai: s.ai, seed: s.seed, rs: s.rs, credits: s.credits, think: s.think, winner: s.winner, stats: s.stats,
     posts: s.posts.map((p) => ({ c: p.c, owner: p.owner, cd: p.cd })),
     ents: s.ents.map((e) => { const o = {}; for (const k of ENT_KEYS) if (e[k] !== undefined) o[k] = e[k]; return o; }),
-    shots: s.shots.map((x) => ({ x: x.x, y: x.y, z: x.z, tid: x.tid, dmg: x.dmg, team: x.team, kind: x.kind })) };
+    shots: s.shots.map((x) => ({ x: x.x, y: x.y, z: x.z, tid: x.tid, dmg: x.dmg, team: x.team, kind: x.kind, spd: x.spd })),
+    load: s.load, ammo: s.ammo, wcd: s.wcd, regen: s.regen, lobs: s.lobs, mines: s.mines };
 }
 // Läser en sparad match och kontrollerar allt (trasigt eller okänt → null).
 const RESTORE_KINDS = ['mech', 'hq', ...UNITS];
@@ -330,7 +436,15 @@ export function restore(o) {
   const int = (v, lo, hi) => Math.round(num(v, lo, hi));
   try {
     if (!isObj(o) || o.v !== 1 || !Array.isArray(o.ents) || !Array.isArray(o.posts) || o.posts.length !== POSTS.length || o.ents.length > 80) return null;
-    const s = create({ diff: int(o.diff, 0, 2), ai: [false, true], seed: int(o.seed, 0, 2 ** 32 - 1) });
+    const pair = (a) => (Array.isArray(a) && a.length === 2 ? a : [[], []]);
+    const s = create({ diff: int(o.diff, 0, 2), ai: [false, true], seed: int(o.seed, 0, 2 ** 32 - 1), load: pair(o.load)[0], load1: pair(o.load)[1] });
+    [0, 1].forEach((t) => [0, 1].forEach((i) => {
+      const w = i ? WEAPONS.special[s.load[t][2]] : WEAPONS.heavy[s.load[t][1]], g = (a, d) => (Array.isArray(pair(a)[t]) && pair(a)[t][i] != null ? pair(a)[t][i] : d);
+      s.ammo[t][i] = int(g(o.ammo, w.ammo), 0, w.ammo); s.wcd[t][i] = num(g(o.wcd, 0), 0, 10); s.regen[t][i] = num(g(o.regen, 0), 0, 60);
+    }));
+    const T = (v) => (v === 1 ? 1 : 0);
+    s.lobs = Array.isArray(o.lobs) ? o.lobs.slice(0, 20).filter(isObj).map((l) => ({ x0: num(l.x0, -MAP.hw, MAP.hw), z0: num(l.z0, -MAP.hh, MAP.hh), x1: num(l.x1, -MAP.hw, MAP.hw), z1: num(l.z1, -MAP.hh, MAP.hh), t: num(l.t, 0, 2), T: num(l.T, 0.1, 2), r: num(l.r, 0, 6), dmg: num(l.dmg, 0, 120), team: T(l.team) })) : [];
+    s.mines = Array.isArray(o.mines) ? o.mines.slice(0, 12).filter(isObj).map((x) => ({ x: num(x.x, -MAP.hw, MAP.hw), z: num(x.z, -MAP.hh, MAP.hh), team: T(x.team), arm: num(x.arm, 0, 1), r: num(x.r, 0, 6), dmg: num(x.dmg, 0, 120) })) : [];
     s.t = num(o.t, 0, 1e6); s.rs = int(o.rs, 1, 2 ** 32 - 1); s.winner = o.winner === 0 || o.winner === 1 ? o.winner : -1;
     s.credits = [0, 1].map((i) => num(o.credits[i], 0, 999)); s.think = [0, 1].map((i) => num(o.think[i], -10, 10));
     s.stats = [0, 1].map((i) => { const x = isObj(o.stats[i]) ? o.stats[i] : {}; return { built: int(x.built ?? 0, 0, 1e6), kills: int(x.kills ?? 0, 0, 1e6), caps: int(x.caps ?? 0, 0, 1e6), lost: int(x.lost ?? 0, 0, 1e6) }; });
@@ -342,6 +456,7 @@ export function restore(o) {
         max: k.hp, hp: num(e.hp, -1e4, k.hp), r: k.r, cd: num(e.cd ?? 0, -10, 10), ry: num(e.ry ?? 0, -100, 100), hit: 0,
         path: Array.isArray(e.path) ? e.path.slice(0, 10).map((n) => int(n, 0, NODES.length - 1)) : [] };
       if (e.aim != null) x.aim = num(e.aim, -100, 100);
+      if (e.stun != null) x.stun = num(e.stun, 0, 5);
       if (e.node != null) x.node = int(e.node, 0, NODES.length - 1);
       if (e.goal != null) x.goal = int(e.goal, 0, NODES.length - 1);
       if (e.kind === 'hq') Object.assign(x, HQ[team(x)]);   // högkvarteret står alltid på sin plats
@@ -355,7 +470,7 @@ export function restore(o) {
     if (new Set(ents.map((e) => e.id)).size !== ents.length) return null;
     s.ents = ents; s.mech = [one('mech', 0)[0], one('mech', 1)[0]];
     s.id = Math.max(int(o.id, 1, 1e9), ...ents.map((e) => e.id + 1));
-    s.shots = Array.isArray(o.shots) ? o.shots.slice(0, 300).filter(isObj).map((x) => ({ x: num(x.x, -200, 200), y: num(x.y, -10, 50), z: num(x.z, -200, 200), tid: int(x.tid, 0, 1e9), dmg: num(x.dmg, 0, 100), team: x.team === 1 ? 1 : 0, kind: String(x.kind || '').slice(0, 12) })) : [];
+    s.shots = Array.isArray(o.shots) ? o.shots.slice(0, 300).filter(isObj).map((x) => ({ x: num(x.x, -200, 200), y: num(x.y, -10, 50), z: num(x.z, -200, 200), tid: int(x.tid, 0, 1e9), dmg: num(x.dmg, 0, 100), team: x.team === 1 ? 1 : 0, kind: String(x.kind || '').slice(0, 12), ...(x.spd != null ? { spd: num(x.spd, 1, 60) } : {}) })) : [];
     return s;
   } catch { return null; }
 }

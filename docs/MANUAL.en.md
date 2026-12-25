@@ -12,6 +12,7 @@
 - Stand on an outpost (the walking mech) until the ring is full. Outposts give more credits and fire at nearby enemies. Enemy units can take them back.
 - Buy units with the buttons at the bottom. They drive by themselves along the roads to the nearest outpost that is not yours and then to the enemy headquarters. Hovers (fast, also fire at flyers) beat flyers, tanks beat hovers and flyers beat tanks (which cannot fire upwards).
 - The camera: ▲ ▼ on the right (or two fingers up and down) – a lower camera sees further ahead, a higher one sees more from above.
+- Pick weapons before the match: gun (fires by itself), heavy and special. Heavy and special fire with the round buttons on the right (Q and E on a keyboard); the number shows shots left. They refill over time and quickly at your HQ.
 - The radar at the top right turns with you: you are the arrow in the middle, up is forward. The green corners show what the mech is firing at.
 - The map at the top right shows the outposts and all units. Standing by your headquarters repairs the mech. If it is destroyed it comes back after 6 seconds.
 - The match is saved all the time. If you close the app it continues where you were next time (paused).

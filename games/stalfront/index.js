@@ -10,6 +10,29 @@ const NEUTRAL = [0.75, 0.75, 0.7], FOG = HORIZON, LAMP = [1, 0.82, 0.5];
 const NAME = { hover: 'Svävare', tank: 'Stridsvagn', flyer: 'Flygare' };
 const ICON = { hover: '◆', tank: '■', flyer: '▲' };
 const DIFF = ['Lätt', 'Normal', 'Svår'];
+// Vapnen (samma ordning som G.WEAPONS): namn och vad de gör.
+const WNAME = { puls: 'Pulskanon', sprid: 'Spridare', blixt: 'Blixtkanon', raket: 'Raketer', slag: 'Slagkanon', morsare: 'Mörsare', minor: 'Minor', stor: 'Störpuls' };
+const WTEXT = {
+  puls: 'Jämn eld på närmaste fiende.', sprid: 'Skjuter på upp till tre fiender samtidigt, kortare räckvidd.', blixt: 'Träffar direkt och hoppar vidare till en fiende till.',
+  raket: 'Två målsökande raketer med lång räckvidd.', slag: 'En tung granat som slår hårt mot en fiende.',
+  morsare: 'Granat i båge som skadar allt runt nedslaget.', minor: 'Läggs bakom roboten och smäller när fiender kör på dem.', stor: 'Fiender runt roboten stannar i några sekunder.',
+};
+const SLOTNAME = ['Kanon', 'Tungt', 'Special'];
+// Små ikoner för vapnen, ritade i koden.
+function wIcon(id, size = 36) {
+  const cv = el('canvas', { class: 'sf-wico', width: size * 2, height: size * 2, 'aria-hidden': 'true' }), c = cv.getContext('2d'), S = size * 2;
+  c.scale(S / 40, S / 40); c.lineJoin = 'round'; c.lineCap = 'round';
+  const fill = (col, f) => { c.fillStyle = col; c.beginPath(); f(); c.fill(); }, stroke = (col, w, f) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); f(); c.stroke(); };
+  if (id === 'puls') { stroke('#9fd0ff', 5, () => { c.moveTo(6, 20); c.lineTo(26, 20); }); fill('#e8f6ff', () => c.arc(31, 20, 5, 0, 7)); }
+  else if (id === 'sprid') for (const a of [-0.45, 0, 0.45]) stroke('#ffd27a', 3.5, () => { c.moveTo(7, 20); c.lineTo(7 + Math.cos(a) * 26, 20 + Math.sin(a) * 26); });
+  else if (id === 'blixt') stroke('#8ff3ff', 3.5, () => { c.moveTo(6, 8); c.lineTo(18, 18); c.lineTo(12, 22); c.lineTo(26, 32); c.lineTo(22, 24); c.lineTo(34, 30); });
+  else if (id === 'raket') for (const y of [13, 27]) { fill('#d8dde6', () => { c.moveTo(8, y - 3); c.lineTo(28, y - 3); c.lineTo(34, y); c.lineTo(28, y + 3); c.lineTo(8, y + 3); }); fill('#ff8a3d', () => { c.moveTo(8, y - 3); c.lineTo(2, y); c.lineTo(8, y + 3); }); }
+  else if (id === 'slag') { fill('#ff8a3d', () => c.arc(22, 20, 11, 0, 7)); fill('#fff1c2', () => c.arc(22, 20, 6, 0, 7)); stroke('#ffb35c', 3, () => { c.moveTo(4, 20); c.lineTo(10, 20); }); }
+  else if (id === 'morsare') { stroke('#ffd23f', 3, () => { c.moveTo(5, 34); c.quadraticCurveTo(20, -6, 35, 34); }); fill('#ffd23f', () => c.arc(30, 22, 4.5, 0, 7)); }
+  else if (id === 'minor') { fill('#8a919e', () => c.ellipse(20, 26, 14, 6, 0, 0, 7)); fill('#ff5b4a', () => c.arc(20, 21, 4, 0, 7)); }
+  else if (id === 'stor') { for (const r of [6, 11, 16]) stroke(`rgba(120,230,255,${1.1 - r / 18})`, 3, () => c.arc(20, 20, r, 0, 7)); }
+  return cv;
+}
 
 let R = null, M = null, BLDS = null;
 function ensure(canvas) {
@@ -22,15 +45,11 @@ function ensure(canvas) {
 function newView() { return { parts: [], fx: [], scorch: [], anim: new Map(), cam: null, shake: 0, smokeT: 0 }; }
 function effects(v, s) {
   for (const e of s.events) {
-    if (e.k === 'boom') {
-      const big = e.kind === 'hq' ? 3 : e.kind === 'mech' ? 1.8 : 1, y = (e.y || 0) + 0.8;
-      for (let i = 0; i < 10 * big; i++) v.parts.push(spark(e, 6 * big, i % 3 ? [1, 0.6, 0.15] : [0.25, 0.25, 0.28], 0.25 + Math.random() * 0.3));
-      v.fx.push({ k: 'fire', x: e.x, y, z: e.z, life: 0.55, max: 0.55, size: 1.6 * big });
-      v.fx.push({ k: 'ring', x: e.x, y: 0, z: e.z, life: 0.5, max: 0.5, size: 1.2 * big });
-      for (let i = 0; i < 4 * big; i++) v.fx.push(puff(e.x, y, e.z, 1.2 * big));
-      if (!e.y) { v.scorch.push({ x: e.x, z: e.z, r: 1.3 * big, life: 25 }); if (v.scorch.length > 40) v.scorch.shift(); }
-      if (v.cam && Math.hypot(e.x - v.cam.tgt[0], e.z - v.cam.tgt[2]) < 18) v.shake = Math.max(v.shake, 0.18 * big);
-    } else if (e.k === 'hit') for (let i = 0; i < 2; i++) v.parts.push(spark(e, 3, [1, 0.85, 0.4], 0.15));
+    if (e.k === 'boom') explode(v, e, e.kind === 'hq' ? 3 : e.kind === 'mech' ? 1.8 : 1);
+    else if (e.k === 'blast') explode(v, { x: e.x, z: e.z }, e.r / 2.6);
+    else if (e.k === 'zap') v.fx.push({ k: 'zap', pts: [[e.x, e.y, e.z], [e.x1, e.y1, e.z1], ...(e.x2 != null ? [[e.x2, e.y2, e.z2]] : [])], life: 0.14, max: 0.14, seed: Math.random() * 99 });
+    else if (e.k === 'weapon' && e.w === 'stor') { v.fx.push({ k: 'ring', x: e.x, y: 0, z: e.z, life: 0.6, max: 0.6, size: e.r / 6.6, col: [0.4, 0.9, 1] }); v.fx.push({ k: 'flash', x: e.x, y: 1.6, z: e.z, life: 0.2, max: 0.2, size: 2.5, col: [0.5, 0.9, 1] }); }
+    else if (e.k === 'hit') for (let i = 0; i < 2; i++) v.parts.push(spark(e, 3, [1, 0.85, 0.4], 0.15));
     else if (e.k === 'shot') {
       const t = s.ents.find((x) => x.id === e.tid);
       const big = e.kind === 'tank' || e.kind === 'hq', y = e.kind === 'mech-walk' ? 1.6 : big ? 1.1 : 0.8;
@@ -38,6 +57,15 @@ function effects(v, s) {
     }
     else if (e.k === 'cap' || e.k === 'morph') for (let i = 0; i < 10; i++) v.parts.push(spark(e, 3, e.team >= 0 ? RGB[e.team] : NEUTRAL, 0.18, 0.4));
   }
+}
+function explode(v, e, big) {
+  const y = (e.y || 0) + 0.8;
+  for (let i = 0; i < 10 * big; i++) v.parts.push(spark(e, 6 * big, i % 3 ? [1, 0.6, 0.15] : [0.25, 0.25, 0.28], 0.25 + Math.random() * 0.3));
+  v.fx.push({ k: 'fire', x: e.x, y, z: e.z, life: 0.55, max: 0.55, size: 1.6 * big });
+  v.fx.push({ k: 'ring', x: e.x, y: 0, z: e.z, life: 0.5, max: 0.5, size: 1.2 * big });
+  for (let i = 0; i < 4 * big; i++) v.fx.push(puff(e.x, y, e.z, 1.2 * big));
+  if (!e.y) { v.scorch.push({ x: e.x, z: e.z, r: 1.3 * big, life: 25 }); if (v.scorch.length > 40) v.scorch.shift(); }
+  if (v.cam && Math.hypot(e.x - v.cam.tgt[0], e.z - v.cam.tgt[2]) < 18) v.shake = Math.max(v.shake, 0.18 * big);
 }
 const puff = (x, y, z, k) => ({ k: 'smoke', x: x + (Math.random() - 0.5) * k, y: y + Math.random() * k * 0.5, z: z + (Math.random() - 0.5) * k, vy: 0.8 + Math.random(), life: 1.6 + Math.random(), max: 2.6, size: 0.5 * k + Math.random() * 0.4 });
 function spark(e, sp, col, size, up = 1) {
@@ -52,6 +80,7 @@ function stepView(v, s, dt) {
   for (const c of v.scorch) c.life -= dt;
   v.scorch = v.scorch.filter((c) => c.life > 0);
   v.shake = Math.max(0, v.shake - dt);
+  for (const sh of s.shots) if (sh.kind === 'raket' && Math.random() < 0.7) v.fx.push({ k: 'smoke', x: sh.x, y: sh.y, z: sh.z, vy: 0.3, life: 0.7, max: 0.9, size: 0.25 });
   // rök från skadade enheter och högkvarter
   v.smokeT -= dt;
   if (v.smokeT <= 0) { v.smokeT = 0.18; for (const e of s.ents) if (!(e.dead > 0) && e.hp < e.max * 0.45 && Math.random() < (e.kind === 'hq' ? 1 : 0.5)) v.fx.push(puff(e.x, (e.y || 0) + (e.kind === 'hq' ? 4 : 1.2), e.z, e.kind === 'hq' ? 1.6 : 0.7)); }
@@ -83,7 +112,7 @@ function drawWorld(v, s, w, h, t) {
   }
   for (const e of s.ents) {
     if (e.dead > 0) continue;
-    const tm = e.team, hit = e.hit > 0 ? { tint: [1, 1, 1, 0.35] } : {};
+    const tm = e.team, hit = e.hit > 0 ? { tint: [1, 1, 1, 0.35] } : e.stun > 0 ? { tint: [0.45, 0.85, 1, 0.45 + 0.2 * Math.sin(t * 20)] } : {};
     if (e.kind === 'hq') {
       const rot = tm ? 0 : Math.PI;   // porten mot slagfältet
       R.draw(M.hq[tm], model(e.x, 0, e.z, rot), hit); R.draw(M.hqGlow[tm], model(e.x, 0, e.z, rot), { unlit: true });
@@ -113,9 +142,28 @@ function drawWorld(v, s, w, h, t) {
   }
   // skotten: avlånga spår i flygriktningen med glöd runt
   for (const sh of s.shots) {
-    const ry = Math.atan2(sh.vx || 0, sh.vz || 1), rx = -Math.asin(Math.max(-1, Math.min(1, sh.vy || 0))), big = sh.kind === 'tank' || sh.kind === 'hq', col = mix(RGB[sh.team], [1, 1, 1], 0.6);
+    const ry = Math.atan2(sh.vx || 0, sh.vz || 1), rx = -Math.asin(Math.max(-1, Math.min(1, sh.vy || 0)));
+    if (sh.kind === 'raket') {   // raket: kropp, flamma bak
+      R.draw(M.cube, model(sh.x, sh.y, sh.z, ry, [0.18, 0.18, 0.8], rx), { tint: [0.85, 0.87, 0.9, 1], unlit: true });
+      R.draw(M.ball, model(sh.x - (sh.vx || 0) * 0.5, sh.y - (sh.vy || 0) * 0.5, sh.z - (sh.vz || 0) * 0.5, t * 9, 0.4), { tint: [1, 0.6, 0.2, 1], unlit: true, alpha: 0.9, add: true });
+      continue;
+    }
+    if (sh.kind === 'slag') { R.draw(M.ball, model(sh.x, sh.y, sh.z, t * 6, 0.45), { tint: [1, 0.95, 0.7, 1], unlit: true }); R.draw(M.ball, model(sh.x, sh.y, sh.z, ry, 0.95), { tint: [1, 0.6, 0.2, 1], unlit: true, alpha: 0.55, add: true }); continue; }
+    const big = sh.kind === 'tank' || sh.kind === 'hq', col = mix(RGB[sh.team], [1, 1, 1], 0.6);
     R.draw(M.cube, model(sh.x, sh.y, sh.z, ry, big ? [0.22, 0.22, 1.1] : [0.12, 0.12, 0.9], rx), { tint: [...col, 1], unlit: true });
     R.draw(M.ball, model(sh.x, sh.y, sh.z, ry, big ? 0.55 : 0.35), { tint: [...RGB[sh.team], 1], unlit: true, alpha: 0.5, add: true });
+  }
+  // mörsargranater i båge (med en ring där de slår ned) och minor
+  for (const l of s.lobs || []) {
+    const u = l.t / l.T, x = l.x0 + (l.x1 - l.x0) * u, z = l.z0 + (l.z1 - l.z0) * u, y = 1.6 + 9 * u * (1 - u);
+    R.draw(M.ball, model(x, y, z, t * 8, 0.42), { tint: [1, 0.85, 0.3, 1], unlit: true });
+    R.draw(M.ball, model(x, y, z, 0, 0.9), { tint: [1, 0.5, 0.15, 1], unlit: true, alpha: 0.5, add: true });
+    R.draw(M.ring, model(l.x1, 0, l.z1, t * 2, l.r / 4 * (1.1 - u * 0.3)), { tint: [1, 0.35, 0.2, 1], unlit: true, alpha: 0.6, add: true });
+    shadows.push([x, z, 0.5]);
+  }
+  for (const mi of s.mines || []) {
+    R.draw(M.mine, model(mi.x, 0, mi.z, mi.x));
+    if (mi.arm <= 0 && Math.sin(t * 6 + mi.x) > 0.3) R.draw(M.beacon, model(mi.x, 0.42, mi.z, 0, 0.5), { tint: [...RGB[mi.team], 1], unlit: true });
   }
   for (const p of v.parts) R.draw(M.cube, model(p.x, p.y, p.z, p.life * 5, p.size * Math.min(1, p.life * 2.5)), { tint: [...p.col, 1], unlit: true });
   for (const [x, z, r] of shadows) R.draw(M.shadow, model(x, 0, z, 0, r), { alpha: 0.35 });
@@ -124,7 +172,7 @@ function drawWorld(v, s, w, h, t) {
   for (const f of v.fx) {
     const a = f.life / f.max;
     if (f.k === 'fire') { R.draw(M.ball, model(f.x, f.y, f.z, t * 3, f.size * (1.4 - a)), { tint: [1, 0.55 + 0.4 * a, 0.15, 1], unlit: true, alpha: a, add: true }); R.draw(M.ball, model(f.x, f.y, f.z, -t * 2, f.size * 0.6 * (1.4 - a)), { tint: [1, 1, 0.8, 1], unlit: true, alpha: a, add: true }); }
-    else if (f.k === 'ring') R.draw(M.ring, model(f.x, 0, f.z, 0, f.size * (2.2 - a * 1.6) / 4 * 3), { tint: [1, 0.75, 0.4, 1], unlit: true, alpha: a * 0.8, add: true });
+    else if (f.k === 'ring') R.draw(M.ring, model(f.x, 0, f.z, 0, f.size * (2.2 - a * 1.6) / 4 * 3), { tint: [...(f.col || [1, 0.75, 0.4]), 1], unlit: true, alpha: a * 0.8, add: true });
     else if (f.k === 'flash') R.draw(M.ball, model(f.x, f.y, f.z, t * 9, f.size), { tint: [...f.col, 1], unlit: true, alpha: 0.9, add: true });
   }
   for (const e of s.ents) if (e.kind === 'mech' && !(e.dead > 0)) R.draw(M.pool, model(e.x, 0, e.z, 0, 2.4), { tint: [...RGB[e.team], 1], unlit: true, alpha: 0.28, add: true });
@@ -177,6 +225,10 @@ function start(api) {
     el('span', { class: 'sf-ico', 'data-no-tr': '', text: ICON[k] }), el('span', { text: NAME[k] }), el('b', { 'data-no-tr': '', text: '◆' + G.KINDS[k].cost })));
   const morph = el('button', { type: 'button', class: 'sf-morph', 'data-sf': 'morph', 'aria-label': 'Förvandla' }, el('span', { 'data-no-tr': '', text: '⇄' }), el('small', { text: 'Sväv' }));
   const panel = el('div', { class: 'sf-panel' });
+  // tungt vapen och special: knappar ovanför ⇄ med ikon och antal skott kvar
+  let load = G.SLOTS.map((k, i) => Math.min(G.WEAPONS[k].length - 1, api.opt('w' + i, 0)));
+  const fireBtns = [1, 2].map((slot) => el('button', { type: 'button', class: 'sf-fire', 'data-sf': 'fire', 'data-slot': slot }, el('span', { class: 'ico' }), el('b', { 'data-no-tr': '', text: '0' }), el('i', { class: 'cd' })));
+  function setFireIcons() { const l = s ? s.load[0] : load; fireBtns.forEach((b, i) => { const w = G.WEAPONS[G.SLOTS[i + 1]][l[i + 1]]; b.firstChild.replaceChildren(wIcon(w.id, 26)); b.setAttribute('aria-label', WNAME[w.id]); }); }
   // Kamerans vinkel: ▲ lägre och längre fram, ▼ högre upp och närmare. Även två fingrar upp/ner och mushjulet.
   const camBox = el('div', { class: 'sf-cam', role: 'group', 'aria-label': 'Kamera' },
     el('button', { type: 'button', 'data-sf': 'camup', 'aria-label': 'Se längre fram' }, '▲'), el('span', { class: 'sf-cam-ico', 'aria-hidden': 'true' }, '🎥'),
@@ -186,7 +238,7 @@ function start(api) {
     el('div', { class: 'sf-top' }, el('button', { type: 'button', class: 'sf-pause', 'data-sf': 'pause', 'aria-label': 'Paus' }, '❚❚'),
       el('span', { class: 'sf-cred' }, el('span', { 'data-no-tr': '', text: '◆ ' }), credits),
       el('div', { class: 'sf-bars' }, el('span', { class: 'sf-bar foe' }, el('small', { text: 'Fienden' }), el('span', { class: 'track' }, bars[1])), el('span', { class: 'sf-bar me' }, el('small', { text: 'Du' }), el('span', { class: 'track' }, bars[0])))),
-    mini, msg, camBox, morph, el('div', { class: 'sf-bottom' }, ...buyBtns), panel);
+    mini, msg, camBox, ...fireBtns, morph, el('div', { class: 'sf-bottom' }, ...buyBtns), panel);
   const say = (text, cls = '') => { msg.replaceChildren(el('span', { class: cls, text })); msg.classList.remove('show'); void msg.offsetWidth; msg.classList.add('show'); msgT = 2.6; };
 
   function briefing() {
@@ -195,24 +247,32 @@ function start(api) {
     const best = api.best() || {};
     panel.hidden = false;
     panel.replaceChildren(...[el('h2', { class: 'sf-logo', text: 'STÅLFRONT' }),
-      el('ul', { class: 'sf-rules' },
+      el('details', { class: 'sf-how' }, el('summary', { text: 'Så spelar du' }), el('ul', { class: 'sf-rules' },
         el('li', { text: 'Dra åt sidan för att svänga, upp för att köra fram och ner för att backa. Roboten skjuter själv.' }),
         el('li', { text: '⇄ växlar mellan gående (tar utposter, starkare) och svävande (snabb).' }),
         el('li', { text: 'Stå på en utpost för att ta den. Utposter ger krediter och skjuter på fienden.' }),
         el('li', { text: 'Köp enheter längst ner: svävare slår flygare, stridsvagnar slår svävare, flygare slår stridsvagnar.' }),
-        el('li', { text: 'Förstör fiendens högkvarter uppe på kartan för att vinna.' })),
+        el('li', { text: 'Förstör fiendens högkvarter uppe på kartan för att vinna.' }))),
+      el('h3', { class: 'sf-h3', text: 'Vapen' }),
+      ...G.SLOTS.map((k, i) => {
+        const w = G.WEAPONS[k][load[i]];
+        return el('div', { class: 'sf-slot' },
+          el('div', { class: 'sf-slot-head' }, el('small', { text: SLOTNAME[i] }), el('div', { class: 'chips', role: 'group', 'aria-label': SLOTNAME[i] }, G.WEAPONS[k].map((x, j) => el('button', { type: 'button', class: 'chip' + (j === load[i] ? ' on' : ''), 'data-sf': 'weapon', 'data-i': i, 'data-v': j, 'aria-pressed': String(j === load[i]) }, wIcon(x.id, 14), el('span', { text: WNAME[x.id] }))))),
+          el('p', { class: 'muted small', text: WTEXT[w.id] + (w.ammo ? ' ' + w.ammo + ' skott.' : '') }));
+      }),
+      el('h3', { class: 'sf-h3', text: 'Svårighet' }),
       el('div', { class: 'chips', role: 'group', 'aria-label': 'Svårighet' }, DIFF.map((d, i) => el('button', { type: 'button', class: 'chip' + (i === diff ? ' on' : ''), 'data-sf': 'diff', 'data-v': i, 'aria-pressed': String(i === diff), text: d }))),
       best.wins || best.losses ? el('p', { class: 'muted small', text: `Vinster ${best.wins || 0} · förluster ${best.losses || 0}` + (best.best ? ` · snabbaste seger ${clock(best.best)}` : '') }) : null,
       el('div', { class: 'dlg-actions' }, el('button', { type: 'button', class: 'btn', 'data-sf': 'quit', text: 'Till menyn' }), el('button', { type: 'button', class: 'btn primary', 'data-sf': 'go', text: '▶ Starta' }))].filter(Boolean));
     if (!s) { s = G.create({ diff, seed: (Math.random() * 1e9) >>> 0 }); v = newView(); }
   }
-  function go() { s = G.create({ diff, seed: (Math.random() * 1e9) >>> 0 }); v = newView(); phase = 'play'; endShown = false; panel.hidden = true; api.sfx('start'); say('Ta utposterna!'); save(); }
+  function go() { s = G.create({ diff, seed: (Math.random() * 1e9) >>> 0, load }); setFireIcons(); v = newView(); phase = 'play'; endShown = false; panel.hidden = true; api.sfx('start'); say('Ta utposterna!'); save(); }
   // Matchen sparas (var 5:e sekund, vid paus och när appen göms) och fortsätter när appen öppnas igen.
   let saveT = 5;
   const save = () => { if (phase === 'play' && s && s.winner < 0) api.saveMatch(G.snapshot(s)); };
   function resume(o) {
     const r = G.restore(o); if (!r) { api.clearMatch(); return false; }
-    s = r; diff = s.diff; v = newView(); phase = 'play'; endShown = false; panel.hidden = true;
+    s = r; diff = s.diff; v = newView(); phase = 'play'; setFireIcons(); endShown = false; panel.hidden = true;
     const m = s.mech[0].dead > 0 ? G.HQ[0] : s.mech[0]; v.cam = null; follow(v, m.x, m.z, 1, camK, s.mech[0].dead > 0 ? Math.PI : s.mech[0].ry);
     return true;
   }
@@ -239,6 +299,8 @@ function start(api) {
     else if (a === 'pause') api.pause();
     else if (a === 'camup') setCam(camK + 1 / 9);
     else if (a === 'camdown') setCam(camK - 1 / 9);
+    else if (a === 'fire' && phase === 'play') shoot(Number(b.dataset.slot));
+    else if (a === 'weapon') { const i = Number(b.dataset.i); load[i] = Number(b.dataset.v); api.setOpt('w' + i, load[i]); api.sfx('select'); briefing(); }
     else if (a === 'diff') { diff = Number(b.dataset.v); api.setOpt('diff', diff); briefing(); }
     else if (a === 'go') go();
     else if (a === 'quit') api.exit();
@@ -263,6 +325,7 @@ function start(api) {
     if (phase !== 'play') return;
     if (e.key === ' ') { e.preventDefault(); if (G.transform(s, 0)) api.sfx('morph'); }
     const i = ['1', '2', '3'].indexOf(e.key); if (i >= 0 && G.buy(s, 0, G.UNITS[i])) api.sfx('buy');
+    if (e.key.toLowerCase() === 'q') shoot(1); if (e.key.toLowerCase() === 'e') shoot(2);
   };
   const ku = (e) => keys.delete(e.key.toLowerCase());
   addEventListener('keydown', kd); addEventListener('keyup', ku);
@@ -276,11 +339,20 @@ function start(api) {
     return { turn, thrust };
   }
   /* --- ljud och meddelanden från händelserna --- */
+  function shoot(slot) {
+    if (G.fireWeapon(s, 0, slot)) return;
+    api.sfx('deny');
+    const i = slot - 1;
+    say(s.ammo[0][i] < 1 ? 'Slut – fylls på med tiden och snabbt vid ditt HQ' : slot === 1 && !(s.wcd[0][i] > 0) ? 'Inget mål inom räckhåll' : 'Laddar…');
+  }
   function react(t) {
     const me = s.mech[0];
     for (const e of s.events) {
       const near = Math.hypot(e.x - me.x, e.z - me.z) < 22;
       if (e.k === 'shot' && near && t - lastShot > 0.07) { lastShot = t; api.sfx(e.kind === 'tank' || e.kind === 'hq' ? 'cannon' : 'zap', e.team === 0 ? 1 : 0.7); }
+      else if (e.k === 'weapon' && near) api.sfx(e.w === 'minor' ? 'select' : e.w === 'stor' ? 'morph' : 'cannon', e.team === 0 ? 1 : 0.7);
+      else if (e.k === 'zap' && near && t - lastShot > 0.07) { lastShot = t; api.sfx('zap', e.team === 0 ? 1 : 0.7); }
+      else if (e.k === 'blast' && near) api.sfx('boom');
       else if (e.k === 'boom' && (near || e.kind === 'hq')) api.sfx(e.kind === 'mech' || e.kind === 'hq' ? 'bigboom' : 'boom');
       else if (e.k === 'cap') { api.sfx(e.team === 0 ? 'cap' : 'lost'); say(e.team === 0 ? 'Utpost tagen!' : 'Fienden tog en utpost', e.team === 0 ? 'good' : 'bad'); }
       else if (e.k === 'lostpost' && e.team === 0) say('Utpost förlorad', 'bad');
@@ -295,6 +367,11 @@ function start(api) {
     for (const tm of [0, 1]) { const h = s.ents.find((e) => e.kind === 'hq' && e.team === tm); bars[tm].style.width = Math.max(0, (h ? h.hp / h.max : 0) * 100) + '%'; }
     for (const b of buyBtns) b.classList.toggle('poor', s.credits[0] < G.KINDS[b.dataset.k].cost);
     const m = s.mech[0];
+    fireBtns.forEach((b, i) => {
+      const w = G.WEAPONS[G.SLOTS[i + 1]][s.load[0][i + 1]], n = s.ammo[0][i];
+      if (b.children[1].textContent !== String(n)) b.children[1].textContent = String(n);
+      b.classList.toggle('empty', n < 1); b.style.setProperty('--cd', String(s.wcd[0][i] / w.cd));
+    });
     morph.classList.toggle('hover', m.mode === 'hover'); morph.lastChild.textContent = m.mode === 'walk' ? 'Sväv' : 'Gå';
     // Rund radar som vrids med kameran: roboten i mitten pekar uppåt. Det som är utanför hamnar på kanten.
     const c = mini.getContext('2d'), W = mini.width, R0 = W / 2, sc = R0 / 46, me = m.dead > 0 ? G.HQ[0] : m, yaw = v.yaw ?? Math.PI, fs = Math.sin(yaw), fc = Math.cos(yaw);
@@ -332,6 +409,16 @@ function start(api) {
       const q = toScreen(vp, p.x, 3.6, p.z, w, h); if (!q) continue;
       c.lineWidth = 4; c.strokeStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.arc(q[0], q[1], 14, 0, 7); c.stroke();
       c.strokeStyle = p.c > 0 ? '#6fb0ff' : '#ff7a6b'; c.beginPath(); c.arc(q[0], q[1], 14, -Math.PI / 2, -Math.PI / 2 + Math.abs(p.c) * Math.PI * 2); c.stroke();
+    }
+    // blixtar (blixtkanonen): sicksackande linjer mellan punkterna
+    for (const f of v.fx) if (f.k === 'zap') {
+      const P = f.pts.map(([x, y, z]) => toScreen(vp, x, y, z, w, h)); if (P.some((p) => !p)) continue;
+      let r = f.seed; const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280 - 0.5);
+      for (const [lw, col] of [[6, 'rgba(80,200,255,.35)'], [2.5, 'rgba(230,250,255,.95)']]) {
+        c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); r = f.seed; c.moveTo(P[0][0], P[0][1]);
+        for (let i = 1; i < P.length; i++) { const [ax, ay] = P[i - 1], [bx, by] = P[i]; for (let k = 1; k <= 5; k++) { const u = k / 5, j = k < 5 ? 14 : 0; c.lineTo(ax + (bx - ax) * u + rnd() * j, ay + (by - ay) * u + rnd() * j); } }
+        c.stroke();
+      }
     }
     const me = s.mech[0];
     // siktet: hörn runt det roboten skjuter på

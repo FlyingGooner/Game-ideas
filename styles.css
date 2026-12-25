@@ -159,3 +159,21 @@ details summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
 .sf-cam button { width: 40px; height: 40px; border: 0; border-radius: 10px; background: rgba(255,255,255,.1); color: #fff; font-size: .9rem; cursor: pointer; }
 .sf-cam button:active { transform: scale(.92); background: rgba(255,255,255,.25); }
 .sf-cam-ico { font-size: .8rem; line-height: 1.2; }
+
+/* Stålfront: vapenknappar och val av vapen */
+.sf-fire { position: absolute; right: 18px; width: 58px; height: 58px; border-radius: 50%; border: 3px solid #ff8a3d; background: rgba(40,18,8,.85); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; box-shadow: 0 0 14px rgba(255,138,61,.3); padding: 0; }
+.sf-fire[data-slot="1"] { bottom: calc(168px + var(--safe-b)); }
+.sf-fire[data-slot="2"] { bottom: calc(236px + var(--safe-b)); border-color: #b48cff; background: rgba(24,12,44,.85); box-shadow: 0 0 14px rgba(180,140,255,.3); }
+.sf-fire .ico { line-height: 0; }
+.sf-fire b { font: 800 .8rem/1 system-ui, sans-serif; margin-top: 1px; }
+.sf-fire .cd { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--cd, 0) * 100%); background: rgba(0,0,0,.55); pointer-events: none; }
+.sf-fire.empty { opacity: .45; }
+.sf-fire:active { transform: scale(.94); }
+.sf-wico { width: 26px; height: 26px; }
+.chip .sf-wico { width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; }
+.sf-h3 { margin: 12px 0 6px; font-size: .95rem; }
+.sf-slot { margin: 0 0 6px; }
+.sf-slot-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sf-slot-head small { min-width: 54px; font-weight: 800; color: #ffb27a; }
+.sf-slot p { margin: 4px 0 0 62px; }
+.sf-how summary { cursor: pointer; font-weight: 800; margin: 4px 0; }
