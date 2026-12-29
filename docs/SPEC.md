@@ -43,5 +43,7 @@ En ES-modul i `games/` som läggs till i `GAMES` (`games/index.js`), `ASSETS` i 
 - Fysik (`physics.js`): fasta tidssteg 1/120 s, inget luftmotstånd, skruven ändrar tyngdkraften i luften och studsen; slagen räknas fram exakt mot en punkt (`solve()`) med marginal över nätet, så att förutsägelsen (`predict()`) stämmer. Matchen (`engine.js`) är fri från DOM; `art.js` ritar, `index.js` är skärmen. Demon i menyn: datorn mot sig själv, underlaget byts varje match.
 - Ställningen sparas efter varje poäng; matchen fortsätter med en paus när spelet öppnas igen. Resultat per nivå.
 
+- Svepen (0.5.2): svepet läses medan fingret rör sig (spår, slagnamn, kraftmätare, båge till ett ungefärligt målområde som växer med kraft och vinkel). Kraften ur toppfarten de sista 140 ms (`vmax`), rakt fram inom ±5°. Ett svep som pågår används när bollen kommer (`holding`). Tajmingring runt spelaren, betyg PERFEKT/BRA/TIDIGT/SENT, servemätare, träffstopp och vibration (`opt.vib`). Runt banan: bollkallar, linjedomare, bänkar, fotografer.
+
 ## Data
 Se `docs/DATA.md`.

@@ -10,7 +10,7 @@ Allt sparas i `localStorage` på enheten:
     - `opt`: senaste val för nytt parti: `mode`, `lvl`, `color` (0 vit, 1 svart, 2 slump), `clock`, `flip`
     - `stats`: per nivå `"0"`–`"7"`: `[vinster, remier, förluster]` mot datorn
   - `tennis` (Matchboll, 0.5.0):
-    - `opt`: senaste val för ny match: `surf` (`hard` | `clay` | `grass`), `lvl` (0–2), `len` (2, 4 eller 6 game), `mark` (visa studspunkten, bool)
+    - `opt`: senaste val för ny match: `surf` (`hard` | `clay` | `grass`), `lvl` (0–2), `len` (2, 4 eller 6 game), `mark` (visa studspunkten, bool), `vib` (vibration vid träff, bool, 0.5.2)
     - `match`: matchen som pågår eller null: `surf`, `lvl`, `len` och `m` = ställningen `{g: [game du, game datorn], p: [poäng i gamet eller tiebreaken], tb (bool), tbs (0/1, vem som servade först i tiebreaken), srv (0/1, vem som servar), over: -1}`. Bara ställningen sparas (inte bollen); en avslutad match sparas inte.
     - `stats`: per nivå `"0"`–`"2"`: `[vinster, förluster]`
     - `tips`: antal startade matcher (0–99); tipsen på banan visas de första gångerna

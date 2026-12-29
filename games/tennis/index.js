@@ -3,7 +3,7 @@
 // nivåer, på hårdbana, grus eller gräs, kort match eller helt set med tiebreak. Ställningen sparas efter varje poäng
 // och matchen fortsätter där du var. Lager ovanpå (ny match, meny, hjälp, paus, slut) är ett steg i Bakåt (S.gp).
 import { el } from '../../ui.js';
-import { World, gesture, LEVELS } from './engine.js';
+import { World, gesture, LEVELS, SHOT_NAMES } from './engine.js';
 import { server } from './physics.js';
 import { draw, makeFx, fxEvent } from './art.js';
 
@@ -22,7 +22,7 @@ export const MATCHBOLL = {
 function start(api) {
   const D = api.data();   // { opt, stats, match, tips } i gi.data
   const root = api.root;
-  let W = null, fx = makeFx(), last = 0, dirty = true, overAt = 0, asked = false, lastKind = null;
+  let W = null, fx = makeFx(), last = 0, freeze = 0, dirty = true, overAt = 0, asked = false, lastKind = null;
 
   /* --- DOM --- */
   const cv = el('canvas', { class: 'tn-cv', 'aria-label': 'Tennisbanan. Svep för att slå.' });
@@ -58,6 +58,10 @@ function start(api) {
   function events() {
     for (const e of W.events) {
       fxEvent(fx, W, e);
+      if (e.k === 'hit' && e.who === 0) {
+        if (D.opt.vib && navigator.vibrate) try { navigator.vibrate(e.kind === 'power' || e.max ? [18, 40, 18] : e.perfect ? 22 : 10); } catch { /* ok */ }
+        freeze = now() + (e.kind === 'power' || e.max ? 90 : e.perfect ? 55 : 0);   // träffstopp: ett ögonblick stilla
+      }
       if (e.k === 'hit') api.sound(e.kind === 'power' || e.max ? 'smash' : e.power > 0.75 ? 'hitHard' : 'hit');
       else if (e.k === 'toss') api.sound('toss');
       else if (e.k === 'bounce') { api.sound(W.surf === 'clay' ? 'bounceSoft' : 'bounce'); }
@@ -77,18 +81,41 @@ function start(api) {
   }
 
   /* --- Svep och tangenter --- */
-  let sw = null;
-  cv.addEventListener('pointerdown', (e) => { api.unlock(); sw = { id: e.pointerId, pts: [[e.clientX, e.clientY]], t: now() }; try { cv.setPointerCapture(e.pointerId); } catch { /* ok */ } });
-  cv.addEventListener('pointermove', (e) => { if (sw && e.pointerId === sw.id && sw.pts.length < 400) sw.pts.push([e.clientX, e.clientY]); });
+  // Svepet läses medan fingret rör sig: spåret ritas, slaget och siktet visas direkt, och kommer bollen innan
+  // fingret släpper används svepet som det är (W.holding). Kraften tas ur snärten i slutet av svepet.
+  let sw = null, trail = null;
+  const at = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, e.timeStamp || now()]; };
+  function readSwipe(pts) {
+    const [x0, y0, t0] = pts[0], [x1, y1, t1] = pts[pts.length - 1], dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1;
+    let dev = 0; for (const [x, y] of pts) dev = Math.max(dev, Math.abs((x - x0) * dy - (y - y0) * dx) / L);
+    let vmax = 0;
+    for (let i = pts.length - 1, j = i; i > 0 && t1 - pts[i][2] < 140; i--) {   // fart över minst 24 ms, de sista 140 ms
+      while (j > 0 && pts[i][2] - pts[j][2] < 24) j--;
+      const dt = pts[i][2] - pts[j][2]; if (dt >= 24) vmax = Math.max(vmax, Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]) / dt);
+    }
+    return gesture({ dx, dy, ms: Math.max(1, t1 - t0), bend: dev / L, h: ch, vmax: vmax || undefined });
+  }
+  const label = (g) => SHOT_NAMES[g.kind === 'top' && W && W.meter >= 1 ? 'power' : g.kind];
+  cv.addEventListener('pointerdown', (e) => {
+    api.unlock(); if (sw) return;
+    sw = { id: e.pointerId, pts: [at(e)] }; trail = { pts: sw.pts, live: true, g: null };
+    try { cv.setPointerCapture(e.pointerId); } catch { /* ok */ }
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!sw || e.pointerId !== sw.id || sw.pts.length > 400) return;
+    for (const c of (e.getCoalescedEvents ? e.getCoalescedEvents() : null) || [e]) sw.pts.push(at(c));
+    const g = readSwipe(sw.pts); trail.g = g.len >= 14 ? g : null; trail.name = trail.g ? label(g) : null;
+    if (W && !api.panelKind() && g.len >= 30) W.holding(g);
+  });
   cv.addEventListener('pointerup', (e) => {
     if (!sw || e.pointerId !== sw.id) return;
-    const s = sw; sw = null; s.pts.push([e.clientX, e.clientY]);
-    if (!W || api.panelKind()) return;
-    const [x0, y0] = s.pts[0], [x1, y1] = s.pts[s.pts.length - 1], dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1;
-    let dev = 0; for (const [x, y] of s.pts) dev = Math.max(dev, Math.abs((x - x0) * dy - (y - y0) * dx) / L);
-    W.swipe(gesture({ dx, dy, ms: now() - s.t, bend: dev / L, h: ch }));
+    const s = sw; sw = null; s.pts.push(at(e));
+    if (!W || api.panelKind()) { trail = null; if (W) W.release(); return; }
+    const g = readSwipe(s.pts);
+    trail = { pts: s.pts, live: false, g, name: label(g), end: now() };
+    W.swipe(g);
   });
-  cv.addEventListener('pointercancel', () => { sw = null; });
+  cv.addEventListener('pointercancel', () => { sw = null; trail = null; if (W) W.release(); });
   const keyAim = { l: 0, r: 0 };
   function onKey(e) {
     if (!W || api.panelKind() || document.querySelector('dialog[open]')) return;
@@ -120,6 +147,7 @@ function start(api) {
         el('p', { class: 'tn-stat', text: `Mot den här nivån: ${st[0]} vinster, ${st[1]} förluster` }),
         seg('Längd', 'len', LENS, o.len),
         seg('Visa var bollen studsar', 'mark', [['Ja', 1], ['Nej', 0]], o.mark ? 1 : 0),
+        navigator.vibrate ? seg('Vibration vid träff', 'vib', [['Ja', 1], ['Nej', 0]], o.vib ? 1 : 0) : null,
         el('div', { class: 'tn-row' }, running ? btn('close', 'Avbryt') : null, btn('help', 'Så spelar du'), btn('go', 'Starta', 'hi'))));
     } else if (k === 'more') {
       panel.replaceChildren(card(el('h2', { text: 'Meny' }),
@@ -166,7 +194,7 @@ function start(api) {
     else if (a === 'close') api.panel(null);
     else if (a === 'help') { if (api.panelKind()) api.panel(null); setTimeout(() => api.panel({ kind: 'help' }), 0); }
     else if (a === 'new') { if (api.panelKind()) api.panel(null); setTimeout(() => api.panel({ kind: 'setup' }), 0); }
-    else if (a === 'opt') { const k = b.dataset.k, v = b.dataset.v; D.opt[k] = k === 'surf' ? v : k === 'mark' ? v === '1' : Number(v); api.save(); sync(); }
+    else if (a === 'opt') { const k = b.dataset.k, v = b.dataset.v; D.opt[k] = k === 'surf' ? v : k === 'mark' || k === 'vib' ? v === '1' : Number(v); api.save(); sync(); }
     else if (a === 'go') { newMatch(); api.panel(null); }
     else if (a === 'quitq') { api.panel(null); setTimeout(() => api.panel({ kind: 'quit' }), 0); }
     else if (a === 'quit') { api.panel(null); if (W && W.m.over < 0) { W.m.over = 1; W.phase = 'over'; finished(); api.panel({ kind: 'end' }); } }
@@ -185,13 +213,15 @@ function start(api) {
       if (!cw) resize();
       const gp = api.panelKind(), k = gp ? gp.kind : null;
       if (k !== lastKind) { lastKind = k; dirty = true; }
-      if (W && !gp) { W.update(dt); events(); dirty = true; }
+      if (W && !gp && t >= freeze) { W.update(dt); events(); }
+      if (W && !gp) dirty = true;
       if (overAt && t - overAt > 2600 && !gp) { overAt = 0; api.panel({ kind: 'end' }); }
       if (!dirty) return;
       dirty = false;
       if (!W) { ctx.fillStyle = '#05061a'; ctx.fillRect(0, 0, cw, ch); if (demoW) draw(ctx, cw, ch, demoW, demoFx, { top: 60, bottom: 40, preview: true }); return; }
       const fs = Math.round(Math.max(12, Math.min(cw * 0.038, 17)));
-      draw(ctx, cw, ch, W, fx, { top: 54 + fs * 3.2, bottom: 64, mark: D.opt.mark, tip: tip() });
+      if (trail && !trail.live && t - trail.end > 450) trail = null;
+      draw(ctx, cw, ch, W, fx, { top: 54 + fs * 3.2, bottom: 64, mark: D.opt.mark, tip: tip(), swipe: trail && { ...trail, age: trail.live ? 0 : (t - trail.end) / 450 } });
     },
     sync() { if (!W && api.panelKind()) asked = true; if (!W && asked && !api.panelKind()) { api.exit(); return; } sync(); dirty = true; },
     hide() { if (W && W.m.over < 0 && !api.panelKind()) api.panel({ kind: 'pause' }); if (W && D.match) D.match.m = W.m; api.save(); },

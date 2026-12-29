@@ -19,9 +19,12 @@
 - Your player runs to the ball by themselves. You choose the shot with a swipe anywhere on the screen, ideally as the ball crosses the net towards you:
   - Swipe up: groundstroke with topspin. Angled left or right sets the direction. A fast, long swipe hits harder and deeper, but goes out more easily.
   - Swipe up in an arc: lob. Swipe down: slice. Short swipe down: drop shot. Tap: a safe shot to the middle.
-- Serve: tap to toss the ball and swipe up when it is at the top (MAX). An angled swipe picks the corner of the box.
+- Serve: tap to toss the ball and swipe up when it is at the top (the meter next to the player shows MAX). A single swipe tosses and hits, but is never MAX. An angled swipe picks the corner of the box.
+- While you swipe, the shot is shown: your finger's trail in the shot's colour, the shot's name, the power (the faster the flick at the end of the swipe, the more power) and an arc to a rough area where the ball should land. The area grows the harder and sharper you hit.
+- The ring around your player shrinks as the ball comes: swipe when it is green. After the shot it says PERFECT, GOOD, EARLY or LATE. If you have not lifted your finger in time, the swipe is still used when the ball arrives.
 - Perfect shots fill the power meter at the bottom. When it is full, the next swipe up becomes a power shot.
 - The ring shows where the ball will bounce (can be turned off). With a keyboard: arrow up, arrow down, Q (lob), E (drop shot), space; hold left or right for direction.
+- The phone vibrates briefly on a hit (can be turned off under ⋯).
 - The score is saved after every point; the match continues where you were when you open the game again.
 
 ## Settings

@@ -96,6 +96,8 @@ I18N.add({
   'TIEBREAK': 'TIEBREAK', 'GAME': 'GAME', 'LIKA': 'DEUCE', 'FÖRDEL DU': 'ADVANTAGE YOU', 'FÖRDEL DATORN': 'ADVANTAGE CPU', 'MATCHBOLL': 'MATCH POINT',
   'NÄT – FEL': 'NET – FAULT', 'FEL': 'FAULT', 'MAX': 'MAX', 'PERFEKT': 'PERFECT', 'SENT': 'LATE', 'KASTA IGEN': 'TOSS AGAIN',
   'KRAFT': 'POWER', 'KRAFTSLAG: SVEP UPPÅT': 'POWER SHOT: SWIPE UP',
+  'SÄKERT': 'SAFE', 'ÖVERSKRUV': 'TOPSPIN', 'LOBB': 'LOB', 'SLICE': 'SLICE', 'STOPPBOLL': 'DROP SHOT', 'KRAFTSLAG': 'POWER SHOT', 'BRA': 'GOOD', 'TIDIGT': 'EARLY',
+  'Vibration vid träff': 'Vibrate on hit',
   'HÅRDBANA': 'HARD COURT', 'GRUS': 'CLAY', 'GRÄS': 'GRASS', 'MATCHEN FORTSÄTTER': 'MATCH RESUMES',
 }, [
   [/^Mot den här nivån: (\d+) vinster, (\d+) förluster$/, 'Against this level: $1 wins, $2 losses'],

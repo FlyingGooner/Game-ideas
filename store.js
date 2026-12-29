@@ -27,7 +27,7 @@ function chessStats(o) {
 // Matchboll (tennis, 0.5.0): val, resultat per nivå [vinster, förluster], matchen som pågår (ställningen) och hur många
 // matcher som startats (tipsen visas de första gångerna).
 const SURFS = ['hard', 'clay', 'grass'], LENS = [2, 4, 6];
-const tennisOpt = (o) => ({ surf: pick(o.surf, SURFS, 'hard'), lvl: int(o.lvl, 0, 2, 1), len: pick(o.len, LENS, 4), mark: o.mark !== false });
+const tennisOpt = (o) => ({ surf: pick(o.surf, SURFS, 'hard'), lvl: int(o.lvl, 0, 2, 1), len: pick(o.len, LENS, 4), mark: o.mark !== false, vib: o.vib !== false });
 function tennisScore(m, len) {
   if (!isObj(m)) return null;
   const g = Array.isArray(m.g) ? m.g : [], p = Array.isArray(m.p) ? m.p : [];

@@ -85,3 +85,33 @@ test('du servar och slår tillbaka med svep', () => {
   }
   assert.ok(hits >= 3, 'slag: ' + hits);
 });
+
+test('svep: snärt ger kraft, rakt fram inom dödzonen, båge = lobb, betyg', async () => {
+  const { gesture, rating } = await import('../../games/tennis/engine.js');
+  const slow = gesture({ dx: 0, dy: -200, ms: 500, bend: 0, h: 800 }), snap = gesture({ dx: 0, dy: -200, ms: 500, bend: 0, h: 800, vmax: 1.8 });
+  assert.ok(snap.pw > slow.pw + 0.4, 'snärten i slutet ger mer kraft');
+  assert.equal(gesture({ dx: 10, dy: -200, ms: 150, bend: 0, h: 800 }).aim, 0, 'nästan rakt = mitten');
+  assert.ok(gesture({ dx: 150, dy: -200, ms: 150, bend: 0, h: 800 }).aim > 0.8);
+  assert.equal(gesture({ dx: 40, dy: -200, ms: 200, bend: 0.2, h: 800 }).kind, 'lob');
+  assert.equal(gesture({ dx: 4, dy: -20, ms: 200, bend: 0.5, h: 800 }).kind, 'top', 'kort skakigt svep blir inte lobb');
+  assert.equal(rating(0.5, false), 'BRA'); assert.equal(rating(1.2, false), 'TIDIGT'); assert.equal(rating(0.1, false), 'SENT');
+});
+
+test('svep som pågår används när bollen kommer, siktet följer svepet', async () => {
+  const { World, gesture } = await import('../../games/tennis/engine.js');
+  let hits = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    let x = seed; const rnd = () => ((x = (x * 16807) % 2147483647) / 2147483647);
+    const w = new World({ lvl: 0, len: 2, rnd });
+    w.m.srv = 1; w.startPoint();
+    for (let i = 0; i < 2400 && w.m.over < 0; i++) {
+      const g = gesture({ dx: 60, dy: -220, ms: 160, bend: 0, h: 800 });
+      if (w.phase === 'rally' && w.ball.by === 1) w.holding(g);
+      const n = w.rally; w.update(1 / 30); if (w.rally > n && w.ball.by === 0) { hits++; break; }
+      if (w.phase === 'dead') break;
+    }
+    const a = w.aimOf(gesture({ dx: 150, dy: -200, ms: 150, bend: 0, h: 800 }));
+    assert.ok(a && a.x > 2.5 && a.z < 0, 'siktet åt höger på andra planhalvan');
+  }
+  assert.ok(hits >= 10, 'hållna svep slog tillbaka ' + hits + ' av 20');
+});

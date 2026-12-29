@@ -117,11 +117,12 @@ function arena(ctx, cam, surf) {
   poly(ctx, cam, [[-C.WD, 0, -C.L], [C.WD, 0, -C.L], [C.WD, 0, C.L], [-C.WD, 0, C.L]], K.court);
   if (surf === 'grass') {
     for (let i = 0; i < 14; i += 2) { const z0 = -C.L - 1.7 + i * ((2 * C.L + 3.4) / 14), z1 = z0 + (2 * C.L + 3.4) / 14; poly(ctx, cam, [[-C.WD - 3.5, 0, z0], [C.WD + 3.5, 0, z0], [C.WD + 3.5, 0, z1], [-C.WD - 3.5, 0, z1]], K.court2); }
-    for (const zs of [-1, 1]) for (let i = 0; i < 26; i++) {   // nött gräs vid baslinjerna
-      const x = (r() - 0.5) * 2.6, z = zs * (C.L - 0.2 + r() * 1.4), a = 0.03 + r() * 0.05;
-      ellipse(ctx, cam, x, z, 0.2 + r() * 0.35, 'rgba(196,176,110,' + a.toFixed(2) + ')', null, 0, 0.08 + r() * 0.12);
+    for (const zs of [-1, 1]) {   // nött gräs: stora fläckar bakom baslinjen och mindre vid servelinjen
+      for (let i = 0; i < 18; i++) { const x = (r() - 0.5) * 3.4, z = zs * (C.L + 0.2 + r() * 1.6); ellipse(ctx, cam, x, z, 0.5 + r() * 0.7, 'rgba(178,160,98,' + (0.04 + r() * 0.05).toFixed(2) + ')', null, 0, 0.25 + r() * 0.35); }
+      for (let i = 0; i < 6; i++) { const x = (r() - 0.5) * 1.2, z = zs * (C.SV + (r() - 0.5) * 0.8); ellipse(ctx, cam, x, z, 0.3 + r() * 0.4, 'rgba(178,160,98,' + (0.03 + r() * 0.04).toFixed(2) + ')', null, 0, 0.2 + r() * 0.2); }
     }
   }
+  if (surf === 'clay') for (const zs of [-1, 1]) for (let i = 0; i < 14; i++) { const x = (r() - 0.5) * 3.6, z = zs * (C.L + (r() - 0.3) * 1.6); ellipse(ctx, cam, x, z, 0.4 + r() * 0.6, 'rgba(120,50,22,' + (0.04 + r() * 0.05).toFixed(2) + ')', null, 0, 0.15 + r() * 0.2); }
   // ytans struktur: små prickar i två toner
   for (let i = 0; i < 900; i++) {
     const x = (r() * 2 - 1) * (C.WD + 3), z = (r() * 2 - 1) * (C.L + 5), p = P(cam, x, 0, z), s = Math.max(0.6, size(cam, 0.05, p[2]));
@@ -139,6 +140,8 @@ function arena(ctx, cam, surf) {
   const vz = (x, z0, z1) => poly(ctx, cam, [[x - lw / 2, 0, z0], [x + lw / 2, 0, z0], [x + lw / 2, 0, z1], [x - lw / 2, 0, z1]], col);
   hx(-L, -D, D, 0.1); hx(L, -D, D, 0.1); hx(-S, -W, W); hx(S, -W, W);
   vz(-D, -L, L); vz(D, -L, L); vz(-W, -L, L); vz(W, -L, L); vz(0, -S, S); vz(0, -L, -L + 0.15); vz(0, L - 0.15, L);
+  // livet runt banan: bollkallar vid nätstolparna, linjedomare, bänkar och kylbox, fotografer
+  courtside(ctx, cam);
   // nätets skugga (ljuset kommer snett bakifrån)
   const xp = C.WD + 0.914;
   poly(ctx, cam, [[-xp, 0, 0], [xp, 0, 0], [xp + 0.3, 0, 0.75], [-xp + 0.3, 0, 0.65]], 'rgba(0,0,20,0.22)');
@@ -168,6 +171,34 @@ function drawCrowd(ctx, list, t, cheer) {
     ctx.fillStyle = d.c; ctx.fillRect(d.x - d.s, d.y - d.s * 1.4 - jump, d.s * 2, d.s * 2.2);
     if (d.head) { ctx.fillStyle = '#d8a882'; ctx.fillRect(d.x - d.s * 0.6, d.y - d.s * 2.5 - jump, d.s * 1.2, d.s * 1.1); }
     if (k > 0.5 && d.head && Math.sin(t * 9 + d.ph * 3) > 0.96) { ctx.fillStyle = '#ffffff'; ctx.fillRect(d.x - d.s * 1.5, d.y - d.s * 4 - jump, d.s * 3, d.s * 3); }   // kamerablixtar
+  }
+}
+
+// Enkla figurer runt banan (stillastående): kropp av en låda och ett huvud. pose: 'sit', 'crouch' eller 'stand'.
+function figure(ctx, cam, x, z, face, col, pose) {
+  const sit = pose === 'sit', cr = pose === 'crouch', y0 = sit ? 0.45 : cr ? 0.3 : 0.85;
+  if (!cr) for (const s of [-1, 1]) line(ctx, P(cam, x + s * 0.1, y0, z), P(cam, x + s * 0.1 + (sit ? 0 : 0), 0, z + (sit ? -face * 0.35 : 0)), Math.max(1, size(cam, 0.1, P(cam, x, 0, z)[2])), '#1c2040');
+  box(ctx, cam, [x, y0 + 0.28, z], 0.2, 0.28, 0.12, 0, face, 0, col);
+  const hd = P(cam, x, y0 + 0.72, z), r = Math.max(1.2, size(cam, 0.12, hd[2]));
+  ctx.fillStyle = '#d8a882'; ctx.beginPath(); ctx.arc(hd[0], hd[1], r, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#2a1d14'; ctx.beginPath(); ctx.arc(hd[0], hd[1] - r * 0.25, r * 1.02, Math.PI, Math.PI * 2); ctx.fill();
+}
+function courtside(ctx, cam) {
+  const xp = C.WD + 0.914, by = -C.L - 5.6;
+  // bollkallar på huk vid nätstolparna, linjedomare på stolar vid bortre baslinjen
+  for (const s of [-1, 1]) figure(ctx, cam, s * (xp + 0.6), -0.5, -1, '#36d6e7', 'crouch');
+  for (const x of [-C.WD - 2.2, -1.6, 1.6, C.WD + 2.2]) { box(ctx, cam, [x, 0.42, by - 0.2], 0.22, 0.03, 0.22, 0, -1, 0, '#2a3170'); figure(ctx, cam, x, by, -1, '#ff5fa2', 'sit'); }
+  // bänkar, handdukar och kylbox bredvid domarstolen
+  const bx = -(C.WD + 2.9);
+  for (const dz of [-1.6, 1.6]) { box(ctx, cam, [bx, 0.42, dz], 0.25, 0.04, 0.6, 0, -1, 0, '#c8f03c'); box(ctx, cam, [bx - 0.22, 0.7, dz], 0.03, 0.28, 0.6, 0, -1, 0, '#9cc21f'); }
+  box(ctx, cam, [bx + 0.1, 0.3, 0], 0.3, 0.3, 0.25, 0, -1, 0, '#e8ecff');
+  box(ctx, cam, [bx + 0.1, 0.62, 0], 0.32, 0.03, 0.27, 0, -1, 0, '#36d6e7');
+  for (const dz of [-0.9, -0.75, 0.8]) { const b0 = P(cam, bx + 0.45, 0, dz), b1 = P(cam, bx + 0.45, 0.32, dz); line(ctx, b0, b1, Math.max(1.5, size(cam, 0.09, b0[2])), dz > 0 ? '#ffd23f' : '#7cf29a'); }
+  // fotografer längs högra sidan nära bortre hörnet
+  for (const [x, z] of [[C.WD + 3.2, -C.L - 1.5], [C.WD + 3.4, -C.L + 1.2], [C.WD + 3.2, -C.L + 4]]) {
+    figure(ctx, cam, x, z, -1, '#3b4170', 'sit');
+    const c = P(cam, x - 0.25, 1.0, z + 0.1), r = Math.max(1.5, size(cam, 0.12, c[2]));
+    ctx.fillStyle = '#111'; ctx.fillRect(c[0] - r * 1.5, c[1] - r, r * 3, r * 2); ctx.fillStyle = '#7d8bb8'; ctx.beginPath(); ctx.arc(c[0] - r * 1.6, c[1], r * 0.8, 0, Math.PI * 2); ctx.fill();
   }
 }
 
@@ -420,6 +451,79 @@ function fire(ctx, cam, fx, W) {
   ctx.globalAlpha = 1;
 }
 
+/* ---------- Svepen: fingrets spår, slagets namn och kraft, bågen till målet, tajmingring och servemätare ---------- */
+const SHOT_COL = { top: '#ffd23f', slice: '#5fa8ff', lob: '#ffffff', drop: '#c4b0ff', power: '#ff4a3d', tap: '#e8ecff', serve: '#ffffff' };
+const ARC_H = { top: 2.3, slice: 1.7, lob: 6.5, drop: 2.0, power: 1.5, tap: 2.2, serve: 1.2 };
+// Bågen från din spelare dit slaget siktar: riktningen från svepets vinkel, kraften (svepets fart) som tjocklek och fyllnad.
+function aimGuide(ctx, cam, W, o) {
+  const live = o.swipe && o.swipe.live && o.swipe.g, g = live || (W.queued && W.queued.g) || W.queuedServe;
+  if (!g || W.auto || !W.aimOf) return;
+  const a = W.aimOf(g), P = W.pl[0], serving = a.kind === 'serve';
+  if (!serving && (W.phase !== 'rally' || W.ball.by === 0)) return;
+  const col = SHOT_COL[a.kind] || '#fff', H = ARC_H[a.kind] || 2, alpha = live ? 0.95 : 0.6, pw = a.pw || 0;
+  const x0 = serving ? W.ball.x : P.x, y0 = serving ? 2.6 : 1.1, z0 = P.z - 0.4;
+  const n = 18; ctx.fillStyle = col;
+  for (let i = 1; i < n; i++) {
+    const k = i / n, x = lerp(x0, a.x, k), z = lerp(z0, a.z, k), y = lerp(y0, 0, k) + 4 * H * k * (1 - k) * (serving ? 0.4 : 1);
+    const p = P_(cam, x, y, z), r = Math.max(1.2, size(cam, 0.05 + 0.06 * pw, p[2])) * (1 + 0.25 * Math.sin(W.t * 12 - i * 0.7));
+    ctx.globalAlpha = alpha * (0.35 + 0.65 * k) * (k > 0.75 ? (1 - k) / 0.25 : 1); ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI * 2); ctx.fill();
+  }
+  // Målet är ungefärligt: ett mjukt område som växer med kraft och vinkel (samma risk som slaget har).
+  const spread = serving ? 0.5 + 0.4 * pw : 0.45 + 0.45 * pw * pw + 0.25 * Math.abs(g.aim || 0) + (a.kind === 'power' ? 0.2 : 0);
+  for (let j = 3; j >= 1; j--) ellipse(ctx, cam, a.x, a.z, spread * j / 2.2, col + (j === 1 ? '40' : j === 2 ? '24' : '14'), null, 0, spread * j / 2.2 * 1.3);
+  const pul = (W.t * 1.5) % 1;
+  ctx.globalAlpha = alpha * (1 - pul);
+  ellipse(ctx, cam, a.x, a.z, spread * (0.6 + 0.8 * pul), null, col, 1.5, spread * (0.6 + 0.8 * pul) * 1.3);
+  ctx.globalAlpha = 1;
+}
+const P_ = (cam, x, y, z) => P(cam, x, y, z);
+// Ringen runt din spelare krymper när bollen närmar sig: grön = svep nu (0,2–0,8 s kvar), röd = sent.
+function timingRing(ctx, cam, W) {
+  const lead = W.lead && W.lead(); if (lead == null || W.queued) return;
+  const P = W.pl[0], r = 0.5 + clamp(lead - 0.2, 0, 1.3) * 0.7, now = lead >= 0.2 && lead <= 0.8;
+  const col = lead > 0.8 ? 'rgba(160,176,216,0.55)' : now ? 'rgba(124,242,154,0.95)' : 'rgba(255,138,125,0.9)';
+  if (now) ellipse(ctx, cam, P.x, P.z, 0.5, 'rgba(124,242,154,0.18)', null, 0, 0.5);
+  ellipse(ctx, cam, P.x, P.z, 0.5, null, 'rgba(255,255,255,0.35)', 1);
+  ellipse(ctx, cam, P.x, P.z, r, null, col, now ? 3 : 2);
+}
+// Mätaren vid uppkastet: fylls när bollen stiger, full (MAX) högst upp.
+function serveMeter(ctx, cam, W) {
+  if (W.auto || W.phase !== 'toss' || server(W.m) !== 0) return;
+  const P = W.pl[0], b = W.ball, q = clamp(1 - Math.abs(b.vy) / 5.4, 0, 1), p = P_(cam, P.x + 0.9, 1.2, P.z), hgt = Math.max(60, size(cam, 1.8, p[2])), wd = Math.max(10, hgt * 0.16);
+  const x = p[0], y = p[1] - hgt;
+  rrect(ctx, x - 3, y - 3, wd + 6, hgt + 6, 5); ctx.fillStyle = 'rgba(5,6,26,0.8)'; ctx.fill();
+  ctx.fillStyle = 'rgba(255,74,61,0.35)'; ctx.fillRect(x, y, wd, hgt * 0.1);
+  const g = ctx.createLinearGradient(0, y + hgt, 0, y); g.addColorStop(0, '#36d6e7'); g.addColorStop(0.75, '#7cf29a'); g.addColorStop(1, '#ffd23f');
+  ctx.fillStyle = q > 0.9 ? '#ff4a3d' : g; ctx.fillRect(x, y + hgt * (1 - q), wd, hgt * q);
+  ctx.font = '900 ' + Math.round(wd * 0.9) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillStyle = q > 0.9 ? '#ff8a7d' : '#e8ecff';
+  ctx.fillText('MAX', x + wd / 2, y - 4);
+}
+// Fingrets spår i slagets färg med en pil, och slagets namn med kraften (svepets fart) i en liten mätare.
+function swipeOverlay(ctx, w, h, W, o) {
+  const s = o.swipe; if (!s || s.pts.length < 2) return;
+  const g = s.g, a = g && W.aimOf ? W.aimOf(g) : null, kind = a ? a.kind : 'tap', col = SHOT_COL[kind] || '#fff', pw = g ? g.pw : 0, fade = 1 - (s.age || 0);
+  const pts = s.pts.length > 60 ? s.pts.filter((_, i) => i % Math.ceil(s.pts.length / 60) === 0 || i === s.pts.length - 1) : s.pts;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let i = 1; i < pts.length; i++) {
+    const k = i / pts.length; ctx.globalAlpha = fade * (0.25 + 0.65 * k);
+    ctx.strokeStyle = col; ctx.lineWidth = (3 + 11 * pw) * (0.4 + 0.6 * k);
+    ctx.beginPath(); ctx.moveTo(pts[i - 1][0], pts[i - 1][1]); ctx.lineTo(pts[i][0], pts[i][1]); ctx.stroke();
+  }
+  const e = pts[pts.length - 1], b = pts[Math.max(0, pts.length - 6)], ang = Math.atan2(e[1] - b[1], e[0] - b[0]), ah = 10 + 10 * pw;
+  if (g && g.kind !== 'tap') { ctx.globalAlpha = fade; ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(e[0] + Math.cos(ang) * ah, e[1] + Math.sin(ang) * ah); ctx.lineTo(e[0] + Math.cos(ang + 2.5) * ah, e[1] + Math.sin(ang + 2.5) * ah); ctx.lineTo(e[0] + Math.cos(ang - 2.5) * ah, e[1] + Math.sin(ang - 2.5) * ah); ctx.closePath(); ctx.fill(); }
+  if (s.name) {
+    const st0 = pts[0], fs = Math.round(clamp(w * 0.042, 13, 18)), tx = clamp(st0[0], 70, w - 70), ty = clamp(st0[1] + (g && g.kind !== 'tap' && st0[1] > e[1] ? 34 : -40), 70, h - 30);
+    ctx.globalAlpha = fade; ctx.font = 'italic 900 ' + fs + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const name = tr(s.name); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(5,6,26,0.85)'; ctx.strokeText(name, tx, ty); ctx.fillStyle = col; ctx.fillText(name, tx, ty);
+    if (g && g.kind !== 'tap' && kind !== 'power') {
+      const bw = fs * 5, bx = tx - bw / 2, by = ty + fs * 0.75, n = 10, sw = (bw - (n - 1) * 2) / n;
+      rrect(ctx, bx - 3, by - 3, bw + 6, 10, 4); ctx.fillStyle = 'rgba(5,6,26,0.8)'; ctx.fill();
+      for (let i = 0; i < n; i++) { ctx.fillStyle = i < Math.round(pw * n) ? (i < 4 ? '#36d6e7' : i < 8 ? '#7cf29a' : '#ff8a3d') : 'rgba(255,255,255,0.12)'; ctx.fillRect(bx + i * (sw + 2), by, sw, 4); }
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
 /* ---------- Allt: o = { top, bottom (plats för knappar), mark (studspunkten), preview, names, tip } ---------- */
 const cache = new Map();
 function staticOf(ctx, w, h, o, surf) {
@@ -459,12 +563,14 @@ export function draw(ctx, w, h, W, fx, o = {}) {
   chair(ctx, cam, W.t);
   net(ctx, cam);
   drawFx(ctx, cam, fx, W, false);
+  if (!o.preview) timingRing(ctx, cam, W);
   if (b.z >= 0) shadow(ctx, cam, b);
   for (const it of items) if (it.z >= 0) it.d();
   fire(ctx, cam, fx, W);
+  if (!o.preview) { aimGuide(ctx, cam, W, o); serveMeter(ctx, cam, W); }
   ctx.restore();
   texts(ctx, w, h, W, o);
-  if (!o.preview) hud(ctx, w, h, W, o);
+  if (!o.preview) { hud(ctx, w, h, W, o); swipeOverlay(ctx, w, h, W, o); }
   return cam;
 }
 

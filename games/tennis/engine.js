@@ -16,18 +16,23 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const timing = (lead) => (lead < 0.2 ? 0.3 + 3.5 * lead : lead <= 0.8 ? 1 : Math.max(0.7, 1 - (lead - 0.8) * 0.5));
 function gauss(rnd) { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
 
-// Ett svep → slag. g: { dx, dy (px, uppåt negativt), ms, bend (största avvikelse från en rak linje / längd), h (skärmhöjd) }.
-//   tryck: säkert slag mot mitten · uppåt: grundslag med överskruv (snett = riktning, fort = hårdare)
+// Ett svep → slag. g: { dx, dy (px, uppåt negativt), ms, bend (största avvikelse från en rak linje / längd), h (skärmhöjd),
+// vmax (högsta farten i px/ms under svepets sista del, valfri) }.
+//   tryck: säkert slag mot mitten · uppåt: grundslag med överskruv (snett = riktning, snärt = hårdare)
 //   uppåt i en båge: lobb · nedåt: slice · kort nedåt: stoppboll
+export const SHOT_NAMES = { tap: 'SÄKERT', top: 'ÖVERSKRUV', lob: 'LOBB', slice: 'SLICE', drop: 'STOPPBOLL', power: 'KRAFTSLAG' };
 export function gesture(g) {
   const L = Math.hypot(g.dx, g.dy), h = g.h || 700;
-  if (L < 14) return { kind: 'tap', aim: 0, pw: 0.35 };
-  const v = L / Math.max(40, g.ms);   // px/ms
-  const pw = clamp(0.4 * Math.min(1, L / (0.3 * h)) + 0.6 * clamp((v - 0.35) / 1.4, 0, 1), 0, 1);
-  const aim = clamp(Math.atan2(g.dx, Math.abs(g.dy)) / (40 * Math.PI / 180), -1, 1);
-  if (g.dy < 0) return { kind: g.bend > 0.16 ? 'lob' : 'top', aim, pw };
-  return { kind: L < 0.11 * h ? 'drop' : 'slice', aim, pw };
+  if (L < 14) return { kind: 'tap', aim: 0, pw: 0.35, len: L };
+  const v = g.vmax || L / Math.max(40, g.ms);   // px/ms: snärten i slutet av svepet säger mest om kraften
+  const pw = clamp(0.35 * Math.min(1, L / (0.28 * h)) + 0.65 * clamp((v - 0.3) / 1.5, 0, 1), 0, 1);
+  const deg = Math.atan2(g.dx, Math.abs(g.dy)) * 180 / Math.PI, dead = 5;   // rakt fram inom ±5°
+  const aim = Math.abs(deg) < dead ? 0 : clamp(Math.sign(deg) * (Math.abs(deg) - dead) / 35, -1, 1);
+  if (g.dy < 0) return { kind: g.bend > 0.13 && L > 0.08 * h ? 'lob' : 'top', aim, pw, len: L };
+  return { kind: L < 0.11 * h ? 'drop' : 'slice', aim, pw, len: L };
 }
+// Betyget på tajmingen: hur långt innan träffen svepet kom (s).
+export const rating = (lead, late) => (late || lead < 0.2 ? 'SENT' : lead > 0.8 ? 'TIDIGT' : 'BRA');
 
 export class World {
   // o: { surf, lvl, len, auto (båda spelas av datorn, demon), score (sparad ställning), rnd }
@@ -52,7 +57,7 @@ export class World {
     R.x = R.tx = half * 2.4; R.z = R.tz = -S * (C.L + 0.6);
     P.plan = R.plan = null; P.swing = R.swing = -1;
     Object.assign(this.ball, newBall(sx + 0.25 * S, 1.0, S * (C.L + 0.05)));
-    this.phase = 'serve'; this.pt = this.t; this.queued = null; this.late = false; this.hint = null; this.trail = []; this.rally = 0;
+    this.phase = 'serve'; this.pt = this.t; this.queued = null; this.hold = null; this.late = false; this.hint = null; this.trail = []; this.rally = 0;
   }
   toss() {
     if (this.phase !== 'serve') return;
@@ -146,19 +151,42 @@ export class World {
   /* ---------- Slagen ---------- */
   // Du: ett svep (gesture()) som väntar tills bollen är framme. Tidigt svep och rätt plats = bättre slag.
   swipe(g) {
+    const h0 = this.hold; this.hold = null;
     if (this.auto) return;
     if (this.phase === 'serve' && server(this.m) === 0) { this.toss(); if (g.kind === 'tap') return; this.queuedServe = g; return; }
     if (this.phase === 'toss' && server(this.m) === 0) { this.hitServe(g); return; }
     if (this.phase !== 'rally' || this.ball.by === 0) return;
     if (this.late) { this.hitMe(g, 0.22, true); return; }
-    this.queued = { g, at: this.t };
+    this.queued = { g, at: this.queued && this.queued.g.kind === g.kind ? this.queued.at : h0 ? h0.at : this.t };   // tajmingen räknas från när svepet började
   }
-  hitServe(g) {
+  // Ett svep som pågår (fingret är kvar): används om bollen kommer innan fingret släpper.
+  holding(g) { if (this.auto || this.phase !== 'rally' || this.ball.by === 0) { this.hold = null; return; } this.hold = this.hold ? { g, at: this.hold.at } : { g, at: this.t }; }
+  release() { this.hold = null; }
+  hitServe(g, auto) {
     const b = this.ball; if (b.y < 1.6) return;
-    const q = 1 - Math.min(1, Math.abs(b.vy) / 5.4);
+    let q = 1 - Math.min(1, Math.abs(b.vy) / 5.4);
+    if (auto) q = Math.min(q, 0.8);   // ett enda svep kastar upp och slår: bra, men aldrig MAX
     this.queuedServe = null; this.serve(g.kind === 'tap' ? q * 0.7 : q, g.aim, g.kind === 'tap' ? 0.4 : g.pw);
   }
-  hitMe(g, q, late) {
+  // Var ditt slag kommer att hamna (utan spridning) – för siktmarkeringen medan du sveper.
+  aimOf(g) {
+    if (!g) return null;
+    if ((this.phase === 'serve' || this.phase === 'toss') && server(this.m) === 0) {
+      const { half } = this.srvBox(), pw = g.kind === 'tap' ? 0.4 : g.pw, aim = g.kind === 'tap' ? 0 : g.aim;
+      return { kind: 'serve', spin: 'serve', x: half * C.W / 2 + aim * 1.85, z: -(C.SV - 0.5 - (1 - pw) * 1.6), pw };
+    }
+    if (g.kind === 'tap') return { kind: 'tap', spin: 'top', x: 0, z: -(7.0 + 3.9 * 0.3), pw: 0.3 };
+    const power = g.kind === 'top' && this.meter >= 1, pw = g.pw;
+    const depth = power ? 9.6 + pw * 1.2 : g.kind === 'top' ? 7.0 + 3.9 * pw : g.kind === 'slice' ? 7.6 + 3.4 * pw : g.kind === 'lob' ? 9.2 + 2.2 * pw : 2.2 + 1.6 * pw;
+    return { kind: power ? 'power' : g.kind, spin: power ? 'power' : g.kind, x: g.aim * 3.6, z: -depth, pw };
+  }
+  // Tajmingen för ringen runt din spelare: sekunder kvar tills bollen är framme, eller null.
+  lead() {
+    const P = this.pl[0], b = this.ball;
+    if (this.auto || this.phase !== 'rally' || b.by !== 1 || !P.plan || !P.plan.t || P.plan.leave) return null;
+    return P.plan.t - this.t;
+  }
+  hitMe(g, q, late, lead = 0.5) {
     const P = this.pl[0], b = this.ball, dist = Math.abs(b.x - P.x), opp = this.pl[1];
     q *= dist < 0.8 ? 1 : dist < ME.reach ? 0.78 : 0.38;
     let kind = g.kind, aim = g.aim, pw = g.pw, spin, speed, depth;
@@ -179,9 +207,10 @@ export class World {
     const v = solve(from, { x: tx, z: tz }, speed, spin, -0.15 + 0.45 * q);
     this.shoot(0, from, v, spin);
     this.meter = power ? 0 : Math.min(1, this.meter + (perfect ? 0.22 : q > 0.6 ? 0.07 : 0));
-    if (perfect) { this.stats.perfect++; this.say('PERFEKT', { dur: 0.7, big: false, color: '#7cf29a' }); }
-    if (late) this.say('SENT', { dur: 0.6, big: false, color: '#ffb36b' });
-    this.emit('hit', { who: 0, kind: spin, power: power ? 1 : speed / 30, perfect });
+    const rate = perfect ? 'PERFEKT' : rating(lead, late);
+    if (perfect) this.stats.perfect++;
+    this.say(rate, { dur: 0.7, big: false, color: { PERFEKT: '#7cf29a', BRA: '#36d6e7', TIDIGT: '#ffd23f', SENT: '#ffb36b' }[rate] });
+    this.emit('hit', { who: 0, kind: spin, power: power ? 1 : speed / 30, perfect, rate });
     this.recover(0, tx);
   }
   // Datorn väljer slag efter läget: lobb eller passering när du står vid nätet, ibland stoppboll när du står långt bak.
@@ -242,7 +271,7 @@ export class World {
       step(b, this.surf);
       const s = server(this.m);
       if (this.ai(s) && this.t - this.pt >= this.aiHitAt) { this.serve(0.9, 0, 0.7); return; }
-      if (s === 0 && this.queuedServe && Math.abs(b.vy) < 0.6) { this.hitServe(this.queuedServe); return; }
+      if (s === 0 && this.queuedServe && Math.abs(b.vy) < 0.6) { this.hitServe(this.queuedServe, true); return; }
       if (b.vy < 0 && b.y < 1.3) { this.phase = 'serve'; this.pt = this.t - 0.4; this.queuedServe = null; Object.assign(b, newBall(b.x, 1.0, b.z)); if (s === 0) this.say('KASTA IGEN', { dur: 0.8, big: false }); }
       return;
     }
@@ -287,7 +316,8 @@ export class World {
       return;
     }
     if (front <= 0.6 && front >= -0.4 && dx <= ME.lunge) {
-      if (this.queued) this.hitMe(this.queued.g, timing(this.t - this.queued.at), false);
+      const q = this.queued || (this.hold && this.hold.g.len >= 30 ? this.hold : null);
+      if (q) { this.hold = null; this.hitMe(q.g, timing(this.t - q.at), false, this.t - q.at); }
     } else if (front < -0.4 && front > -1.7 && dx <= ME.lunge) this.late = true;
     else this.late = false;
   }
