@@ -19,6 +19,7 @@ const LOOK = [
   { shirt: '#36d6e7', shorts: '#16224d', hair: '#3a2614', skin: '#e8b890', shoe: '#f2f2f2', frame: '#36d6e7' },
   { shirt: '#ff5fa2', shorts: '#3a0f2c', hair: '#141414', skin: '#c98f66', shoe: '#2b2b33', frame: '#ffd23f' },
 ];
+const lookOf = (W, i) => (i === 1 && W.look) || LOOK[i];
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 
 /* ---------- Färger: platt skuggning ---------- */
@@ -101,6 +102,16 @@ function arena(ctx, cam, surf) {
     poly(ctx, cam, [[-24, y0, z0], [24, y0, z0], [24, y1, z0], [-24, y1, z0]], i % 2 ? '#5b535a' : '#554d54');
   }
   for (const x of [-6.2, 6.2]) poly(ctx, cam, [[x - 0.4, ST.base, ZB - 0.3], [x + 0.4, ST.base, ZB - 0.3], [x + 0.4, ST.base + high, ZB - 0.3 - depth], [x - 0.4, ST.base + high, ZB - 0.3 - depth]], '#6b6268');   // trappor
+  // taket med lampramper över bakre läktaren
+  const rz = ZB - 0.3 - depth, ry = ST.base + high + 1.2;
+  poly(ctx, cam, [[-24, ry, rz], [24, ry, rz], [24, ry + 2.2, rz - 0.5], [-24, ry + 2.2, rz - 0.5]], '#241e24');
+  for (let i = 0; i < 9; i++) {
+    const lx = -16 + i * 4, c = P(cam, lx, ry + 0.6, rz + 0.05), lw = size(cam, 2.2, c[2]), lh = size(cam, 0.5, c[2]);
+    const gl = ctx.createRadialGradient(c[0], c[1], 1, c[0], c[1], lw * 1.6);
+    gl.addColorStop(0, 'rgba(255,246,220,0.5)'); gl.addColorStop(1, 'rgba(255,246,220,0)');
+    ctx.fillStyle = gl; ctx.fillRect(c[0] - lw * 1.6, c[1] - lw * 1.6, lw * 3.2, lw * 3.2);
+    ctx.fillStyle = '#fff6dc'; ctx.fillRect(c[0] - lw / 2, c[1] - lh / 2, lw, lh);
+  }
   // sidoläktarna: steg som stiger utåt från väggarna, ritas utifrån och in
   for (const sx of [-1, 1]) for (let i = ST.rows - 1; i >= 0; i--) {
     const xa = sx * (XW + 0.3 + i * ST.step), xb = sx * (XW + 0.3 + (i + 1) * ST.step), ya = ST.base + i * ST.rise, yb = ya + ST.rise;
@@ -186,7 +197,7 @@ function crowdOf(cam) {
 function drawCrowd(ctx, list, t, cheer) {
   const k = cheer == null ? 0 : clamp(1 - (t - cheer) / 1.8, 0, 1);
   for (const d of list) {
-    const jump = k ? Math.max(0, Math.sin(t * 14 + d.ph)) * d.s * 2.4 * k : Math.sin(t * 1.3 + d.ph) * d.s * 0.15;
+    const jump = k ? Math.max(0, Math.sin(t * 14 + d.ph)) * d.s * 2.4 * k : 0;
     ctx.fillStyle = d.c; ctx.fillRect(d.x - d.s, d.y - d.s * 1.4 - jump, d.s * 2, d.s * 2.2);
     if (d.head) { ctx.fillStyle = '#d8a882'; ctx.fillRect(d.x - d.s * 0.6, d.y - d.s * 2.5 - jump, d.s * 1.2, d.s * 1.1); ctx.fillStyle = d.hair; ctx.fillRect(d.x - d.s * 0.6, d.y - d.s * 2.6 - jump, d.s * 1.2, d.s * 0.4); }
     if (k > 0.5 && d.head && Math.sin(t * 9 + d.ph * 3) > 0.96) { ctx.fillStyle = '#ffffff'; ctx.fillRect(d.x - d.s * 1.5, d.y - d.s * 4 - jump, d.s * 3, d.s * 3); }   // kamerablixtar
@@ -333,7 +344,9 @@ function player(ctx, cam, p, look, W, i) {
   const bx = (c, hx, hy, hz, t, col) => box(ctx, cam, c, hx * S, hy * S, hz * S, t, side, 0, col);
   const tw = k.tw, twH = tw * 0.35;
   // skugga
-  ellipse(ctx, cam, x + 0.25, z + 0.2, 0.45, 'rgba(0,0,10,0.3)', null, 0, 0.3);
+  // skuggor: en från varje strålkastarbank och en mörkare under fötterna
+  for (const sx of [-1, 1]) ellipse(ctx, cam, x + sx * 0.5, z + 0.35, 0.55, 'rgba(0,0,10,0.13)', null, 0, 0.22);
+  ellipse(ctx, cam, x, z + 0.05, 0.34, 'rgba(0,0,10,0.28)', null, 0, 0.2);
   // ben: höft, knä, fot; skor
   const lwOf = (m, pnt) => Math.max(1, size(cam, m * S, pnt[2]));
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -396,7 +409,11 @@ function player(ctx, cam, p, look, W, i) {
   if (side > 0) ctx.arc(hd[0], hd[1] - hr * 0.08, hr * 1.04, Math.PI * 0.92, Math.PI * 2.08);
   else ctx.arc(hd[0], hd[1] - hr * 0.3, hr * 1.04, Math.PI * 1.05, Math.PI * 1.95);
   ctx.fill();
-  ctx.fillStyle = look.shirt; ctx.fillRect(hd[0] - hr * 1.02, hd[1] - hr * 0.62, hr * 2.04, hr * 0.32);   // pannband
+  if (look.tail) { ctx.fillStyle = look.hair; ctx.beginPath(); ctx.ellipse(hd[0] + hr * 0.15, hd[1] + (side > 0 ? hr * 0.9 : -hr * 0.6), hr * 0.38, hr * 0.75, 0.2, 0, Math.PI * 2); ctx.fill(); }   // hästsvans
+  if (look.cap) {   // keps med skärm
+    ctx.fillStyle = look.cap; ctx.beginPath(); ctx.arc(hd[0], hd[1] - hr * 0.25, hr * 1.06, Math.PI, Math.PI * 2); ctx.fill();
+    if (side < 0) ctx.fillRect(hd[0] - hr * 0.9, hd[1] - hr * 0.32, hr * 1.8, hr * 0.3);
+  } else { ctx.fillStyle = look.shirt; ctx.fillRect(hd[0] - hr * 1.02, hd[1] - hr * 0.62, hr * 2.04, hr * 0.32); }   // pannband
   if (side < 0 && hr > 3) { ctx.fillStyle = '#1a1a1a'; ctx.fillRect(hd[0] - hr * 0.45, hd[1] - hr * 0.05, hr * 0.22, hr * 0.22); ctx.fillRect(hd[0] + hr * 0.23, hd[1] - hr * 0.05, hr * 0.22, hr * 0.22); }
   drawArms(false);
 }
@@ -555,6 +572,7 @@ function staticOf(ctx, w, h, o, surf) {
   const cv = document.createElement('canvas'); cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
   const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); arena(x, cam, surf);
   c = { cam, cv, crowd: crowdOf(cam) };
+  drawCrowd(x, c.crowd, 0, null);   // publiken i vila ritas en gång; bara jublet ritas varje bild
   if (cache.size > 4) cache.delete(cache.keys().next().value);
   cache.set(key, c); return c;
 }
@@ -567,13 +585,13 @@ export function draw(ctx, w, h, W, fx, o = {}) {
     else fx.kick = null;
   }
   ctx.drawImage(st.cv, 0, 0, w, h);
-  drawCrowd(ctx, st.crowd, W.t, fx.cheer);
+  if (fx.cheer != null && W.t - fx.cheer < 1.8) drawCrowd(ctx, st.crowd, W.t, fx.cheer);
   if (o.mark && W.hint && b.by === 1 && b.bounces === 0 && !b.net && W.phase === 'rally') {
     const k = (W.t * 2.5) % 1;
     ellipse(ctx, cam, W.hint.x, W.hint.z, 0.22, 'rgba(255,255,255,0.12)', 'rgba(255,255,255,0.7)', 1.5);
     ellipse(ctx, cam, W.hint.x, W.hint.z, 0.22 + 0.25 * k, null, 'rgba(255,255,255,' + (0.5 * (1 - k)).toFixed(2) + ')', 1.2);
   }
-  const items = W.pl.map((p, i) => ({ z: p.z, d: () => player(ctx, cam, p, LOOK[i], W, i) }));
+  const items = W.pl.map((p, i) => ({ z: p.z, d: () => player(ctx, cam, p, lookOf(W, i), W, i) }));
   items.push({ z: b.z + 0.01, d: () => ball(ctx, cam, W) });
   items.sort((a, c) => a.z - c.z);
   // bortre halvan, nätet och domarstolen, närmre halvan
@@ -595,6 +613,18 @@ export function draw(ctx, w, h, W, fx, o = {}) {
 }
 
 /* ---------- Texter: stora arkadtexter på ett snett band, mindre texter under ---------- */
+// Sätter typsnittet och krymper det tills texten får plats i bredden max. Returnerar storleken.
+function fitFont(ctx, txt, fs, max, style) {
+  ctx.font = style + fs + 'px ' + FONT; const tw = ctx.measureText(txt).width;
+  if (tw > max) { fs = Math.max(9, Math.floor(fs * max / tw)); ctx.font = style + fs + 'px ' + FONT; }
+  return fs;
+}
+// Delar en text i rader som får plats i bredden max (med det typsnitt som är satt).
+function wrap(ctx, txt, max) {
+  const out = []; let line = '';
+  for (const word of txt.split(' ')) { const t = line ? line + ' ' + word : word; if (line && ctx.measureText(t).width > max) { out.push(line); line = word; } else line = t; }
+  if (line) out.push(line); return out;
+}
 function texts(ctx, w, h, W, o) {
   const now = W.t, act = W.msgs.filter((m) => now >= m.t0);
   const big = act.filter((m) => m.big).slice(-1)[0], small = act.filter((m) => !m.big).slice(-1)[0];
@@ -605,21 +635,21 @@ function texts(ctx, w, h, W, o) {
     const fs = Math.round((m.big ? Math.min(w * 0.13, 64) : Math.min(w * 0.065, 28)) * (o.preview ? 0.8 : 1));
     const y = m.big ? h * 0.36 : h * (o.preview ? 0.62 : 0.48), txt = tr(m.text), col = m.color || (m.big ? '#ffffff' : '#36d6e7');
     ctx.globalAlpha = clamp(out, 0, 1);
-    ctx.font = 'italic 900 ' + fs + 'px ' + FONT;
+    const fit = fitFont(ctx, txt, fs, w * (m.big ? 0.88 : 0.84), 'italic 900 ');
     if (m.big) {   // bandet glider in från sidan
-      const slide = (1 - ease(pop)) * w, bh = fs * 1.35, tw = ctx.measureText(txt).width;
+      const slide = (1 - ease(pop)) * w, bh = fit * 1.35, tw = ctx.measureText(txt).width;
       ctx.save(); ctx.translate(slide, 0);
       const g = ctx.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(5,6,26,0)'); g.addColorStop(0.2, 'rgba(5,6,26,0.78)'); g.addColorStop(0.8, 'rgba(5,6,26,0.78)'); g.addColorStop(1, 'rgba(5,6,26,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, y - bh / 2 + 6); ctx.lineTo(w, y - bh / 2 - 6); ctx.lineTo(w, y + bh / 2 - 6); ctx.lineTo(0, y + bh / 2 + 6); ctx.closePath(); ctx.fill();
       ctx.fillStyle = col; ctx.globalAlpha *= 0.9;
-      ctx.fillRect(w / 2 - tw / 2 - fs * 0.4, y + bh / 2 - 6 - 3, tw + fs * 0.8, 3); ctx.globalAlpha = clamp(out, 0, 1);
-      const tg = ctx.createLinearGradient(0, y - fs / 2, 0, y + fs / 2); tg.addColorStop(0, '#ffffff'); tg.addColorStop(1, col);
-      ctx.lineWidth = Math.max(3, fs * 0.14); ctx.strokeStyle = 'rgba(5,6,26,0.9)'; ctx.strokeText(txt, w / 2, y);
+      ctx.fillRect(w / 2 - tw / 2 - fit * 0.4, y + bh / 2 - 6 - 3, tw + fit * 0.8, 3); ctx.globalAlpha = clamp(out, 0, 1);
+      const tg = ctx.createLinearGradient(0, y - fit / 2, 0, y + fit / 2); tg.addColorStop(0, '#ffffff'); tg.addColorStop(1, col);
+      ctx.lineWidth = Math.max(3, fit * 0.14); ctx.strokeStyle = 'rgba(5,6,26,0.9)'; ctx.strokeText(txt, w / 2, y);
       ctx.fillStyle = tg; ctx.fillText(txt, w / 2, y);
       ctx.restore();
     } else {
       const s = 0.6 + 0.4 * ease(pop); ctx.save(); ctx.translate(w / 2, y); ctx.scale(s, s);
-      ctx.lineWidth = Math.max(3, fs * 0.16); ctx.strokeStyle = 'rgba(5,6,26,0.85)'; ctx.strokeText(txt, 0, 0);
+      ctx.lineWidth = Math.max(3, fit * 0.16); ctx.strokeStyle = 'rgba(5,6,26,0.85)'; ctx.strokeText(txt, 0, 0);
       ctx.fillStyle = col; ctx.fillText(txt, 0, 0); ctx.restore();
     }
     ctx.globalAlpha = 1;
@@ -643,8 +673,8 @@ function hud(ctx, w, h, W, o) {
   ctx.textBaseline = 'middle';
   for (const i of [0, 1]) {
     const y = y0 + rowH * (i + 0.5), lead = m.g[i] > m.g[1 - i];
-    ctx.fillStyle = LOOK[i].shirt; ctx.fillRect(x0 + 7, y - fs * 0.45, 4, fs * 0.9);
-    ctx.font = '800 ' + fs + 'px ' + FONT; ctx.textAlign = 'left'; ctx.fillStyle = '#e8ecff'; ctx.fillText(tr(names[i]), x0 + 17, y);
+    ctx.fillStyle = lookOf(W, i).shirt; ctx.fillRect(x0 + 7, y - fs * 0.45, 4, fs * 0.9);
+    ctx.font = '800 ' + fs + 'px ' + FONT; ctx.textAlign = 'left'; ctx.fillStyle = '#e8ecff'; ctx.fillText(i === 0 || names[i] === 'DATORN' ? tr(names[i]) : names[i], x0 + 17, y, bw * 0.52 - 17);   // namnen översätts inte
     if (srv === i && m.over < 0) { ctx.fillStyle = '#e9ff52'; ctx.beginPath(); ctx.arc(x0 + bw * 0.57, y, fs * 0.27, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#6d7a10'; ctx.lineWidth = 1; ctx.stroke(); }
     ctx.textAlign = 'center'; ctx.fillStyle = lead ? '#ffd23f' : '#d8c070'; ctx.fillText(String(m.g[i]), x0 + bw * 0.705, y);
     ctx.fillStyle = '#ffffff'; ctx.fillText(m.over < 0 ? pts[i] : '', x0 + bw * 0.875, y);
@@ -666,10 +696,11 @@ function hud(ctx, w, h, W, o) {
   }
   if (full) { ctx.shadowColor = '#ff4a3d'; ctx.shadowBlur = 12; ctx.strokeStyle = '#ff4a3d'; ctx.lineWidth = 1.5; rrect(ctx, mx - 4, my - 4, mw + 8, mh + 8, 6); ctx.stroke(); ctx.shadowBlur = 0; }
   ctx.font = '800 ' + Math.round(fs * 0.75) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.fillStyle = full ? '#ff8a7d' : '#9fb0d8';
-  ctx.fillText(tr(full ? 'KRAFTSLAG: SVEP UPPÅT' : 'KRAFT'), w / 2, my + mh + fs * 0.95);
+  ctx.fillText(tr(full ? 'KRAFTSLAG: SVEP UPPÅT' : 'KRAFT'), w / 2, my + mh + fs * 0.95, w - 20);
   if (o.tip) {
-    const t = tr(o.tip); ctx.font = '600 ' + Math.round(fs * 0.88) + 'px ' + FONT; const tw = Math.min(w - 16, ctx.measureText(t).width + fs * 1.4);
-    rrect(ctx, (w - tw) / 2, my - fs * 2.25, tw, fs * 1.6, fs * 0.8); ctx.fillStyle = 'rgba(5,6,26,0.7)'; ctx.fill();
-    ctx.fillStyle = '#e8ecff'; ctx.fillText(t, w / 2, my - fs * 1.45, w - 24);
+    const t = tr(o.tip), tf = Math.round(fs * 0.88); ctx.font = '600 ' + tf + 'px ' + FONT;
+    const lines = wrap(ctx, t, w - 44), lh = tf * 1.3, tw = Math.min(w - 16, Math.max(...lines.map((l) => ctx.measureText(l).width)) + fs * 1.4), th = lines.length * lh + tf * 0.5, ty = my - 12 - th;
+    rrect(ctx, (w - tw) / 2, ty, tw, th, Math.min(fs * 0.8, th / 2)); ctx.fillStyle = 'rgba(5,6,26,0.75)'; ctx.fill();
+    ctx.fillStyle = '#e8ecff'; lines.forEach((l, j) => ctx.fillText(l, w / 2, ty + tf * 0.25 + lh * (j + 0.5), w - 30));
   }
 }

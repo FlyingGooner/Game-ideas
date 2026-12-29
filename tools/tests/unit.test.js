@@ -28,10 +28,12 @@ T.test('store: Matchbolls val, resultat och ställning kontrolleras', () => {
   const d = validate({ cur: 'tennis', tennis: { opt: { surf: 'lava', lvl: 9, len: 5, mark: false }, stats: { 0: [2, 1], 2: [1e9, 'x'], 7: [1, 1] }, tips: 400,
     match: { surf: 'clay', lvl: 2, len: 6, m: { g: [3, 99], p: [2, -1], tb: 'ja', tbs: 1, srv: 4, over: -1 } } } });
   T.eq(d.cur, 'tennis');
-  T.eq(d.tennis.opt, { surf: 'hard', lvl: 2, len: 4, mark: false, vib: true });
+  T.eq(d.tennis.opt, { surf: 'hard', lvl: 2, len: 4, mark: false, vib: true, mode: 'free' });
   T.eq(d.tennis.stats, { 0: [2, 1], 2: [1e6, 0] });
   T.eq(d.tennis.tips, 99);
-  T.eq(d.tennis.match, { surf: 'clay', lvl: 2, len: 6, m: { len: 6, g: [3, 30], p: [2, 0], tb: false, tbs: 1, srv: 1, over: -1 } });
+  T.eq(d.tennis.match, { surf: 'clay', lvl: 2, len: 6, m: { len: 6, g: [3, 30], p: [2, 0], tb: false, tbs: 1, srv: 1, over: -1 }, rival: -1 });
+  T.eq(validate({ tennis: { tour: { r: 9, best: 2, cups: -1 } } }).tennis.tour, { r: 3, best: 2, cups: 0 });
+  T.eq(validate({}).tennis.tour, { r: 0, best: 0, cups: 0 });
   T.eq(validate({ tennis: { match: { m: { g: [6, 2], over: 0 } } } }).tennis.match, null);
   T.eq(validate({ tennis: { match: 'x' } }).tennis.match, null);
   T.eq(plays(d), 1000003);

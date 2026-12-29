@@ -26,6 +26,7 @@
 - Perfect shots fill the power meter at the bottom. When it is full, the next swipe up becomes a power shot.
 - The ring shows where the ball will bounce (can be turned off). With a keyboard: arrow up, arrow down, Q (lob), E (drop shot), space; hold left or right for direction.
 - The phone vibrates briefly on a hit (can be turned off under ⋯).
+- Tournament: choose Mode → Tournament. Four opponents in a row, each with their own style: ELSA (baseliner, hard court), BO (defender who gets everything back, clay), KIM (net rusher who comes in and volleys, grass) and MALTE (power hitter with a big serve, hard court). Win and you go through; lose and the tournament starts over.
 - The score is saved after every point; the match continues where you were when you open the game again.
 
 ## Settings

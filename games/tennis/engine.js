@@ -9,6 +9,20 @@ export const LEVELS = [
   { name: 'Svår', speed: 7.0, react: 0.13, err: 0.45, wide: 3.6, deep: [9.3, 11.2], serve: 42, letOut: 1, reach: 1.6, miss: 0.035 },
 ];
 const ME = { speed: 5.2, reach: 1.2, lunge: 1.7 };
+// Spelstilar för datorn: läggs ovanpå nivån. pace = fart på slagen, net = chans att gå mot nätet, back = står längre bak.
+export const STYLES = {
+  base: { name: 'Grundlinjespelare', speed: 0, reach: 0, serve: 0, pace: 0, miss: 0, net: 0, back: 0, lob: 0.5, drop: 1 },
+  def: { name: 'Försvarare', speed: 0.7, reach: 0.15, serve: -4, pace: -2.5, miss: -0.015, net: 0, back: 1.2, lob: 0.75, drop: 0.5 },
+  net: { name: 'Nätspelare', speed: 0.3, reach: 0.1, serve: 3, pace: 1, miss: 0.01, net: 0.6, back: 0, lob: 0.3, drop: 1.6 },
+  power: { name: 'Kraftspelare', speed: -0.3, reach: 0, serve: 7, pace: 4.5, miss: 0.03, net: 0.12, back: 0.4, lob: 0.25, drop: 0.4 },
+};
+// Turneringen: fyra egna motståndare, en omgång i taget. look = kläder och utseende i grafiken.
+export const RIVALS = [
+  { name: 'ELSA', style: 'base', lvl: 0, surf: 'hard', round: 'Första omgången', look: { shirt: '#ff5fa2', shorts: '#3a0f2c', hair: '#c98a3a', skin: '#e8b890', shoe: '#f2f2f2', frame: '#ffd23f', tail: true } },
+  { name: 'BO', style: 'def', lvl: 1, surf: 'clay', round: 'Kvartsfinal', look: { shirt: '#ffd23f', shorts: '#1f2a44', hair: '#2a1d14', skin: '#c98f66', shoe: '#2b2b33', frame: '#5fa8ff' } },
+  { name: 'KIM', style: 'net', lvl: 1, surf: 'grass', round: 'Semifinal', look: { shirt: '#f4f4f4', shorts: '#f4f4f4', hair: '#141414', skin: '#8a5a3c', shoe: '#f2f2f2', frame: '#7cf29a', cap: '#2f7d5b' } },
+  { name: 'MALTE', style: 'power', lvl: 2, surf: 'hard', round: 'Final', look: { shirt: '#ff4a3d', shorts: '#141414', hair: '#e8d8a8', skin: '#f0c8a0', shoe: '#141414', frame: '#ff4a3d', cap: '#141414' } },
+];
 export const CURVE = 6;   // m/s² sidoskruv vid fullt böjt svep
 const SIDE = [1, -1];   // spelare 0 (du) står på z > 0
 
@@ -40,6 +54,9 @@ export class World {
   // o: { surf, lvl, len, auto (båda spelas av datorn, demon), score (sparad ställning), rnd }
   constructor(o = {}) {
     this.surf = o.surf || 'hard'; this.lvl = clamp(o.lvl ?? 1, 0, 2); this.auto = !!o.auto; this.rnd = o.rnd || Math.random;
+    this.style = STYLES[o.style] ? o.style : 'base'; this.name = o.name || 'DATORN'; this.look = o.look || null;
+    const L = LEVELS[this.auto ? 1 : this.lvl], Y = STYLES[this.style];
+    this.AL = { ...L, speed: L.speed + Y.speed, reach: L.reach + Y.reach, serve: L.serve + Y.serve, miss: Math.max(0.01, L.miss + Y.miss), Y };
     this.m = o.score || newScore(o.len || 4, this.rnd() < 0.5 ? 0 : 1);
     this.ball = newBall(); this.t = 0; this.acc = 0; this.events = []; this.msgs = []; this.trail = [];
     this.pl = [0, 1].map((i) => ({ i, side: SIDE[i], x: 0, z: SIDE[i] * (C.L + 0.5), tx: 0, tz: SIDE[i] * (C.L + 0.5), run: 0, swing: -1, plan: null, wait: 0, face: 0 }));
@@ -74,7 +91,7 @@ export class World {
     q = clamp(q, 0, 1);
     let speed = 24 + 22 * q * (0.5 + 0.5 * pw), sd = 0.12 + 0.9 * (1 - q) + Math.max(0, speed - 32) / 16 * 0.25, clear = q > 0.55 ? 0.1 : -0.12;
     if (s === 1 || this.auto) {
-      const L = LEVELS[this.auto ? 1 : this.lvl];
+      const L = this.AL;
       speed = L.serve * (0.9 + 0.2 * this.rnd()); sd = L.err * 0.32; clear = 0.08;
       if (second) { speed *= 0.72; sd *= 0.5; clear = 0.3; }
       aim = (this.rnd() * 2 - 1) * 0.9; pw = 0.7;
@@ -98,11 +115,11 @@ export class World {
     if (why === 'ace' && w === 0) this.stats.aces++;
     if (T[why]) this.say(T[why], { dur: 0.9 });
     const d = T[why] ? 0.85 : 0;
-    if (r === 'match') { this.say(w === 0 ? 'DU VANN!' : 'DATORN VANN', { delay: d, dur: 3 }); this.emit('over', { w }); }
+    if (r === 'match') { this.say(w === 0 ? 'DU VANN!' : this.name + ' VANN', { delay: d, dur: 3 }); this.emit('over', { w }); }
     else if (r === 'game') { this.say(this.m.tb ? 'TIEBREAK' : 'GAME', { delay: d, dur: 1.2, color: '#ffd23f' }); }
     else {
       const c = call(this.m);
-      this.say(c.deuce ? 'LIKA' : c.adv != null ? (c.adv === 0 ? 'FÖRDEL DU' : 'FÖRDEL DATORN') : c.a + '–' + c.b, { delay: d, dur: 1.1, big: false });
+      this.say(c.deuce ? 'LIKA' : c.adv != null ? (c.adv === 0 ? 'FÖRDEL DU' : 'FÖRDEL ' + this.name) : c.a + '–' + c.b, { delay: d, dur: 1.1, big: false });
       for (const p of [0, 1]) if (matchBall(this.m, p)) this.say('MATCHBOLL', { delay: d + 1.0, dur: 1, color: '#ff5f5f' });
     }
     this.emit('point', { w, why, res: r });
@@ -121,7 +138,7 @@ export class World {
     if (i === 0) this.hint = pr.first && Math.sign(pr.first.z) === P.side ? pr.first : null;
     P.plan = null;
     if (pr.net) return;
-    const L = this.ai(i) ? LEVELS[this.auto ? 1 : this.lvl] : null, speed = L ? L.speed : ME.speed, react = L ? L.react : 0.16;
+    const L = this.ai(i) ? this.AL : null, speed = L ? L.speed : ME.speed, react = L ? L.react : 0.16;
     if (L && pr.first && !(b.serve ? inBox(pr.first.x, pr.first.z, P.side, b.half) : inCourt(pr.first.x, pr.first.z, P.side)) && this.rnd() < L.letOut) { P.wait = react; P.plan = { leave: true }; P.tx = clamp(pr.first.x * 0.5, -3, 3); return; }
     const volley = Math.abs(P.z) < 6.5;
     let best = null, bestGap = Infinity, early = null;
@@ -144,9 +161,13 @@ export class World {
     if (!best) return;
     P.plan = { x: best.x, z: best.z + P.side * 0.25, y: best.y, t: this.t + best.t }; P.wait = react;
   }
-  recover(i, tx) {
+  recover(i, tx, deep = true) {
     const P = this.pl[i];
     P.plan = null; P.tx = clamp(tx * 0.28, -1.6, 1.6); P.tz = P.side * (C.L + 0.5);
+    if (!this.ai(i) || this.auto) return;
+    const Y = this.AL.Y, O = this.pl[1 - i];
+    if (Y.net && deep && Math.abs(O.z) > C.L - 1 && this.rnd() < Y.net) { P.tx = clamp(tx * 0.45, -2, 2); P.tz = P.side * (3.0 + this.rnd()); }   // mot nätet
+    else P.tz = P.side * (C.L + 0.5 + Y.back);
   }
   ai(i) { return this.auto || i === 1; }
 
@@ -218,14 +239,14 @@ export class World {
   }
   // Datorn väljer slag efter läget: lobb eller passering när du står vid nätet, ibland stoppboll när du står långt bak.
   hitAI(i) {
-    const P = this.pl[i], O = this.pl[1 - i], b = this.ball, L = LEVELS[this.auto ? 1 : this.lvl], r = this.rnd;
+    const P = this.pl[i], O = this.pl[1 - i], b = this.ball, L = this.AL, r = this.rnd;
     const dist = Math.abs(b.x - P.x), q = dist < 0.9 ? 1 : 0.6;
-    let angle = false, spin = 'top', tx, depth = L.deep[0] + (L.deep[1] - L.deep[0]) * r(), speed = 15 + 4.5 * this.lvl + 6 * r();
+    let angle = false, spin = 'top', tx, depth = L.deep[0] + (L.deep[1] - L.deep[0]) * r(), speed = 15 + 4.5 * this.lvl + 6 * r() + L.Y.pace;
     const oz = Math.abs(O.z);
     if (oz < 7) {
-      if (r() < 0.5) { spin = 'lob'; depth = 9.8 + r() * 1.2; tx = (r() * 2 - 1) * 2.5; }
+      if (r() < L.Y.lob) { spin = 'lob'; depth = 9.8 + r() * 1.2; tx = (r() * 2 - 1) * 2.5; }
       else { tx = (O.x > 0 ? -1 : 1) * (2.6 + 0.9 * r()); speed += 3; }
-    } else if (oz > C.L + 1.2 && this.lvl >= 1 && r() < 0.18) { spin = 'drop'; depth = 2.3 + r() * 1.5; tx = (r() * 2 - 1) * 2.8; }
+    } else if (oz > C.L + 1.2 && this.lvl >= 1 && r() < 0.18 * L.Y.drop) { spin = 'drop'; depth = 2.3 + r() * 1.5; tx = (r() * 2 - 1) * 2.8; }
     else {
       if (r() < 0.25) { spin = 'slice'; speed -= 3; }
       tx = this.lvl === 0 && r() < 0.5 ? O.x : (r() * 2 - 1) * L.wide;
@@ -243,7 +264,7 @@ export class World {
     const v = solve(from, { x: tx, z: tz }, speed, spin, clear);
     this.shoot(i, from, v, spin);
     this.emit('hit', { who: i, kind: spin, power: speed / 30 });
-    this.recover(i, tx);
+    this.recover(i, tx, spin !== 'drop' && spin !== 'lob' && Math.abs(tz) > 7.5);
   }
   shoot(i, from, v, spin) {
     const P = this.pl[i];
@@ -314,7 +335,7 @@ export class World {
     if (P.plan && P.plan.y && b.bounces === 1 && b.vy > 0 && b.y < Math.min(0.6, P.plan.y - 0.1)) return;   // vänta tills bollen har stigit
     const front = (P.z - b.z) * P.side, dx = Math.abs(b.x - P.x);
     if (this.ai(i)) {
-      const L = LEVELS[this.auto ? 1 : this.lvl];
+      const L = this.AL;
       if (front <= 0.6 && front >= -0.4 && dx <= L.reach) this.hitAI(i);
       return;
     }
@@ -330,7 +351,7 @@ export class World {
       let tx = P.tx, tz = P.tz;
       if (P.plan && !P.plan.leave) { if (P.wait > 0) { P.wait -= DT; continue; } tx = P.plan.x; tz = P.plan.z; }
       else if (P.plan && P.plan.leave) { if (P.wait > 0) { P.wait -= DT; continue; } }
-      const sp = this.ai(P.i) ? LEVELS[this.auto ? 1 : this.lvl].speed : ME.speed;
+      const sp = this.ai(P.i) ? this.AL.speed : ME.speed;
       const dx = tx - P.x, dz = tz - P.z, d = Math.hypot(dx, dz);
       if (d < 0.02) continue;
       const k = Math.min(1, sp * DT / d);

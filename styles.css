@@ -196,3 +196,15 @@ details summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
 .tn-big { text-align: center; font-size: 1.7rem !important; margin: 4px 0; font-weight: 900; }
 .tn-card .tn-big + .muted { text-align: center; }
 .tn-trophy { margin: 0; text-align: center; font-size: 3rem; line-height: 1; }
+/* Matchboll: turneringen (0.5.4) och texter som alltid får plats */
+.tn-card, .tn-card * { overflow-wrap: break-word; hyphens: auto; }
+.tn-big { font-size: clamp(1.15rem, 6vw, 1.7rem) !important; }
+.tn-btn { white-space: normal; line-height: 1.2; padding: 6px 10px; }
+.tn-chip { white-space: normal; line-height: 1.15; padding: 6px 13px; }
+.tn-ladder { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.tn-ladder li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.06); }
+.tn-ladder li.next { border-color: #c8f03c; box-shadow: 0 0 12px rgba(200,240,60,.18); }
+.tn-ladder li.done { opacity: .6; }
+.tn-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.6); }
+.tn-who { display: grid; min-width: 0; } .tn-who b { color: #e8ecff; } .tn-who small { color: #a9b3d8; font-size: .78rem; }
+.tn-rnd { font-size: .78rem; color: #e6ff9a; text-align: right; max-width: 8em; }

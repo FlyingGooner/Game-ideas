@@ -45,6 +45,7 @@ En ES-modul i `games/` som läggs till i `GAMES` (`games/index.js`), `ASSETS` i 
 
 - Svepen (0.5.2): svepet läses medan fingret rör sig (spår, slagnamn, kraftmätare, båge till ett ungefärligt målområde som växer med kraft och vinkel). Kraften ur toppfarten de sista 140 ms (`vmax`), rakt fram inom ±5°. Ett svep som pågår används när bollen kommer (`holding`). Tajmingring runt spelaren, betyg PERFEKT/BRA/TIDIGT/SENT, servemätare, träffstopp och vibration (`opt.vib`). Runt banan: bollkallar, linjedomare, bänkar, fotografer.
 - Skruv och arena (0.5.3): svepets båge med tecken (`side`) ger sidoskruv (`ax`, högst `CURVE` m/s² fram till studsen); `solve()` räknar med den så att bollen landar där den siktar, och siktbågen böjer sig lika. Lobb först vid stor båge (> 0,22). Arenan: slutna väggar med egna skyltar, läktare på tre sidor, högre kamera, gräset randigt även utanför linjerna.
+- Turnering och 60 bilder/s (0.5.4): `RIVALS` (ELSA, BO, KIM, MALTE) i `engine.js` med nivå, underlag, utseende och spelstil (`STYLES`: fart, räckvidd, serve, slagfart, misstag, chans att gå mot nätet, hur långt bak). `gi.data.tennis.tour` = omgång, bästa och vunna turneringar; `match.rival`. Matchboll ritar i 60 bilder/s (användaren 2026-12-29), resten av appen 30. Publiken i vila ritas i den förritade arenan; bara jublet ritas varje bild. Texter på banan krymps eller radbryts så att de får plats.
 
 ## Data
 Se `docs/DATA.md`.

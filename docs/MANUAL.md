@@ -26,6 +26,7 @@
 - Perfekta slag fyller kraftmätaren längst ner. När den är full blir nästa svep uppåt ett kraftslag.
 - Ringen visar var bollen kommer att studsa (kan stängas av). Med tangentbord: pil upp, pil ner, Q (lobb), E (stoppboll), mellanslag; håll vänster eller höger för riktning.
 - Telefonen vibrerar kort vid träff (kan stängas av under ⋯).
+- Turnering: välj Läge → Turnering. Fyra motståndare i rad med egen spelstil: ELSA (grundlinjespelare, hårdbana), BO (försvarare som når allt, grus), KIM (nätspelare som går fram och volleyar, gräs) och MALTE (kraftspelare med hård serve, hårdbana). Vinner du går du vidare, förlorar du börjar turneringen om.
 - Ställningen sparas efter varje poäng; matchen fortsätter där du var när du öppnar spelet igen.
 
 ## Inställningar

@@ -27,7 +27,7 @@ function chessStats(o) {
 // Matchboll (tennis, 0.5.0): val, resultat per nivå [vinster, förluster], matchen som pågår (ställningen) och hur många
 // matcher som startats (tipsen visas de första gångerna).
 const SURFS = ['hard', 'clay', 'grass'], LENS = [2, 4, 6];
-const tennisOpt = (o) => ({ surf: pick(o.surf, SURFS, 'hard'), lvl: int(o.lvl, 0, 2, 1), len: pick(o.len, LENS, 4), mark: o.mark !== false, vib: o.vib !== false });
+const tennisOpt = (o) => ({ surf: pick(o.surf, SURFS, 'hard'), lvl: int(o.lvl, 0, 2, 1), len: pick(o.len, LENS, 4), mark: o.mark !== false, vib: o.vib !== false, mode: o.mode === 'tour' ? 'tour' : 'free' });
 function tennisScore(m, len) {
   if (!isObj(m)) return null;
   const g = Array.isArray(m.g) ? m.g : [], p = Array.isArray(m.p) ? m.p : [];
@@ -36,9 +36,11 @@ function tennisScore(m, len) {
 }
 function tennisMatch(o) {
   if (!isObj(o)) return null;
-  const opt = tennisOpt(o), m = tennisScore(o.m, opt.len);
-  return m ? { surf: opt.surf, lvl: opt.lvl, len: opt.len, m } : null;
+  const opt = tennisOpt(o), m = tennisScore(o.m, opt.len), rival = int(o.rival, -1, 3, -1);
+  return m ? { surf: opt.surf, lvl: opt.lvl, len: opt.len, m, rival } : null;
 }
+// Turneringen (0.5.4): omgången du är på (0–3), bästa omgången du nått och hur många turneringar du vunnit.
+const tennisTour = (o) => (isObj(o) ? { r: int(o.r, 0, 3, 0), best: int(o.best, 0, 4, 0), cups: int(o.cups, 0, 1e6, 0) } : { r: 0, best: 0, cups: 0 });
 function tennisStats(o) {
   const out = {}; if (!isObj(o)) return out;
   for (let i = 0; i < 3; i++) { const r = o[i]; if (Array.isArray(r)) out[i] = [int(r[0], 0, 1e6, 0), int(r[1], 0, 1e6, 0)]; }
@@ -46,7 +48,7 @@ function tennisStats(o) {
 }
 export const defaults = () => ({ settings: { sound: true, intro: true, backup: { last: null, asked: null, remind: 'month' } }, sel: 0, cur: null,
   chess: { game: null, opt: chessOpt({}), stats: {} },
-  tennis: { opt: tennisOpt({}), stats: {}, match: null, tips: 0 } });
+  tennis: { opt: tennisOpt({}), stats: {}, match: null, tips: 0, tour: tennisTour(null) } });
 export function validate(o) {
   const d = defaults();
   if (!isObj(o)) return d;
@@ -58,7 +60,7 @@ export function validate(o) {
   const c = isObj(o.chess) ? o.chess : {};
   d.chess = { game: chessGame(c.game), opt: chessOpt(isObj(c.opt) ? c.opt : {}), stats: chessStats(c.stats) };
   const tn = isObj(o.tennis) ? o.tennis : {};
-  d.tennis = { opt: tennisOpt(isObj(tn.opt) ? tn.opt : {}), stats: tennisStats(tn.stats), match: tennisMatch(tn.match), tips: int(tn.tips, 0, 99, 0) };
+  d.tennis = { opt: tennisOpt(isObj(tn.opt) ? tn.opt : {}), stats: tennisStats(tn.stats), match: tennisMatch(tn.match), tips: int(tn.tips, 0, 99, 0), tour: tennisTour(tn.tour) };
   return d;
 }
 // Spelade partier och matcher mot datorn (för backup-påminnelsen och importrutan).
