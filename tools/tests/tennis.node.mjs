@@ -92,7 +92,7 @@ test('svep: snärt ger kraft, rakt fram inom dödzonen, båge = lobb, betyg', as
   assert.ok(snap.pw > slow.pw + 0.4, 'snärten i slutet ger mer kraft');
   assert.equal(gesture({ dx: 10, dy: -200, ms: 150, bend: 0, h: 800 }).aim, 0, 'nästan rakt = mitten');
   assert.ok(gesture({ dx: 150, dy: -200, ms: 150, bend: 0, h: 800 }).aim > 0.8);
-  assert.equal(gesture({ dx: 40, dy: -200, ms: 200, bend: 0.2, h: 800 }).kind, 'lob');
+  assert.equal(gesture({ dx: 40, dy: -200, ms: 200, bend: 0.3, h: 800 }).kind, 'lob');
   assert.equal(gesture({ dx: 4, dy: -20, ms: 200, bend: 0.5, h: 800 }).kind, 'top', 'kort skakigt svep blir inte lobb');
   assert.equal(rating(0.5, false), 'BRA'); assert.equal(rating(1.2, false), 'TIDIGT'); assert.equal(rating(0.1, false), 'SENT');
 });
@@ -114,4 +114,20 @@ test('svep som pågår används när bollen kommer, siktet följer svepet', asyn
     assert.ok(a && a.x > 2.5 && a.z < 0, 'siktet åt höger på andra planhalvan');
   }
   assert.ok(hits >= 10, 'hållna svep slog tillbaka ' + hits + ' av 20');
+});
+
+test('skruv: böjt svep ger sidoskruv, bollen svänger men landar där den siktar', async () => {
+  const { gesture } = await import('../../games/tennis/engine.js');
+  const { newBall, solve, launch, predict } = await import('../../games/tennis/physics.js');
+  const g = gesture({ dx: 20, dy: -220, ms: 160, bend: 0.12, side: 0.12, h: 800 });
+  assert.equal(g.kind, 'top'); assert.ok(g.curve > 0.5);
+  assert.equal(gesture({ dx: 20, dy: -220, ms: 160, bend: 0.02, side: 0.02, h: 800 }).curve, 0);
+  const from = { x: 0, y: 1, z: 11 }, to = { x: 2, z: -9 };
+  for (const ax of [-6, 0, 6]) {
+    const b = newBall(); launch(b, from, solve(from, to, 22, 'top', 0.3, ax), 'top', 0);
+    const pr = predict(b, 'hard');
+    assert.ok(!pr.net && Math.abs(pr.first.x - to.x) < 0.15 && Math.abs(pr.first.z - to.z) < 0.3, 'landar vid målet ' + JSON.stringify(pr.first));
+    const mid = pr.path[Math.floor(pr.path.findIndex((p) => p.z < -9) / 2)];
+    if (ax) assert.ok(Math.sign(mid.x - 1) === -Math.sign(ax), 'svänger åt rätt håll');
+  }
 });

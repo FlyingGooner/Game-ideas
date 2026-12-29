@@ -18,7 +18,8 @@
 - Välj underlag (hårdbana, grus eller gräs), motståndare (Lätt, Medel eller Svår) och längd (2, 4 eller 6 game, tiebreak vid lika).
 - Din spelare springer själv till bollen. Du väljer slaget med ett svep var som helst på skärmen, helst när bollen passerar nätet på väg mot dig:
   - Svep uppåt: grundslag med överskruv. Snett åt vänster eller höger styr riktningen. Snabbt och långt svep slår hårdare och djupare, men går lättare ut.
-  - Svep uppåt i en båge: lobb. Svep nedåt: slice. Kort svep nedåt: stoppboll. Tryck: ett säkert slag mot mitten.
+  - Svep i en lätt båge: bollen skruvar och svänger i luften som bågen, men landar ändå där du siktar. Bågen på banan böjer sig likadant.
+  - Svep uppåt i en stor båge: lobb. Svep nedåt: slice. Kort svep nedåt: stoppboll. Tryck: ett säkert slag mot mitten.
 - Serve: tryck för att kasta upp bollen och svep uppåt när den är högst upp (mätaren bredvid spelaren visar MAX). Ett enda svep kastar upp och slår, men blir aldrig MAX. Snett svep väljer hörn i rutan.
 - Medan du sveper visas slaget: fingrets spår i slagets färg, slagets namn, kraften (ju snabbare snärt i slutet av svepet, desto mer kraft) och en båge till ett ungefärligt område där bollen ska landa. Området blir större ju hårdare och vassare du slår.
 - Ringen runt din spelare krymper när bollen kommer: svep när den är grön. Efter slaget står det PERFEKT, BRA, TIDIGT eller SENT. Släpper du inte fingret i tid används svepet ändå när bollen är framme.

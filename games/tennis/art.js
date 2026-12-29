@@ -3,15 +3,16 @@
 // skuggning (som konsolerna kring 1998), med forehand, tvåhandsfattad backhand, volley och serve. Bollen har skugga,
 // glöd och svans i skruvens färg. Den stillastående delen av arenan ritas en gång per storlek i en egen canvas.
 import { C, call, server } from './physics.js';
+import { CURVE } from './engine.js';
 
 const tr = (s) => (self.I18N && self.I18N.tr ? self.I18N.tr(s) : s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k;
 const ease = (k) => k * k * (3 - 2 * k);
 export const COURTS = {
-  hard: { court: '#2c5ea8', court2: '#2c5ea8', out: '#2f7d5b', out2: '#2a7052', grain: ['#3769b4', '#24539a'], name: 'Hårdbana' },
-  clay: { court: '#c2623a', court2: '#b9592f', out: '#b0532c', out2: '#a64d28', grain: ['#cf7148', '#ad5531'], name: 'Grus' },
-  grass: { court: '#3f8f3a', court2: '#4a9b43', out: '#367f32', out2: '#3f8b39', grain: ['#4fa046', '#377f33'], name: 'Gräs' },
+  hard: { court: '#2f62a6', court2: '#2f62a6', out: '#2d6b55', out2: '#2d6b55', grain: ['#3a6db2', '#28589c'], name: 'Hårdbana' },
+  clay: { court: '#c0653c', court2: '#b85d34', out: '#b45d36', out2: '#ad5731', grain: ['#cb7349', '#a9552f'], name: 'Grus' },
+  grass: { court: '#5c8f2f', court2: '#6a9d38', out: '#5c8f2f', out2: '#6a9d38', grain: ['#71a43c', '#527f29'], name: 'Gräs' },
 };
 const TRAIL = { top: '#ffd23f', slice: '#5fa8ff', lob: '#ffffff', drop: '#b49bff', power: '#ff4a3d', serve: '#ffffff', flat: '#ffffff' };
 const LOOK = [
@@ -38,9 +39,9 @@ const LIGHT = (() => { const v = [0.35, 1, 0.55], n = Math.hypot(...v); return v
 /* ---------- Kameran: höjd och vinkel efter skärmens form, skalan så att hela banan får plats ---------- */
 export function camera(w, h, top = 0, bottom = 0) {
   const k = clamp((h / w - 0.75) / 1.0, 0, 1);
-  const cam = { y: 6.5 + 6 * k, z: C.L + 9.5 - 1.5 * k, look: -1.5 + 0.5 * k, F: 1, cx: 0, cy: 0, w, h };
+  const cam = { y: 9 + 6 * k, z: C.L + 9 - 1.5 * k, look: -2 + 0.5 * k, F: 1, cx: 0, cy: 0, w, h };
   const th = Math.atan2(cam.y, cam.z - cam.look); cam.s = Math.sin(th); cam.c = Math.cos(th);
-  const pts = [[-5.9, 0, -C.L - 1], [5.9, 0, -C.L - 1], [-4.6, 0, C.L + 1.6], [4.6, 0, C.L + 1.6], [0, 2.0, -C.L - 0.8], [0, 2.1, C.L + 1], [0, 0, C.L + 2.8]];
+  const pts = [[-7.4, 0, -C.L - 1], [7.4, 0, -C.L - 1], [-5.4, 0, C.L + 1.6], [5.4, 0, C.L + 1.6], [0, 2.0, -C.L - 0.8], [0, 2.1, C.L + 1], [0, 0, C.L + 2.8]];
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const [x, y, z] of pts) { const p = raw(cam, x, y, z); x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
   cam.F = Math.min((w * 0.98) / (x1 - x0), (h - top - bottom) / (y1 - y0));
@@ -71,58 +72,72 @@ function line(ctx, a, b, width, col) { ctx.strokeStyle = col; ctx.lineWidth = wi
 function rng(seed) { let s = seed; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
 
 /* ---------- Arenan (stillastående): himmel, strålkastare, läktare, skyltar, mark, bana, linjer, nätets skugga ---------- */
-const ZB = -C.L - 6.5;   // läktarens framkant bakom datorns baslinje
+const ZB = -C.L - 6.5;          // väggen bakom datorns baslinje
+const XW = C.WD + 4.7;          // väggarna längs sidorna
+const ZN = C.L + 8;             // så långt fram arenan ritas
+const ST = { rows: 13, step: 0.9, rise: 0.62, base: 1.35 };   // sidoläktarna
+const WALL = '#7a1c22', WALL_TOP = '#a8323a', WALL_TXT = 'rgba(255,240,236,0.92)';
+const BRANDS = ['MATCHBOLL', 'GAME IDEAS', 'KUNGSDRAG', 'SVEP', 'ACE'];
+// Text på en vägg mellan a och b (golvpunkter), höjd y0–y1: följer väggens lutning på skärmen.
+function wallText(ctx, cam, text, a, b, y0, y1) {
+  const p0 = P(cam, a[0], (y0 + y1) / 2, a[1]), p1 = P(cam, b[0], (y0 + y1) / 2, b[1]), m = P(cam, (a[0] + b[0]) / 2, (y0 + y1) / 2, (a[1] + b[1]) / 2);
+  const hgt = size(cam, (y1 - y0) * 0.62, m[2]), len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+  if (hgt < 4 || len < 20) return;
+  ctx.save(); ctx.translate(m[0], m[1]);
+  let ang = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]); if (Math.abs(ang) > Math.PI / 2) ang += Math.PI;
+  ctx.rotate(ang); ctx.font = 'italic 800 ' + hgt.toFixed(1) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const tw = ctx.measureText(text).width, sx = Math.min(1, (len * 0.8) / tw); ctx.scale(sx, 1);
+  ctx.fillStyle = WALL_TXT; ctx.fillText(text, 0, 0); ctx.restore();
+}
 function arena(ctx, cam, surf) {
   const { w, h } = cam, K = COURTS[surf] || COURTS.hard, r = rng(11);
-  const g = ctx.createLinearGradient(0, 0, 0, h * 0.55); g.addColorStop(0, '#03040f'); g.addColorStop(1, '#161c4a');
+  const g = ctx.createLinearGradient(0, 0, 0, h * 0.5); g.addColorStop(0, '#1a1418'); g.addColorStop(1, '#3a3036');
   ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-  for (let i = 0; i < 70; i++) { ctx.fillStyle = 'rgba(255,255,255,' + (0.2 + r() * 0.5).toFixed(2) + ')'; ctx.fillRect(r() * w, r() * h * 0.35, 1.2, 1.2); }
-  // läktaren: tre sektioner med trappsteg, tak med lampor
+  // bakre läktaren: trappsteg i betong
   const steps = 15, depth = 12, high = 11;
-  for (let i = 0; i < steps; i++) {
-    const z0 = ZB - (i / steps) * depth, z1 = ZB - ((i + 1) / steps) * depth, y0 = (i / steps) * high, y1 = ((i + 1) / steps) * high;
-    poly(ctx, cam, [[-18, y0, z0], [18, y0, z0], [18, y1, z0], [-18, y1, z0]], i % 2 ? '#1a2050' : '#161b45');   // steget
-    poly(ctx, cam, [[-18, y1, z0], [18, y1, z0], [18, y1, z1], [-18, y1, z1]], '#10143a');                       // sitsraden
+  for (let i = steps - 1; i >= 0; i--) {
+    const z0 = ZB - 0.3 - (i / steps) * depth, z1 = ZB - 0.3 - ((i + 1) / steps) * depth, y0 = ST.base + (i / steps) * high, y1 = ST.base + ((i + 1) / steps) * high;
+    poly(ctx, cam, [[-24, y1, z0], [24, y1, z0], [24, y1, z1], [-24, y1, z1]], '#4a434a');
+    poly(ctx, cam, [[-24, y0, z0], [24, y0, z0], [24, y1, z0], [-24, y1, z0]], i % 2 ? '#5b535a' : '#554d54');
   }
-  for (const x of [-6.2, 6.2]) poly(ctx, cam, [[x - 0.35, 0, ZB], [x + 0.35, 0, ZB], [x + 0.35, high, ZB - depth], [x - 0.35, high, ZB - depth]], '#0b0e2a');   // trappor
-  poly(ctx, cam, [[-18, high, ZB - depth], [18, high, ZB - depth], [18, high + 1.6, ZB - depth - 1], [-18, high + 1.6, ZB - depth - 1]], '#232a66');
-  // skyltar längs läktarens framkant (egna namn)
-  poly(ctx, cam, [[-18, 0, ZB + 0.01], [18, 0, ZB + 0.01], [18, 1.1, ZB + 0.01], [-18, 1.1, ZB + 0.01]], '#0d1236');
-  const boards = [['MATCHBOLL', '#c8f03c', '#10140a'], ['GAME IDEAS', '#36d6e7', '#04121a'], ['KUNGSDRAG', '#d4a24c', '#1b1206'], ['MATCHBOLL', '#ff5fa2', '#240816'], ['GAME IDEAS', '#ffd23f', '#1c1604']];
-  boards.forEach(([t, bg, fg], i) => {
-    const x0 = -16 + i * 6.6, x1 = x0 + 6;
-    poly(ctx, cam, [[x0, 0.12, ZB + 0.02], [x1, 0.12, ZB + 0.02], [x1, 0.98, ZB + 0.02], [x0, 0.98, ZB + 0.02]], bg);
-    const c = P(cam, (x0 + x1) / 2, 0.55, ZB + 0.02), fs = size(cam, 0.62, c[2]);
-    if (fs > 5) { ctx.fillStyle = fg; ctx.font = 'italic 900 ' + fs.toFixed(1) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, c[0], c[1]); }
-  });
-  // strålkastarmaster bakom läktaren
-  for (const x of [-15, 15]) {
-    const b0 = P(cam, x, high, ZB - depth), b1 = P(cam, x, high + 9, ZB - depth - 1);
-    line(ctx, b0, b1, Math.max(2, size(cam, 0.35, b1[2])), '#2a3170');
-    const lw = size(cam, 3.6, b1[2]), lh = size(cam, 1.4, b1[2]);
-    const gl = ctx.createRadialGradient(b1[0], b1[1], 1, b1[0], b1[1], lw * 2.2);
-    gl.addColorStop(0, 'rgba(255,248,214,0.55)'); gl.addColorStop(0.35, 'rgba(255,240,190,0.16)'); gl.addColorStop(1, 'rgba(255,240,190,0)');
-    ctx.fillStyle = gl; ctx.fillRect(b1[0] - lw * 2.2, b1[1] - lw * 2.2, lw * 4.4, lw * 4.4);
-    ctx.fillStyle = '#2a3170'; ctx.fillRect(b1[0] - lw / 2 - 2, b1[1] - lh / 2 - 2, lw + 4, lh + 4);
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { ctx.fillStyle = '#fff8d6'; ctx.fillRect(b1[0] - lw / 2 + (i + 0.12) * lw / 4, b1[1] - lh / 2 + (j + 0.12) * lh / 2, lw / 4 * 0.76, lh / 2 * 0.76); }
+  for (const x of [-6.2, 6.2]) poly(ctx, cam, [[x - 0.4, ST.base, ZB - 0.3], [x + 0.4, ST.base, ZB - 0.3], [x + 0.4, ST.base + high, ZB - 0.3 - depth], [x - 0.4, ST.base + high, ZB - 0.3 - depth]], '#6b6268');   // trappor
+  // sidoläktarna: steg som stiger utåt från väggarna, ritas utifrån och in
+  for (const sx of [-1, 1]) for (let i = ST.rows - 1; i >= 0; i--) {
+    const xa = sx * (XW + 0.3 + i * ST.step), xb = sx * (XW + 0.3 + (i + 1) * ST.step), ya = ST.base + i * ST.rise, yb = ya + ST.rise;
+    poly(ctx, cam, [[xa, yb, ZB - 0.3], [xb, yb, ZB - 0.3], [xb, yb, ZN], [xa, yb, ZN]], sx < 0 ? '#51494f' : '#443d43');
+    poly(ctx, cam, [[xa, ya, ZB - 0.3], [xa, yb, ZB - 0.3], [xa, yb, ZN], [xa, ya, ZN]], i % 2 ? '#625960' : '#5a5258');
+    if (i % 4 === 2) for (const z of [-C.L + 1, C.L - 3]) poly(ctx, cam, [[xa, yb + 0.01, z - 0.4], [xb, yb + 0.01, z - 0.4], [xb, yb + 0.01, z + 0.4], [xa, yb + 0.01, z + 0.4]], '#7a7076');   // trappor
   }
-  // marken runt banan, sargerna på sidorna och banan
-  poly(ctx, cam, [[-18, 0, ZB], [18, 0, ZB], [18, 0, C.L + 9], [-18, 0, C.L + 9]], K.out);
-  poly(ctx, cam, [[-C.WD - 3.5, 0, ZB + 0.5], [C.WD + 3.5, 0, ZB + 0.5], [C.WD + 3.5, 0, C.L + 6], [-C.WD - 3.5, 0, C.L + 6]], K.out2);
+  // marken innanför väggarna
+  poly(ctx, cam, [[-XW, 0, ZB], [XW, 0, ZB], [XW, 0, ZN], [-XW, 0, ZN]], K.out);
+  if (surf === 'grass') for (let z = ZB, i = 0; z < ZN; z += 1.55, i++) if (i % 2) poly(ctx, cam, [[-XW, 0, z], [XW, 0, z], [XW, 0, Math.min(ZN, z + 1.55)], [-XW, 0, Math.min(ZN, z + 1.55)]], K.out2);
+  if (surf === 'hard') poly(ctx, cam, [[-C.WD - 3.4, 0, -C.L - 5.2], [C.WD + 3.4, 0, -C.L - 5.2], [C.WD + 3.4, 0, C.L + 5.2], [-C.WD - 3.4, 0, C.L + 5.2]], '#2f62a6');
+  // väggarna med skyltar: bakom datorn och längs sidorna
+  poly(ctx, cam, [[-XW, 0, ZB], [XW, 0, ZB], [XW, 1.15, ZB], [-XW, 1.15, ZB]], WALL);
+  poly(ctx, cam, [[-24, 1.15, ZB], [24, 1.15, ZB], [24, ST.base, ZB - 0.3], [-24, ST.base, ZB - 0.3]], WALL_TOP);
+  for (let i = 0; i < 4; i++) { const x0 = -XW + i * (2 * XW / 4), x1 = x0 + 2 * XW / 4; wallText(ctx, cam, BRANDS[i], [x0, ZB + 0.02], [x1, ZB + 0.02], 0.1, 1.05); }
   for (const sx of [-1, 1]) {
-    const x = sx * (C.WD + 4.2);
-    poly(ctx, cam, [[x, 0, ZB], [x, 0, C.L + 9], [x, 0.9, C.L + 9], [x, 0.9, ZB]], sx < 0 ? '#1d2460' : '#151a48');
-    poly(ctx, cam, [[x, 0.75, ZB], [x, 0.75, C.L + 9], [x, 0.9, C.L + 9], [x, 0.9, ZB]], sx < 0 ? '#36d6e7' : '#2aa9b8');
+    const x = sx * XW;
+    poly(ctx, cam, [[x, 0, ZB], [x, 0, ZN], [x, 1.15, ZN], [x, 1.15, ZB]], sx < 0 ? WALL : '#6a161c');
+    poly(ctx, cam, [[x, 1.15, ZB], [x, 1.15, ZN], [x + sx * 0.3, ST.base, ZN], [x + sx * 0.3, ST.base, ZB]], WALL_TOP);
+    const n = 5, len = (ZN - ZB) / n;
+    for (let i = 0; i < n; i++) {
+      const z0 = ZB + i * len, z1 = z0 + len;
+      poly(ctx, cam, [[x - sx * 0.01, 1.0, z0 + 0.05], [x - sx * 0.01, 1.0, z1 - 0.05], [x - sx * 0.01, 1.04, z1 - 0.05], [x - sx * 0.01, 1.04, z0 + 0.05]], 'rgba(0,0,0,0.25)');
+      wallText(ctx, cam, BRANDS[(i + (sx > 0 ? 2 : 0)) % BRANDS.length], [x - sx * 0.02, z0], [x - sx * 0.02, z1], 0.1, 1.0);
+    }
   }
-  poly(ctx, cam, [[-C.WD, 0, -C.L], [C.WD, 0, -C.L], [C.WD, 0, C.L], [-C.WD, 0, C.L]], K.court);
+  // väggarnas skuggor på marken
+  for (const sx of [-1, 1]) poly(ctx, cam, [[sx * XW, 0, ZB], [sx * XW, 0, ZN], [sx * (XW - 0.9), 0, ZN], [sx * (XW - 0.9), 0, ZB]], 'rgba(0,0,0,0.16)');
+  poly(ctx, cam, [[-XW, 0, ZB], [XW, 0, ZB], [XW, 0, ZB + 0.8], [-XW, 0, ZB + 0.8]], 'rgba(0,0,0,0.14)');
+  if (surf !== 'grass') poly(ctx, cam, [[-C.WD, 0, -C.L], [C.WD, 0, -C.L], [C.WD, 0, C.L], [-C.WD, 0, C.L]], K.court);
   if (surf === 'grass') {
-    for (let i = 0; i < 14; i += 2) { const z0 = -C.L - 1.7 + i * ((2 * C.L + 3.4) / 14), z1 = z0 + (2 * C.L + 3.4) / 14; poly(ctx, cam, [[-C.WD - 3.5, 0, z0], [C.WD + 3.5, 0, z0], [C.WD + 3.5, 0, z1], [-C.WD - 3.5, 0, z1]], K.court2); }
     for (const zs of [-1, 1]) {   // nött gräs: stora fläckar bakom baslinjen och mindre vid servelinjen
-      for (let i = 0; i < 18; i++) { const x = (r() - 0.5) * 3.4, z = zs * (C.L + 0.2 + r() * 1.6); ellipse(ctx, cam, x, z, 0.5 + r() * 0.7, 'rgba(178,160,98,' + (0.04 + r() * 0.05).toFixed(2) + ')', null, 0, 0.25 + r() * 0.35); }
+      for (let i = 0; i < 60; i++) { const x = (r() - 0.5) * (2.2 + r() * 2.4), z = zs * (C.L + 0.1 + r() * r() * 2.2); ellipse(ctx, cam, x, z, 0.12 + r() * 0.3, 'rgba(176,156,96,' + (0.07 + r() * 0.07).toFixed(2) + ')', null, 0, 0.06 + r() * 0.12); }
       for (let i = 0; i < 6; i++) { const x = (r() - 0.5) * 1.2, z = zs * (C.SV + (r() - 0.5) * 0.8); ellipse(ctx, cam, x, z, 0.3 + r() * 0.4, 'rgba(178,160,98,' + (0.03 + r() * 0.04).toFixed(2) + ')', null, 0, 0.2 + r() * 0.2); }
     }
   }
-  if (surf === 'clay') for (const zs of [-1, 1]) for (let i = 0; i < 14; i++) { const x = (r() - 0.5) * 3.6, z = zs * (C.L + (r() - 0.3) * 1.6); ellipse(ctx, cam, x, z, 0.4 + r() * 0.6, 'rgba(120,50,22,' + (0.04 + r() * 0.05).toFixed(2) + ')', null, 0, 0.15 + r() * 0.2); }
+  if (surf === 'clay') for (const zs of [-1, 1]) for (let i = 0; i < 14; i++) { const x = (r() - 0.5) * 3.6, z = zs * (C.L + (r() - 0.3) * 1.6); ellipse(ctx, cam, x, z, 0.4 + r() * 0.6, 'rgba(120,50,22,' + (0.025 + r() * 0.03).toFixed(2) + ')', null, 0, 0.15 + r() * 0.2); }
   // ytans struktur: små prickar i två toner
   for (let i = 0; i < 900; i++) {
     const x = (r() * 2 - 1) * (C.WD + 3), z = (r() * 2 - 1) * (C.L + 5), p = P(cam, x, 0, z), s = Math.max(0.6, size(cam, 0.05, p[2]));
@@ -153,14 +168,18 @@ function arena(ctx, cam, surf) {
 
 // Publiken: prickar på läktarens rader. Skärmpositionerna räknas en gång per kamera; jubel får dem att hoppa.
 function crowdOf(cam) {
-  const r = rng(7), cols = ['#d9d4c8', '#36d6e7', '#ff5fa2', '#ffd23f', '#7cf29a', '#9d7bff', '#ff8a3d', '#8fa3c8', '#e8b890', '#c98f66'], out = [];
+  const r = rng(7), cols = ['#e8e4dc', '#d6d0c4', '#c9c2b4', '#8d96a8', '#5d6b85', '#b43a3a', '#2f4a7a', '#e0b84c', '#6e8f5a', '#3a3a40', '#f2f2f2', '#a06a4a'], out = [];
   const steps = 15, depth = 12, high = 11;
-  for (let row = 0; row < steps; row++) for (let i = 0; i < 52; i++) {
-    if (r() > 0.84) continue;
-    const x = -17.5 + (i + (row % 2) * 0.5 + r() * 0.3) * 0.68;
+  const add = (x, y, z) => { const p = P(cam, x, y, z); if (p[2] < 1 || p[0] < -20 || p[0] > cam.w + 20 || p[1] < -20 || p[1] > cam.h) return; out.push({ x: p[0], y: p[1], s: Math.max(0.9, size(cam, 0.17, p[2])), c: cols[Math.floor(r() * cols.length)], ph: r() * 6.28, head: r() < 0.92, hair: r() < 0.5 ? '#2a1d14' : r() < 0.5 ? '#6b4a2a' : '#cfc6b0' }); };
+  for (let row = steps - 1; row >= 0; row--) for (let i = 0; i < 70; i++) {
+    if (r() > 0.86) continue;
+    const x = -23.5 + (i + (row % 2) * 0.5 + r() * 0.3) * 0.68;
     if (Math.abs(Math.abs(x) - 6.2) < 0.5) continue;   // trapporna
-    const z = ZB - ((row + 0.5) / steps) * depth, y = ((row + 1) / steps) * high + 0.25, p = P(cam, x, y, z), s = Math.max(0.8, size(cam, 0.15, p[2]));
-    out.push({ x: p[0], y: p[1], s, c: cols[Math.floor(r() * cols.length)], ph: r() * 6.28, head: r() < 0.5 });
+    add(x, ST.base + ((row + 1) / steps) * high + 0.3, ZB - 0.3 - ((row + 0.5) / steps) * depth);
+  }
+  for (const sx of [-1, 1]) for (let row = ST.rows - 1; row >= 0; row--) for (let z = ZN - 0.5; z > ZB; z -= 0.62) {
+    if (r() > 0.84 || (row % 4 === 2 && (Math.abs(z + C.L - 1) < 0.5 || Math.abs(z - C.L + 3) < 0.5))) continue;
+    add(sx * (XW + 0.3 + (row + 0.55) * ST.step), ST.base + (row + 1) * ST.rise + 0.3, z + r() * 0.2);
   }
   return out;
 }
@@ -169,7 +188,7 @@ function drawCrowd(ctx, list, t, cheer) {
   for (const d of list) {
     const jump = k ? Math.max(0, Math.sin(t * 14 + d.ph)) * d.s * 2.4 * k : Math.sin(t * 1.3 + d.ph) * d.s * 0.15;
     ctx.fillStyle = d.c; ctx.fillRect(d.x - d.s, d.y - d.s * 1.4 - jump, d.s * 2, d.s * 2.2);
-    if (d.head) { ctx.fillStyle = '#d8a882'; ctx.fillRect(d.x - d.s * 0.6, d.y - d.s * 2.5 - jump, d.s * 1.2, d.s * 1.1); }
+    if (d.head) { ctx.fillStyle = '#d8a882'; ctx.fillRect(d.x - d.s * 0.6, d.y - d.s * 2.5 - jump, d.s * 1.2, d.s * 1.1); ctx.fillStyle = d.hair; ctx.fillRect(d.x - d.s * 0.6, d.y - d.s * 2.6 - jump, d.s * 1.2, d.s * 0.4); }
     if (k > 0.5 && d.head && Math.sin(t * 9 + d.ph * 3) > 0.96) { ctx.fillStyle = '#ffffff'; ctx.fillRect(d.x - d.s * 1.5, d.y - d.s * 4 - jump, d.s * 3, d.s * 3); }   // kamerablixtar
   }
 }
@@ -462,9 +481,10 @@ function aimGuide(ctx, cam, W, o) {
   if (!serving && (W.phase !== 'rally' || W.ball.by === 0)) return;
   const col = SHOT_COL[a.kind] || '#fff', H = ARC_H[a.kind] || 2, alpha = live ? 0.95 : 0.6, pw = a.pw || 0;
   const x0 = serving ? W.ball.x : P.x, y0 = serving ? 2.6 : 1.1, z0 = P.z - 0.4;
-  const n = 18; ctx.fillStyle = col;
+  const T = { lob: 1.6, slice: 1.1, power: 0.7, serve: 0.6, drop: 0.95 }[a.kind] || 1.05 - 0.25 * pw, bulge = 0.125 * CURVE * (a.curve || 0) * T * T;   // samma sväng som bollen får
+  const n = 22; ctx.fillStyle = col;
   for (let i = 1; i < n; i++) {
-    const k = i / n, x = lerp(x0, a.x, k), z = lerp(z0, a.z, k), y = lerp(y0, 0, k) + 4 * H * k * (1 - k) * (serving ? 0.4 : 1);
+    const k = i / n, x = lerp(x0, a.x, k) + bulge * 4 * k * (1 - k), z = lerp(z0, a.z, k), y = lerp(y0, 0, k) + 4 * H * k * (1 - k) * (serving ? 0.4 : 1);
     const p = P_(cam, x, y, z), r = Math.max(1.2, size(cam, 0.05 + 0.06 * pw, p[2])) * (1 + 0.25 * Math.sin(W.t * 12 - i * 0.7));
     ctx.globalAlpha = alpha * (0.35 + 0.65 * k) * (k > 0.75 ? (1 - k) / 0.25 : 1); ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI * 2); ctx.fill();
   }

@@ -28,13 +28,14 @@ export const inCourt = (x, z, side) => Math.abs(x) <= C.W + tol && z * side >= -
 // Serverutan: half = +1 rutan med x > 0, -1 rutan med x < 0.
 export const inBox = (x, z, side, half) => x * half >= -tol && x * half <= C.W + tol && z * side >= -tol && z * side <= C.SV + tol;
 
-export function newBall(x = 0, y = 1, z = 0) { return { x, y, z, vx: 0, vy: 0, vz: 0, spin: 'flat', gm: 1, by: -1, bounces: 0, net: false, serve: false }; }
+export function newBall(x = 0, y = 1, z = 0) { return { x, y, z, vx: 0, vy: 0, vz: 0, ax: 0, spin: 'flat', gm: 1, by: -1, bounces: 0, net: false, serve: false }; }
 export const cloneBall = (b) => ({ ...b });
 
 // Ett tidssteg. Returnerar 'net', 'bounce' eller null.
 export function step(b, surf, dt = DT) {
   const pz = b.z;
   b.vy -= GRAV * b.gm * dt;
+  if (b.ax && !b.bounces && !b.net) b.vx += b.ax * dt;   // sidoskruv: bollen svänger i luften fram till studsen
   b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
   if (!b.net && pz !== 0 && Math.sign(pz) !== Math.sign(b.z) && Math.abs(b.x) < C.WD + 0.9) {
     if (b.y < netH(b.x) + C.R) {   // i nätet: bollen faller ner på samma sida
@@ -68,22 +69,23 @@ export function predict(b0, surf, T = 3.2) {
 }
 
 // Ett slag från punkten from till marken vid to med fart (m/s längs marken). Höjer bågen tills bollen går minst
-// clear över nätet (clear < 0: kan gå i nätet). Returnerar hastigheten.
-export function solve(from, to, speed, spin, clear = 0.25) {
+// clear över nätet (clear < 0: kan gå i nätet). ax: sidoskruv (m/s², bollen svänger men landar ändå vid to).
+// Returnerar hastigheten.
+export function solve(from, to, speed, spin, clear = 0.25, ax = 0) {
   const g = GRAV * ((SPIN[spin] || SPIN.flat).g), dx = to.x - from.x, dz = to.z - from.z, d = Math.max(0.5, Math.hypot(dx, dz));
   let t = d / Math.max(3, speed), v = null;
   for (let i = 0; i < 60; i++) {
-    const vx = dx / t, vz = dz / t, vy = (C.R - from.y + 0.5 * g * t * t) / t;
-    v = { vx, vy, vz, t };
+    const vx = (dx - 0.5 * ax * t * t) / t, vz = dz / t, vy = (C.R - from.y + 0.5 * g * t * t) / t;
+    v = { vx, vy, vz, t, ax };
     if (Math.sign(from.z) === Math.sign(to.z) || vz === 0) return v;
-    const s = -from.z / vz, y = from.y + vy * s - 0.5 * g * s * s, x = from.x + vx * s;
+    const s = -from.z / vz, y = from.y + vy * s - 0.5 * g * s * s, x = from.x + vx * s + 0.5 * ax * s * s;
     if (y >= netH(x) + clear) return v;
     t *= 1.05;
   }
   return v;
 }
 export function launch(b, from, v, spin, by) {
-  Object.assign(b, { x: from.x, y: from.y, z: from.z, vx: v.vx, vy: v.vy, vz: v.vz, spin, gm: (SPIN[spin] || SPIN.flat).g, by, bounces: 0, net: false, serve: false });
+  Object.assign(b, { x: from.x, y: from.y, z: from.z, vx: v.vx, vy: v.vy, vz: v.vz, ax: v.ax || 0, spin, gm: (SPIN[spin] || SPIN.flat).g, by, bounces: 0, net: false, serve: false });
 }
 
 /* ---------- Poäng: game, ett set med tiebreak. Spelare 0 = du, 1 = datorn ---------- */

@@ -87,13 +87,14 @@ function start(api) {
   const at = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, e.timeStamp || now()]; };
   function readSwipe(pts) {
     const [x0, y0, t0] = pts[0], [x1, y1, t1] = pts[pts.length - 1], dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1;
-    let dev = 0; for (const [x, y] of pts) dev = Math.max(dev, Math.abs((x - x0) * dy - (y - y0) * dx) / L);
+    let dev = 0, sd = 0;   // största avvikelse, och den med tecken: + = bågen buktar åt höger på skärmen
+    for (const [x, y] of pts) { const d = ((x - x0) * -dy + (y - y0) * dx) / L; if (Math.abs(d) > dev) { dev = Math.abs(d); sd = d * Math.sign(-dy || 1); } }
     let vmax = 0;
     for (let i = pts.length - 1, j = i; i > 0 && t1 - pts[i][2] < 140; i--) {   // fart över minst 24 ms, de sista 140 ms
       while (j > 0 && pts[i][2] - pts[j][2] < 24) j--;
       const dt = pts[i][2] - pts[j][2]; if (dt >= 24) vmax = Math.max(vmax, Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]) / dt);
     }
-    return gesture({ dx, dy, ms: Math.max(1, t1 - t0), bend: dev / L, h: ch, vmax: vmax || undefined });
+    return gesture({ dx, dy, ms: Math.max(1, t1 - t0), bend: dev / L, side: sd / L, h: ch, vmax: vmax || undefined });
   }
   const label = (g) => SHOT_NAMES[g.kind === 'top' && W && W.meter >= 1 ? 'power' : g.kind];
   cv.addEventListener('pointerdown', (e) => {

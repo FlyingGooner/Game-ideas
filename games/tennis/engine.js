@@ -9,6 +9,7 @@ export const LEVELS = [
   { name: 'Svår', speed: 7.0, react: 0.13, err: 0.45, wide: 3.6, deep: [9.3, 11.2], serve: 42, letOut: 1, reach: 1.6, miss: 0.035 },
 ];
 const ME = { speed: 5.2, reach: 1.2, lunge: 1.7 };
+export const CURVE = 6;   // m/s² sidoskruv vid fullt böjt svep
 const SIDE = [1, -1];   // spelare 0 (du) står på z > 0
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -17,19 +18,20 @@ export const timing = (lead) => (lead < 0.2 ? 0.3 + 3.5 * lead : lead <= 0.8 ? 1
 function gauss(rnd) { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
 
 // Ett svep → slag. g: { dx, dy (px, uppåt negativt), ms, bend (största avvikelse från en rak linje / längd), h (skärmhöjd),
-// vmax (högsta farten i px/ms under svepets sista del, valfri) }.
+// vmax (högsta farten i px/ms under svepets sista del, valfri), side (svepets båge åt höger +, vänster −, / längd) }.
 //   tryck: säkert slag mot mitten · uppåt: grundslag med överskruv (snett = riktning, snärt = hårdare)
-//   uppåt i en båge: lobb · nedåt: slice · kort nedåt: stoppboll
+//   lätt böjt svep: bollen skruvar åt samma håll som bågen · uppåt i en stor båge: lobb · nedåt: slice · kort nedåt: stoppboll
 export const SHOT_NAMES = { tap: 'SÄKERT', top: 'ÖVERSKRUV', lob: 'LOBB', slice: 'SLICE', drop: 'STOPPBOLL', power: 'KRAFTSLAG' };
 export function gesture(g) {
   const L = Math.hypot(g.dx, g.dy), h = g.h || 700;
-  if (L < 14) return { kind: 'tap', aim: 0, pw: 0.35, len: L };
+  if (L < 14) return { kind: 'tap', aim: 0, pw: 0.35, len: L, curve: 0 };
+  const side = g.side ?? 0, curve = Math.abs(side) < 0.04 ? 0 : clamp(side / 0.2, -1, 1);   // skruv: bollen följer svepets båge
   const v = g.vmax || L / Math.max(40, g.ms);   // px/ms: snärten i slutet av svepet säger mest om kraften
   const pw = clamp(0.35 * Math.min(1, L / (0.28 * h)) + 0.65 * clamp((v - 0.3) / 1.5, 0, 1), 0, 1);
   const deg = Math.atan2(g.dx, Math.abs(g.dy)) * 180 / Math.PI, dead = 5;   // rakt fram inom ±5°
   const aim = Math.abs(deg) < dead ? 0 : clamp(Math.sign(deg) * (Math.abs(deg) - dead) / 35, -1, 1);
-  if (g.dy < 0) return { kind: g.bend > 0.13 && L > 0.08 * h ? 'lob' : 'top', aim, pw, len: L };
-  return { kind: L < 0.11 * h ? 'drop' : 'slice', aim, pw, len: L };
+  if (g.dy < 0) return { kind: g.bend > 0.22 && L > 0.08 * h ? 'lob' : 'top', aim, pw, len: L, curve };
+  return { kind: L < 0.11 * h ? 'drop' : 'slice', aim, pw, len: L, curve: L < 0.11 * h ? 0 : curve };
 }
 // Betyget på tajmingen: hur långt innan träffen svepet kom (s).
 export const rating = (lead, late) => (late || lead < 0.2 ? 'SENT' : lead > 0.8 ? 'TIDIGT' : 'BRA');
@@ -178,7 +180,7 @@ export class World {
     if (g.kind === 'tap') return { kind: 'tap', spin: 'top', x: 0, z: -(7.0 + 3.9 * 0.3), pw: 0.3 };
     const power = g.kind === 'top' && this.meter >= 1, pw = g.pw;
     const depth = power ? 9.6 + pw * 1.2 : g.kind === 'top' ? 7.0 + 3.9 * pw : g.kind === 'slice' ? 7.6 + 3.4 * pw : g.kind === 'lob' ? 9.2 + 2.2 * pw : 2.2 + 1.6 * pw;
-    return { kind: power ? 'power' : g.kind, spin: power ? 'power' : g.kind, x: g.aim * 3.6, z: -depth, pw };
+    return { kind: power ? 'power' : g.kind, spin: power ? 'power' : g.kind, x: g.aim * 3.6, z: -depth, pw, curve: g.kind === 'drop' ? 0 : g.curve || 0 };
   }
   // Tajmingen för ringen runt din spelare: sekunder kvar tills bollen är framme, eller null.
   lead() {
@@ -199,12 +201,13 @@ export class World {
     else if (kind === 'lob') { spin = 'lob'; depth = 9.2 + 2.2 * pw; }
     else { spin = 'drop'; depth = 2.2 + 1.6 * pw; }
     const perfect = q > 0.92;
-    const sd = 0.12 + (1 - q) * 1.6 + (power ? 0.2 : 0.45 * pw * pw) + 0.25 * Math.abs(aim);   // hårt och nära linjen = risk
+    const sd = 0.12 + (1 - q) * 1.6 + (power ? 0.2 : 0.45 * pw * pw) + 0.25 * Math.abs(aim) + 0.12 * Math.abs(g.curve || 0);   // hårt och nära linjen = risk
     const tx = aim * 3.6 + gauss(this.rnd) * sd, tz = -(depth + gauss(this.rnd) * sd);
     const from = { x: b.x, y: Math.max(0.3, b.y), z: b.z }, dist2 = Math.hypot(tx - b.x, tz - b.z);
     if (kind === 'lob') speed = dist2 / (1.55 + 0.2 * (opp.z > -7 ? 1 : 0));
     if (kind === 'drop') speed = dist2 / 0.95;
-    const v = solve(from, { x: tx, z: tz }, speed, spin, -0.15 + 0.45 * q);
+    const ax = kind === 'drop' ? 0 : -(g.curve || 0) * CURVE;   // svepets båge åt höger: bollen går ut åt höger och svänger in
+    const v = solve(from, { x: tx, z: tz }, speed, spin, -0.15 + 0.45 * q, ax);
     this.shoot(0, from, v, spin);
     this.meter = power ? 0 : Math.min(1, this.meter + (perfect ? 0.22 : q > 0.6 ? 0.07 : 0));
     const rate = perfect ? 'PERFEKT' : rating(lead, late);
