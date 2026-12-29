@@ -70,3 +70,34 @@ I18N.add({
   [/^Spelet kunde inte starta: (.+)$/, 'The game could not start: $1'],
   [/^Mot den här nivån: (\d+) vinster, (\d+) remier, (\d+) förluster$/, 'Against this level: $1 wins, $2 draws, $3 losses'],
 ]);
+// Matchboll (tennis), 0.5.0
+I18N.add({
+  'Tennis': 'Tennis', 'Arkadtennis med svep: uppåt för grundslag, i en båge för lobb, nedåt för slice. Tre underlag och tre nivåer mot datorn.': 'Arcade tennis with swipes: up for groundstrokes, in an arc for a lob, down for slice. Three surfaces and three levels against the computer.',
+  'Hårdbana': 'Hard court', 'Grus': 'Clay', 'Gräs': 'Grass', 'Lätt': 'Easy', 'Medel': 'Medium', 'Svår': 'Hard',
+  'Snabb: 2 game': 'Quick: 2 games', 'Kort: 4 game': 'Short: 4 games', 'Helt set: 6 game': 'Full set: 6 games',
+  'Tennisbanan. Svep för att slå.': 'The tennis court. Swipe to hit.', 'Meny': 'Menu', 'Till menyn': 'To the menu',
+  'Ny match': 'New match', 'Underlag': 'Surface', 'Motståndare': 'Opponent', 'Längd': 'Length', 'Visa var bollen studsar': 'Show where the ball bounces',
+  'Ja': 'Yes', 'Nej': 'No', 'Starta': 'Start', 'Så spelar du': 'How to play', 'Ge upp matchen': 'Retire from the match', 'Ge upp matchen?': 'Retire from the match?',
+  'Datorn vinner matchen.': 'The computer wins the match.', 'Ge upp': 'Retire', 'Paus': 'Pause', 'Fortsätt': 'Continue', 'Tiebreak': 'Tiebreak', 'Game': 'Game',
+  'Du vann matchen!': 'You won the match!', 'Datorn vann matchen': 'The computer won the match',
+  'Din spelare springer själv till bollen. Du väljer slaget med ett svep var som helst på skärmen – helst när bollen passerar nätet på väg mot dig. Rätt tajming och bra plats ger ett bättre slag.': 'Your player runs to the ball by themselves. You choose the shot with a swipe anywhere on the screen – ideally as the ball crosses the net towards you. Good timing and a good position give a better shot.',
+  'Svep uppåt': 'Swipe up', 'Grundslag med överskruv. Snett åt vänster eller höger styr riktningen, ett snabbt och långt svep slår hårdare och djupare.': 'Groundstroke with topspin. Angled left or right sets the direction; a fast, long swipe hits harder and deeper.',
+  'Svep uppåt i en båge': 'Swipe up in an arc', 'Lobb – högt över en motståndare vid nätet.': 'Lob – high over an opponent at the net.',
+  'Svep nedåt': 'Swipe down', 'Slice med underskruv: lägre och långsammare.': 'Slice with backspin: lower and slower.',
+  'Kort svep nedåt': 'Short swipe down', 'Stoppboll precis över nätet.': 'Drop shot just over the net.',
+  'Tryck': 'Tap', 'Ett säkert slag mot mitten.': 'A safe shot to the middle.',
+  'Serve': 'Serve', 'Tryck för att kasta upp bollen och svep uppåt när den är högst upp. Snett svep väljer hörn i rutan.': 'Tap to toss the ball and swipe up when it is at the top. An angled swipe picks the corner of the box.',
+  'Kraft': 'Power', 'Perfekta slag fyller mätaren. När den är full blir nästa svep uppåt ett kraftslag.': 'Perfect shots fill the meter. When it is full, the next swipe up becomes a power shot.',
+  'Med tangentbord: pil upp grundslag, pil ner slice, Q lobb, E stoppboll, mellanslag säkert slag; håll vänster eller höger för riktning.': 'With a keyboard: arrow up groundstroke, arrow down slice, Q lob, E drop shot, space safe shot; hold left or right for direction.',
+  'Tryck för att kasta upp bollen, svep uppåt för att serva': 'Tap to toss the ball, swipe up to serve', 'Svep uppåt när bollen är högst upp!': 'Swipe up when the ball is at the top!',
+  'Svep innan bollen kommer – snett för riktning': 'Swipe before the ball arrives – angle it for direction',
+  // texter på banan
+  'DU': 'YOU', 'DATORN': 'CPU', 'UTE!': 'OUT!', 'NÄT': 'NET', 'ESS!': 'ACE!', 'DUBBELFEL': 'DOUBLE FAULT', 'SNYGGT!': 'WINNER!', 'DU VANN!': 'YOU WIN!', 'DATORN VANN': 'CPU WINS',
+  'TIEBREAK': 'TIEBREAK', 'GAME': 'GAME', 'LIKA': 'DEUCE', 'FÖRDEL DU': 'ADVANTAGE YOU', 'FÖRDEL DATORN': 'ADVANTAGE CPU', 'MATCHBOLL': 'MATCH POINT',
+  'NÄT – FEL': 'NET – FAULT', 'FEL': 'FAULT', 'MAX': 'MAX', 'PERFEKT': 'PERFECT', 'SENT': 'LATE', 'KASTA IGEN': 'TOSS AGAIN',
+  'KRAFT': 'POWER', 'KRAFTSLAG: SVEP UPPÅT': 'POWER SHOT: SWIPE UP',
+}, [
+  [/^Mot den här nivån: (\d+) vinster, (\d+) förluster$/, 'Against this level: $1 wins, $2 losses'],
+  [/^Ess: (\d+) · Perfekta slag: (\d+) · Längsta bollduell: (\d+) slag$/, 'Aces: $1 · Perfect shots: $2 · Longest rally: $3 shots'],
+  [/^(Tiebreak|Game) · (Lätt|Medel|Svår)$/, '$1 · $2'],
+]);

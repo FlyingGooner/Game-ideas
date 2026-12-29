@@ -45,3 +45,20 @@ T.test('Kungsdrag: nytt parti, sparas, Bakåt till menyn', async () => {
   history.back(); await T.until(() => !self.GI.S.game, 'tillbaka till menyn');
   T.eq(self.GI.S.d.cur, null); T.ok(self.GI.S.d.chess.game, 'partiet finns kvar');
 });
+T.test('Matchboll: ny match, svep, sparas, Bakåt till menyn', async () => {
+  await click('#slots [data-i="1"]'); if (self.GI.S.d.sel !== 1) await click('#slots [data-i="1"]');
+  await click('[data-act=play]', 400);
+  T.eq(self.GI.S.d.cur, 'tennis');
+  await T.until(() => q('.tn-panel [data-tn=go]'), 'Ny match');
+  await click('.tn-panel [data-tn=opt][data-k=surf][data-v=clay]'); T.eq(self.GI.S.d.tennis.opt.surf, 'clay');
+  await click('.tn-panel [data-tn=go]', 300);
+  T.ok(q('.tn-panel').hidden, 'rutan stängd'); T.ok(q('.tn-cv'), 'banan');
+  T.eq(self.GI.S.d.tennis.match.surf, 'clay');
+  const cv = q('.tn-cv'), r = cv.getBoundingClientRect(), at = (y) => ({ bubbles: true, pointerId: 7, clientX: r.left + r.width / 2, clientY: r.top + y });
+  cv.dispatchEvent(new PointerEvent('pointerdown', at(r.height * 0.7))); cv.dispatchEvent(new PointerEvent('pointerup', at(r.height * 0.7)));
+  await T.wait(200);
+  await click('.tn-more'); T.ok(q('.tn-panel [data-tn=quitq]'), 'Ge upp finns');
+  history.back(); await T.until(() => q('.tn-panel').hidden, 'menyn stängd med Bakåt');
+  history.back(); await T.until(() => !self.GI.S.game, 'tillbaka till menyn');
+  T.eq(self.GI.S.d.cur, null); T.ok(self.GI.S.d.tennis.match, 'matchen finns kvar');
+});

@@ -168,3 +168,31 @@ details summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
 .chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 14px; min-height: 38px; font-size: .9rem; cursor: pointer; }
 .chip.on { background: var(--primary); color: var(--on-primary); border-color: var(--primary); font-weight: 600; }
+
+/* ---------- Matchboll (tennis, fack 2): banan fyller skärmen, rutor i neon på nattblått ---------- */
+.tn { position: absolute; inset: 0; background: #05061a; }
+.tn-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
+.tn-icon { position: absolute; top: calc(6px + var(--safe-t)); width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(200,240,60,.5); background: rgba(5,6,26,.6); color: #e6ff9a; font-size: 1.5rem; line-height: 1; cursor: pointer; z-index: 2; }
+.tn-exit { left: 8px; } .tn-more { right: 8px; }
+.tn-icon:active, .tn-btn:active, .tn-chip:active, .tn-item:active { transform: scale(.96); }
+.tn-panel { position: absolute; inset: 0; z-index: 5; display: flex; align-items: flex-end; justify-content: center; background: rgba(3,4,16,.6); padding: 10px 10px calc(10px + var(--safe-b)); animation: fade-in .2s ease both; }
+.tn-card { width: 100%; max-width: 520px; max-height: 92%; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; padding: 16px; border-radius: 16px; background: linear-gradient(180deg, #121845, #080b26); border: 1px solid rgba(200,240,60,.45); box-shadow: 0 0 24px rgba(200,240,60,.12), 0 18px 40px rgba(0,0,0,.6); color: #e8ecff; }
+.tn-card h2 { margin: 0 0 10px; font: italic 900 1.35rem/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .02em; color: #c8f03c; }
+.tn-card .muted { color: #a9b3d8; }
+.tn-field { margin: 10px 0; }
+.tn-label { margin: 0 0 6px; font-size: .78rem; letter-spacing: .1em; text-transform: uppercase; color: #a9b3d8; }
+.tn-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.tn-chip { min-height: 40px; padding: 0 13px; border-radius: 999px; border: 1px solid rgba(200,240,60,.35); background: rgba(0,0,0,.3); color: #e8ecff; font-size: .9rem; cursor: pointer; }
+.tn-chip.on { background: #c8f03c; color: #10140a; border-color: #e6ff9a; font-weight: 800; }
+.tn-stat { margin: -4px 0 6px; font-size: .8rem; color: #a9b3d8; }
+.tn-row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
+.tn-btn { flex: 1 1 0; min-width: 100px; min-height: 46px; border-radius: 12px; border: 1px solid rgba(200,240,60,.4); background: rgba(0,0,0,.3); color: #e8ecff; font-weight: 700; font-size: .92rem; cursor: pointer; padding: 0 10px; }
+.tn-btn.hi { background: linear-gradient(180deg, #e6ff9a, #c8f03c 60%, #9cc21f); color: #10140a; border-color: #f0ffc0; font-weight: 900; }
+.tn-item { display: flex; align-items: center; width: 100%; min-height: 48px; padding: 0 12px; margin: 4px 0; border-radius: 10px; border: 1px solid rgba(200,240,60,.22); background: rgba(0,0,0,.25); color: #e8ecff; font-size: .95rem; text-align: left; cursor: pointer; }
+.tn-item.danger { color: #ff9a80; }
+.tn-list { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
+.tn-list li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,.25); border-left: 3px solid #c8f03c; }
+.tn-list b { color: #e6ff9a; font-size: .92rem; } .tn-list span { color: #c4cbe8; font-size: .88rem; line-height: 1.35; }
+.tn-big { text-align: center; font-size: 1.7rem !important; margin: 4px 0; font-weight: 900; }
+.tn-card .tn-big + .muted { text-align: center; }
+.tn-trophy { margin: 0; text-align: center; font-size: 3rem; line-height: 1; }

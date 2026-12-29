@@ -14,11 +14,21 @@
 - Analys: en kurva över hur partiet gick (uppåt bra för vit) och de drag där det vände.
 - Partiet sparas efter varje drag. Stänger du appen öppnas partiet igen nästa gång, pausat om klockan går.
 
+## Matchboll (tennis)
+- Välj underlag (hårdbana, grus eller gräs), motståndare (Lätt, Medel eller Svår) och längd (2, 4 eller 6 game, tiebreak vid lika).
+- Din spelare springer själv till bollen. Du väljer slaget med ett svep var som helst på skärmen, helst när bollen passerar nätet på väg mot dig:
+  - Svep uppåt: grundslag med överskruv. Snett åt vänster eller höger styr riktningen. Snabbt och långt svep slår hårdare och djupare, men går lättare ut.
+  - Svep uppåt i en båge: lobb. Svep nedåt: slice. Kort svep nedåt: stoppboll. Tryck: ett säkert slag mot mitten.
+- Serve: tryck för att kasta upp bollen och svep uppåt när den är högst upp (MAX). Snett svep väljer hörn i rutan.
+- Perfekta slag fyller kraftmätaren längst ner. När den är full blir nästa svep uppåt ett kraftslag.
+- Ringen visar var bollen kommer att studsa (kan stängas av). Med tangentbord: pil upp, pil ner, Q (lobb), E (stoppboll), mellanslag; håll vänster eller höger för riktning.
+- Ställningen sparas efter varje poäng; matchen fortsätter där du var när du öppnar spelet igen.
+
 ## Inställningar
 - Ljud och Intro vid start.
 - Språk: svenska eller engelska.
 
 ## Data
-- Partiet, resultaten och inställningarna sparas bara på den här enheten. Inget skickas någonstans.
+- Partiet, matchen, resultaten och inställningarna sparas bara på den här enheten. Inget skickas någonstans.
 - Spara backup-fil: en krypterad fil med allt. Koden finns under Din kod – spara den i en lösenordshanterare.
 - Läs in backup-fil ersätter det som är sparat (du kan ångra direkt efteråt).

@@ -1,7 +1,7 @@
 # Game ideas – spec
 
 ## Idé
-En app med flera egna spel, där huvudmenyn är navet – som en egen demoskiva: ett kort intro, en titelskärm och en meny där man bläddrar mellan spelen, ser en demo i en ruta och startar. Alla spel ska ha samma design (användaren 2026-12-25). Inga spel är klara än; menyn visar tomma fack.
+En app med flera egna spel, där huvudmenyn är navet – som en egen demoskiva: ett kort intro, en titelskärm och en meny där man bläddrar mellan spelen, ser en demo i en ruta och startar. Alla spel ska ha samma design (användaren 2026-12-25). Fack 1 Kungsdrag (schack) och fack 2 Matchboll (tennis); övriga fack är tomma.
 
 ## Intro och titel
 - Introt (ca 2,4 s, `drawIntro` i `render.js`): punkter flyger ihop till en ikosaeder i trådmodell, kanterna tänds, det blixtrar. Sedan titelskärmen med loggan GAME IDEAS och "Tryck för att starta" som blinkar.
@@ -34,6 +34,14 @@ En ES-modul i `games/` som läggs till i `GAMES` (`games/index.js`), `ASSETS` i 
 - Tryck–tryck eller dra, möjliga drag som prickar, senaste draget och schack markerade, förvandling med val, Ångra och Tips (bara utan klocka), Vänd, dragen i en rad (tryck för att se en tidigare ställning), Ge upp, Remi (två spelare).
 - Analys efter partiet: kurva över ställningens värde och misstag (värdet föll ≥ 120 centibönder) och grova misstag (≥ 300).
 - Motorn (`chess.js`, egen): 0x88, Zobrist, PVS med transpositionstabell, nollmove, LMR, killers, historik, kviescens; utvärdering med material och fältvärden (avsmalnande mot slutspel), bondestruktur, torn på öppen linje, löparpar, rörlighet, kungsskydd. Låga nivåer väljer med slump bland bra drag. Körs i en Worker (`worker.js`, via Trusted Types-policy); i HTML-filen (file:) i huvudtråden med kortare tid. Testas med perft (`tools/tests/chess.node.mjs`).
+
+## Matchboll (fack 2, 0.5.0)
+- Arkadtennis i en egen arena sedd snett bakifrån (kameran högre i stående format), Canvas 2D med egen perspektivprojektion: läktare med publik av färgade prickar, bana och linjer i lågpolygon, nät med maskor, spelare av plana ytor med springande ben och en racket som svingar, bollen med skugga och svans i skruvens färg (gul överskruv, blå slice, vit lobb, lila stoppboll, röd kraftslag). Eget namn, egen grafik och egna ljud – inget från andra tennisspel.
+- Underlag: hårdbana (blå), grus (långsam, hög studs, dammoln) och gräs (snabb, låg studs, ränder). Mot datorn i tre nivåer (Lätt, Medel, Svår: fart, reaktionstid, precision, vinklar, misstag). Längd: 2, 4 eller 6 game, minst två games marginal, tiebreak till 7 vid lika.
+- Styrning: spelaren springer själv till bollen. Du väljer slaget med ett svep var som helst: uppåt = grundslag med överskruv (snett = riktning, snabbt och långt = hårdare och djupare, men mer risk), uppåt i en båge = lobb, nedåt = slice, kort nedåt = stoppboll, tryck = säkert slag. Svepet gäller när bollen är framme; bäst tajming 0,2–0,8 s innan (`timing()`), sent svep ger ett sent slag åt fel håll. Serve: tryck kastar upp bollen, svep uppåt när den är högst upp (MAX), snett svep väljer hörn. Perfekta slag fyller kraftmätaren; full mätare gör nästa svep uppåt till ett kraftslag. Tangentbord: pilar, Q, E, mellanslag.
+- Regler: ute, nät, fel, dubbelfel, ess, två studsar. Texter på banan (UTE!, ESS!, LIKA, FÖRDEL, MATCHBOLL …), poängtavla överst, servefart, studspunkt som hjälp (kan stängas av).
+- Fysik (`physics.js`): fasta tidssteg 1/120 s, inget luftmotstånd, skruven ändrar tyngdkraften i luften och studsen; slagen räknas fram exakt mot en punkt (`solve()`) med marginal över nätet, så att förutsägelsen (`predict()`) stämmer. Matchen (`engine.js`) är fri från DOM; `art.js` ritar, `index.js` är skärmen. Demon i menyn: datorn mot sig själv, underlaget byts varje match.
+- Ställningen sparas efter varje poäng; matchen fortsätter med en paus när spelet öppnas igen. Resultat per nivå.
 
 ## Data
 Se `docs/DATA.md`.

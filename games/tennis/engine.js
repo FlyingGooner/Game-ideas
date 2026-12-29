@@ -1,0 +1,304 @@
+// games/tennis/engine.js – Matchboll: en match som pågår. Spelarna springer själva till bollen; du väljer slaget med
+// ett svep (se gesture() nedan), datorn väljer själv. Ingen DOM; ritas av art.js och testas i Node.
+// Händelser (ljud, texter) läggs i w.events och hämtas av den som ritar.
+import { C, DT, newBall, step, predict, solve, launch, inCourt, inBox, newScore, server, deuceSide, award, matchBall, call } from './physics.js';
+
+export const LEVELS = [
+  { name: 'Lätt', speed: 5.0, react: 0.36, err: 1.25, wide: 1.6, deep: [7.2, 9.2], serve: 27, letOut: 0.35, reach: 1.3, miss: 0.13 },
+  { name: 'Medel', speed: 6.0, react: 0.24, err: 0.8, wide: 2.7, deep: [8.2, 10.3], serve: 34, letOut: 0.85, reach: 1.45, miss: 0.07 },
+  { name: 'Svår', speed: 7.0, react: 0.13, err: 0.45, wide: 3.6, deep: [9.3, 11.2], serve: 42, letOut: 1, reach: 1.6, miss: 0.035 },
+];
+const ME = { speed: 5.2, reach: 1.2, lunge: 1.7 };
+const SIDE = [1, -1];   // spelare 0 (du) står på z > 0
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// Hur bra tajmingen är: bäst när svepet kommer 0,2–0,8 s innan bollen är framme (ungefär när den passerar nätet).
+export const timing = (lead) => (lead < 0.2 ? 0.3 + 3.5 * lead : lead <= 0.8 ? 1 : Math.max(0.7, 1 - (lead - 0.8) * 0.5));
+function gauss(rnd) { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+// Ett svep → slag. g: { dx, dy (px, uppåt negativt), ms, bend (största avvikelse från en rak linje / längd), h (skärmhöjd) }.
+//   tryck: säkert slag mot mitten · uppåt: grundslag med överskruv (snett = riktning, fort = hårdare)
+//   uppåt i en båge: lobb · nedåt: slice · kort nedåt: stoppboll
+export function gesture(g) {
+  const L = Math.hypot(g.dx, g.dy), h = g.h || 700;
+  if (L < 14) return { kind: 'tap', aim: 0, pw: 0.35 };
+  const v = L / Math.max(40, g.ms);   // px/ms
+  const pw = clamp(0.4 * Math.min(1, L / (0.3 * h)) + 0.6 * clamp((v - 0.35) / 1.4, 0, 1), 0, 1);
+  const aim = clamp(Math.atan2(g.dx, Math.abs(g.dy)) / (40 * Math.PI / 180), -1, 1);
+  if (g.dy < 0) return { kind: g.bend > 0.16 ? 'lob' : 'top', aim, pw };
+  return { kind: L < 0.11 * h ? 'drop' : 'slice', aim, pw };
+}
+
+export class World {
+  // o: { surf, lvl, len, auto (båda spelas av datorn, demon), score (sparad ställning), rnd }
+  constructor(o = {}) {
+    this.surf = o.surf || 'hard'; this.lvl = clamp(o.lvl ?? 1, 0, 2); this.auto = !!o.auto; this.rnd = o.rnd || Math.random;
+    this.m = o.score || newScore(o.len || 4, this.rnd() < 0.5 ? 0 : 1);
+    this.ball = newBall(); this.t = 0; this.acc = 0; this.events = []; this.msgs = []; this.trail = [];
+    this.pl = [0, 1].map((i) => ({ i, side: SIDE[i], x: 0, z: SIDE[i] * (C.L + 0.5), tx: 0, tz: SIDE[i] * (C.L + 0.5), run: 0, swing: -1, plan: null, wait: 0, face: 0 }));
+    this.meter = 0; this.fault = 0; this.queued = null; this.late = false; this.hint = null; this.kmh = 0; this.stats = { aces: 0, perfect: 0, rally: 0 };
+    this.phase = 'over';
+    if (this.m.over < 0) this.startPoint();
+  }
+  emit(k, o = {}) { this.events.push({ k, ...o }); if (this.events.length > 40) this.events.shift(); }
+  say(text, o = {}) { this.msgs.push({ text, t0: this.t + (o.delay || 0), dur: o.dur || 1.1, big: o.big !== false, color: o.color || null }); }
+  srvBox() { const s = server(this.m), S = SIDE[s], ds = deuceSide(this.m); return { s, S, sx: S * (ds ? 0.9 : -0.9), half: -S * (ds ? 1 : -1) }; }
+
+  /* ---------- Poängen ---------- */
+  startPoint() {
+    const { s, S, sx, half } = this.srvBox(), r = 1 - s;
+    const P = this.pl[s], R = this.pl[r];
+    P.x = P.tx = sx; P.z = P.tz = S * (C.L + 0.15);
+    R.x = R.tx = half * 2.4; R.z = R.tz = -S * (C.L + 0.6);
+    P.plan = R.plan = null; P.swing = R.swing = -1;
+    Object.assign(this.ball, newBall(sx + 0.25 * S, 1.0, S * (C.L + 0.05)));
+    this.phase = 'serve'; this.pt = this.t; this.queued = null; this.late = false; this.hint = null; this.trail = []; this.rally = 0;
+  }
+  toss() {
+    if (this.phase !== 'serve') return;
+    const { s, S } = this.srvBox();
+    Object.assign(this.ball, newBall(this.pl[s].x + 0.25 * S, 1.5, S * (C.L + 0.05)));
+    this.ball.vy = 5.4; this.ball.toss = true;
+    this.phase = 'toss'; this.pt = this.t; this.aiHitAt = 0.5 + (this.rnd() - 0.5) * 0.08 * (3 - this.lvl);
+    this.emit('toss');
+  }
+  serve(q, aim, pw) {
+    const { s, S, half } = this.srvBox(), b = this.ball, R = -S, second = this.fault === 1;
+    q = clamp(q, 0, 1);
+    let speed = 24 + 22 * q * (0.5 + 0.5 * pw), sd = 0.12 + 0.9 * (1 - q) + Math.max(0, speed - 32) / 16 * 0.25, clear = q > 0.55 ? 0.1 : -0.12;
+    if (s === 1 || this.auto) {
+      const L = LEVELS[this.auto ? 1 : this.lvl];
+      speed = L.serve * (0.9 + 0.2 * this.rnd()); sd = L.err * 0.32; clear = 0.08;
+      if (second) { speed *= 0.72; sd *= 0.5; clear = 0.3; }
+      aim = (this.rnd() * 2 - 1) * 0.9; pw = 0.7;
+    }
+    const tx = half * C.W / 2 + aim * 1.85 + gauss(this.rnd) * sd, tz = R * (C.SV - 0.5 - (1 - pw) * 1.6) + gauss(this.rnd) * sd;
+    const from = { x: b.x, y: Math.max(2.2, b.y), z: b.z }, v = solve(from, { x: tx, z: tz }, speed, 'serve', clear);
+    launch(b, from, v, 'serve', s); b.serve = true; b.half = half;
+    this.kmh = Math.round(Math.hypot(v.vx, v.vy, v.vz) * 3.6);
+    this.phase = 'rally'; this.pl[s].swing = 0;
+    this.emit('hit', { who: s, kind: 'serve', power: speed / 46, max: s === 0 && q > 0.9 && pw > 0.55 });
+    if (s === 0 && !this.auto && q > 0.9 && pw > 0.55) this.say('MAX', { dur: 0.7, color: '#ff5f5f' });
+    this.planFor(1 - s);
+    this.recover(s, tx);
+  }
+  // Poängen är slut: vem vann och varför. Sedan nästa poäng efter en paus.
+  endPoint(w, why) {
+    if (this.phase === 'dead') return;
+    const r = award(this.m, w);
+    this.phase = 'dead'; this.pt = this.t; this.fault = 0; this.queued = null; this.hint = null;
+    const T = { out: 'UTE!', net: 'NÄT', ace: 'ESS!', double: 'DUBBELFEL', winner: w === 0 ? 'SNYGGT!' : null };
+    if (why === 'ace' && w === 0) this.stats.aces++;
+    if (T[why]) this.say(T[why], { dur: 0.9 });
+    const d = T[why] ? 0.85 : 0;
+    if (r === 'match') { this.say(w === 0 ? 'DU VANN!' : 'DATORN VANN', { delay: d, dur: 3 }); this.emit('over', { w }); }
+    else if (r === 'game') { this.say(this.m.tb ? 'TIEBREAK' : 'GAME', { delay: d, dur: 1.2, color: '#ffd23f' }); }
+    else {
+      const c = call(this.m);
+      this.say(c.deuce ? 'LIKA' : c.adv != null ? (c.adv === 0 ? 'FÖRDEL DU' : 'FÖRDEL DATORN') : c.a + '–' + c.b, { delay: d, dur: 1.1, big: false });
+      for (const p of [0, 1]) if (matchBall(this.m, p)) this.say('MATCHBOLL', { delay: d + 1.0, dur: 1, color: '#ff5f5f' });
+    }
+    this.emit('point', { w, why, res: r });
+  }
+  faultServe(why) {
+    if (this.phase === 'dead') return;
+    if (this.fault === 1) { this.endPoint(1 - this.ball.by, 'double'); return; }
+    this.fault = 1; this.phase = 'dead'; this.pt = this.t; this.refault = true; this.hint = null;
+    this.say(why === 'net' ? 'NÄT – FEL' : 'FEL', { dur: 1 });
+    this.emit('fault');
+  }
+
+  /* ---------- Rörelse: var ska spelaren stå när bollen kommer? ---------- */
+  planFor(i) {
+    const P = this.pl[i], b = this.ball, pr = predict(b, this.surf);
+    if (i === 0) this.hint = pr.first && Math.sign(pr.first.z) === P.side ? pr.first : null;
+    P.plan = null;
+    if (pr.net) return;
+    const L = this.ai(i) ? LEVELS[this.auto ? 1 : this.lvl] : null, speed = L ? L.speed : ME.speed, react = L ? L.react : 0.16;
+    if (L && pr.first && !(b.serve ? inBox(pr.first.x, pr.first.z, P.side, b.half) : inCourt(pr.first.x, pr.first.z, P.side)) && this.rnd() < L.letOut) { P.wait = react; P.plan = { leave: true }; P.tx = clamp(pr.first.x * 0.5, -3, 3); return; }
+    const volley = Math.abs(P.z) < 6.5;
+    let best = null, bestGap = Infinity, early = null;
+    for (let k = 0; k < pr.path.length; k++) {
+      const s = pr.path[k], prev = pr.path[k - 1];
+      if (s.z * P.side < 0.5 || Math.abs(s.z) > C.L + 5.5) continue;
+      const down = prev && s.y <= prev.y;
+      const ok = s.b === 1 ? s.y > 0.5 && s.y < 1.5 && (down || s.y > 1.1) : volley && s.b === 0 && s.y > 0.5 && s.y < 2.3 && Math.abs(s.z) < 7;
+      if (!ok) continue;
+      const need = Math.hypot(s.x - P.x, s.z + P.side * 0.25 - P.z) / speed + react;
+      if (need <= s.t) { best = s; break; }
+      if (!early && s.b === 1) early = s;
+      if (need - s.t < bestGap) { bestGap = need - s.t; best = s; }
+    }
+    if (!best) {   // låg studs (slice, stoppboll): ta bollen nära toppen
+      let top = null;
+      for (const s of pr.path) if (s.b === 1 && s.z * P.side > 0.5 && s.y > 0.2 && Math.abs(s.z) < C.L + 5.5 && (!top || s.y > top.y)) top = s;
+      best = top;
+    }
+    if (!best) return;
+    P.plan = { x: best.x, z: best.z + P.side * 0.25, y: best.y, t: this.t + best.t }; P.wait = react;
+  }
+  recover(i, tx) {
+    const P = this.pl[i];
+    P.plan = null; P.tx = clamp(tx * 0.28, -1.6, 1.6); P.tz = P.side * (C.L + 0.5);
+  }
+  ai(i) { return this.auto || i === 1; }
+
+  /* ---------- Slagen ---------- */
+  // Du: ett svep (gesture()) som väntar tills bollen är framme. Tidigt svep och rätt plats = bättre slag.
+  swipe(g) {
+    if (this.auto) return;
+    if (this.phase === 'serve' && server(this.m) === 0) { this.toss(); if (g.kind === 'tap') return; this.queuedServe = g; return; }
+    if (this.phase === 'toss' && server(this.m) === 0) { this.hitServe(g); return; }
+    if (this.phase !== 'rally' || this.ball.by === 0) return;
+    if (this.late) { this.hitMe(g, 0.22, true); return; }
+    this.queued = { g, at: this.t };
+  }
+  hitServe(g) {
+    const b = this.ball; if (b.y < 1.6) return;
+    const q = 1 - Math.min(1, Math.abs(b.vy) / 5.4);
+    this.queuedServe = null; this.serve(g.kind === 'tap' ? q * 0.7 : q, g.aim, g.kind === 'tap' ? 0.4 : g.pw);
+  }
+  hitMe(g, q, late) {
+    const P = this.pl[0], b = this.ball, dist = Math.abs(b.x - P.x), opp = this.pl[1];
+    q *= dist < 0.8 ? 1 : dist < ME.reach ? 0.78 : 0.38;
+    let kind = g.kind, aim = g.aim, pw = g.pw, spin, speed, depth;
+    if (kind === 'tap') { kind = 'top'; aim = 0; pw = 0.3; q *= 0.85; }
+    if (late) aim = clamp(aim - Math.sign(b.x - P.x || 1) * 0.5, -1, 1);
+    const power = kind === 'top' && this.meter >= 1;
+    if (power) { this.meter = 0; spin = 'power'; speed = 33; depth = 9.6 + pw * 1.2; q = Math.max(q, 0.85); }
+    else if (kind === 'top') { spin = 'top'; speed = 16 + 12 * pw; depth = 7.0 + 3.9 * pw; }
+    else if (kind === 'slice') { spin = 'slice'; speed = 13 + 6 * pw; depth = 7.6 + 3.4 * pw; }
+    else if (kind === 'lob') { spin = 'lob'; depth = 9.2 + 2.2 * pw; }
+    else { spin = 'drop'; depth = 2.2 + 1.6 * pw; }
+    const perfect = q > 0.92;
+    const sd = 0.12 + (1 - q) * 1.6 + (power ? 0.2 : 0.45 * pw * pw) + 0.25 * Math.abs(aim);   // hårt och nära linjen = risk
+    const tx = aim * 3.6 + gauss(this.rnd) * sd, tz = -(depth + gauss(this.rnd) * sd);
+    const from = { x: b.x, y: Math.max(0.3, b.y), z: b.z }, dist2 = Math.hypot(tx - b.x, tz - b.z);
+    if (kind === 'lob') speed = dist2 / (1.55 + 0.2 * (opp.z > -7 ? 1 : 0));
+    if (kind === 'drop') speed = dist2 / 0.95;
+    const v = solve(from, { x: tx, z: tz }, speed, spin, -0.15 + 0.45 * q);
+    this.shoot(0, from, v, spin);
+    this.meter = power ? 0 : Math.min(1, this.meter + (perfect ? 0.22 : q > 0.6 ? 0.07 : 0));
+    if (perfect) { this.stats.perfect++; this.say('PERFEKT', { dur: 0.7, big: false, color: '#7cf29a' }); }
+    if (late) this.say('SENT', { dur: 0.6, big: false, color: '#ffb36b' });
+    this.emit('hit', { who: 0, kind: spin, power: power ? 1 : speed / 30, perfect });
+    this.recover(0, tx);
+  }
+  // Datorn väljer slag efter läget: lobb eller passering när du står vid nätet, ibland stoppboll när du står långt bak.
+  hitAI(i) {
+    const P = this.pl[i], O = this.pl[1 - i], b = this.ball, L = LEVELS[this.auto ? 1 : this.lvl], r = this.rnd;
+    const dist = Math.abs(b.x - P.x), q = dist < 0.9 ? 1 : 0.6;
+    let angle = false, spin = 'top', tx, depth = L.deep[0] + (L.deep[1] - L.deep[0]) * r(), speed = 15 + 4.5 * this.lvl + 6 * r();
+    const oz = Math.abs(O.z);
+    if (oz < 7) {
+      if (r() < 0.5) { spin = 'lob'; depth = 9.8 + r() * 1.2; tx = (r() * 2 - 1) * 2.5; }
+      else { tx = (O.x > 0 ? -1 : 1) * (2.6 + 0.9 * r()); speed += 3; }
+    } else if (oz > C.L + 1.2 && this.lvl >= 1 && r() < 0.18) { spin = 'drop'; depth = 2.3 + r() * 1.5; tx = (r() * 2 - 1) * 2.8; }
+    else {
+      if (r() < 0.25) { spin = 'slice'; speed -= 3; }
+      tx = this.lvl === 0 && r() < 0.5 ? O.x : (r() * 2 - 1) * L.wide;
+      if (this.lvl > 0 && r() < 0.15 * this.lvl + (this.auto ? 0.15 : 0)) { tx = (r() < 0.5 ? -1 : 1) * (3.2 + 0.4 * r()); depth = 6.2 + r() * 1.3; speed -= 2; angle = true; }   // kort vinkel
+      if (this.lvl > 0 && Math.abs(O.x) > 1.4 && r() < 0.35 + 0.25 * this.lvl) { tx = -Math.sign(O.x) * L.wide; speed += 2; }   // ut ur position: åt andra hållet
+    }
+    // misstag: grundnivå + press (snabb boll, långt att sträcka sig, kraftslag)
+    const inc = Math.hypot(b.vx, b.vz), press = (inc > 21 ? (inc - 21) * 0.025 : 0) + (dist > 0.9 ? 0.12 : 0) + (b.spin === 'power' ? 0.3 : 0) + (b.spin === 'drop' ? 0.15 : 0);
+    const miss = r() < L.miss + press;
+    const sd = L.err * (q < 1 ? 1.5 : 1) * (angle ? 0.5 : 1);
+    tx += gauss(r) * sd * 0.8; let tz = P.side * -1 * (depth + gauss(r) * sd * 0.6), clear = 0.3 - sd * 0.25;
+    if (miss) { const how = r(); if (how < 0.35) { tz = -P.side * (0.5 + r()); clear = -1; spin = 'flat'; speed = 20; } else if (how < 0.7) tz = P.side * -1 * (C.L + 0.4 + r() * 1.8); else tx = Math.sign(tx || 1) * (C.W + 0.3 + r() * 1.4); }
+    const from = { x: b.x, y: Math.max(0.3, b.y), z: b.z }, d = Math.hypot(tx - b.x, tz - b.z);
+    if (spin === 'lob') speed = d / 1.6; if (spin === 'drop') speed = d / 0.95;
+    const v = solve(from, { x: tx, z: tz }, speed, spin, clear);
+    this.shoot(i, from, v, spin);
+    this.emit('hit', { who: i, kind: spin, power: speed / 30 });
+    this.recover(i, tx);
+  }
+  shoot(i, from, v, spin) {
+    launch(this.ball, from, v, spin, i);
+    this.pl[i].swing = 0; this.queued = null; this.late = false; this.rally++; this.trail = [];
+    if (this.rally > this.stats.rally) this.stats.rally = this.rally;
+    this.planFor(1 - i);
+  }
+
+  /* ---------- Ett tidssteg ---------- */
+  update(dt) {
+    this.acc = Math.min(this.acc + dt, 0.25);
+    while (this.acc >= DT) { this.acc -= DT; this.tick(); }
+    const now = this.t;
+    this.msgs = this.msgs.filter((m) => now < m.t0 + m.dur);
+  }
+  tick() {
+    const b = this.ball; this.t += DT;
+    for (const P of this.pl) { if (P.swing >= 0) { P.swing += DT; if (P.swing > 0.45) P.swing = -1; } }
+    if (this.phase === 'over') return;
+    if (this.phase === 'serve') {
+      const s = server(this.m);
+      if (this.ai(s) && this.t - this.pt > 0.9) this.toss();
+      this.move(); return;
+    }
+    if (this.phase === 'toss') {
+      step(b, this.surf);
+      const s = server(this.m);
+      if (this.ai(s) && this.t - this.pt >= this.aiHitAt) { this.serve(0.9, 0, 0.7); return; }
+      if (s === 0 && this.queuedServe && Math.abs(b.vy) < 0.6) { this.hitServe(this.queuedServe); return; }
+      if (b.vy < 0 && b.y < 1.3) { this.phase = 'serve'; this.pt = this.t - 0.4; this.queuedServe = null; Object.assign(b, newBall(b.x, 1.0, b.z)); if (s === 0) this.say('KASTA IGEN', { dur: 0.8, big: false }); }
+      return;
+    }
+    if (this.phase === 'dead') {
+      step(b, this.surf); this.move();
+      if (this.t - this.pt > 1.9) {
+        if (this.m.over >= 0) this.phase = 'over';
+        else { const refault = this.refault; this.refault = false; this.startPoint(); if (refault) this.fault = 1; }
+      }
+      return;
+    }
+    // rally
+    const ev = step(b, this.surf);
+    if (this.trail.length > 14) this.trail.shift();
+    this.trail.push([b.x, b.y, b.z]);
+    if (ev === 'net') { this.emit('net'); if (b.serve) this.faultServe('net'); else this.endPoint(1 - b.by, 'net'); return; }
+    if (ev === 'bounce') {
+      this.emit('bounce', { x: b.x, z: b.z, n: b.bounces });
+      const side = b.by === 0 ? -1 : 1;
+      if (b.bounces === 1) {
+        const ok = b.serve ? inBox(b.x, b.z, side, b.half) : inCourt(b.x, b.z, side);
+        if (!ok) { if (b.serve) this.faultServe('out'); else this.endPoint(1 - b.by, 'out'); return; }
+      } else { this.endPoint(b.by, b.serve ? 'ace' : 'winner'); return; }
+    }
+    if (Math.abs(b.z) > C.L + 14 || Math.abs(b.x) > 16) { this.endPoint(b.bounces ? b.by : 1 - b.by, b.bounces ? 'winner' : 'out'); return; }
+    this.move();
+    this.contact();
+  }
+  // Är bollen inom räckhåll för den som ska slå? Datorn slår direkt, du när ditt svep finns.
+  contact() {
+    const b = this.ball, i = 1 - b.by; if (i < 0 || i > 1) return;
+    const P = this.pl[i];
+    if (b.net || b.z * P.side <= 0) return;
+    if (P.plan && P.plan.leave) return;
+    const volley = b.bounces === 0 && Math.abs(P.z) < 7;
+    if (!(b.bounces === 1 || volley) || b.y < 0.12 || b.y > 2.9) return;
+    if (P.plan && P.plan.y && b.bounces === 1 && b.vy > 0 && b.y < Math.min(0.6, P.plan.y - 0.1)) return;   // vänta tills bollen har stigit
+    const front = (P.z - b.z) * P.side, dx = Math.abs(b.x - P.x);
+    if (this.ai(i)) {
+      const L = LEVELS[this.auto ? 1 : this.lvl];
+      if (front <= 0.6 && front >= -0.4 && dx <= L.reach) this.hitAI(i);
+      return;
+    }
+    if (front <= 0.6 && front >= -0.4 && dx <= ME.lunge) {
+      if (this.queued) this.hitMe(this.queued.g, timing(this.t - this.queued.at), false);
+    } else if (front < -0.4 && front > -1.7 && dx <= ME.lunge) this.late = true;
+    else this.late = false;
+  }
+  move() {
+    for (const P of this.pl) {
+      let tx = P.tx, tz = P.tz;
+      if (P.plan && !P.plan.leave) { if (P.wait > 0) { P.wait -= DT; continue; } tx = P.plan.x; tz = P.plan.z; }
+      else if (P.plan && P.plan.leave) { if (P.wait > 0) { P.wait -= DT; continue; } }
+      const sp = this.ai(P.i) ? LEVELS[this.auto ? 1 : this.lvl].speed : ME.speed;
+      const dx = tx - P.x, dz = tz - P.z, d = Math.hypot(dx, dz);
+      if (d < 0.02) continue;
+      const k = Math.min(1, sp * DT / d);
+      P.x += dx * k; P.z += dz * k; P.run += k * d; P.face = dx * k / DT;
+    }
+  }
+}

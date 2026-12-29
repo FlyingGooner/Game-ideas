@@ -4,11 +4,16 @@ Allt sparas i `localStorage` på enheten:
 - `gi.data` – JSON, läses alltid via `validate()` i `store.js`:
   - `settings`: `sound`, `intro` (bool); `backup`: `{last, asked}` (datum `ÅÅÅÅ-MM-DD` eller null), `remind` (`week` | `month` | `off`). `crt` och `pixel` (scanlines, retropixlar) togs bort 0.4.0 och rensas vid inläsning.
   - `sel`: valt fack (heltal 0–99)
-  - `cur`: id för spelet som var öppet (t.ex. `schack`) eller null – öppnas igen vid start
+  - `cur`: id för spelet som var öppet (`schack`, `tennis`) eller null – öppnas igen vid start
   - `chess` (Kungsdrag):
     - `game`: partiet eller null: `mode` (`ai` | `two`), `lvl` (0–7), `me` (0 vit, 1 svart), `clock` (0–5, se SPEC), `flip` (bool), `moves` (drag som `e2e4`/`e7e8q`, högst 1000; spelas om från start och slutar vid första ogiltiga), `t` (ms kvar för vit och svart), `started` (bool), `over` (null eller `{res: '1-0' | '0-1' | '½-½', why: 'mate' | 'stalemate' | 'fifty' | 'rep' | 'material' | 'time' | 'resign' | 'agree'}`)
     - `opt`: senaste val för nytt parti: `mode`, `lvl`, `color` (0 vit, 1 svart, 2 slump), `clock`, `flip`
     - `stats`: per nivå `"0"`–`"7"`: `[vinster, remier, förluster]` mot datorn
+  - `tennis` (Matchboll, 0.5.0):
+    - `opt`: senaste val för ny match: `surf` (`hard` | `clay` | `grass`), `lvl` (0–2), `len` (2, 4 eller 6 game), `mark` (visa studspunkten, bool)
+    - `match`: matchen som pågår eller null: `surf`, `lvl`, `len` och `m` = ställningen `{g: [game du, game datorn], p: [poäng i gamet eller tiebreaken], tb (bool), tbs (0/1, vem som servade först i tiebreaken), srv (0/1, vem som servar), over: -1}`. Bara ställningen sparas (inte bollen); en avslutad match sparas inte.
+    - `stats`: per nivå `"0"`–`"2"`: `[vinster, förluster]`
+    - `tips`: antal startade matcher (0–99); tipsen på banan visas de första gångerna
 - `gi.pwd` – koden till backup-filerna (skapas av appen, eller egen).
 - `gi.lang` – valt språk. `gi.install` – installationsradens läge (`install.js`).
 - `sessionStorage` `gi.bootfix` – bara startskyddets flagga.
