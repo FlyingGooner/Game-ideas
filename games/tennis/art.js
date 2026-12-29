@@ -15,11 +15,11 @@ export const COURTS = {
   grass: { court: '#5c8f2f', court2: '#6a9d38', out: '#5c8f2f', out2: '#6a9d38', grain: ['#71a43c', '#527f29'], name: 'Gräs' },
 };
 const TRAIL = { top: '#ffd23f', slice: '#5fa8ff', lob: '#ffffff', drop: '#b49bff', power: '#ff4a3d', serve: '#ffffff', flat: '#ffffff' };
-const LOOK = [
+export const LOOK = [
   { shirt: '#36d6e7', shorts: '#16224d', hair: '#3a2614', skin: '#e8b890', shoe: '#f2f2f2', frame: '#36d6e7' },
   { shirt: '#ff5fa2', shorts: '#3a0f2c', hair: '#141414', skin: '#c98f66', shoe: '#2b2b33', frame: '#ffd23f' },
 ];
-const lookOf = (W, i) => (i === 1 && W.look) || LOOK[i];
+export const lookOf = (W, i) => (i === 1 && W.look) || LOOK[i];
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 
 /* ---------- Färger: platt skuggning ---------- */
@@ -40,7 +40,7 @@ const LIGHT = (() => { const v = [0.35, 1, 0.55], n = Math.hypot(...v); return v
 /* ---------- Kameran: höjd och vinkel efter skärmens form, skalan så att hela banan får plats ---------- */
 export function camera(w, h, top = 0, bottom = 0) {
   const k = clamp((h / w - 0.75) / 1.0, 0, 1);
-  const cam = { y: 9 + 6 * k, z: C.L + 9 - 1.5 * k, look: -2 + 0.5 * k, F: 1, cx: 0, cy: 0, w, h };
+  const cam = { y: 7.6 + 5 * k, z: C.L + 8.6 - 1.5 * k, look: -2 + 0.5 * k, F: 1, cx: 0, cy: 0, w, h };
   const th = Math.atan2(cam.y, cam.z - cam.look); cam.s = Math.sin(th); cam.c = Math.cos(th);
   const pts = [[-7.4, 0, -C.L - 1], [7.4, 0, -C.L - 1], [-5.4, 0, C.L + 1.6], [5.4, 0, C.L + 1.6], [0, 2.0, -C.L - 0.8], [0, 2.1, C.L + 1], [0, 0, C.L + 2.8]];
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -70,15 +70,15 @@ function ellipse(ctx, cam, x, z, r, fill, stroke, lw, rz = r) {
 function line(ctx, a, b, width, col) { ctx.strokeStyle = col; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
 
 // Seedad slump: samma arena varje gång.
-function rng(seed) { let s = seed; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
+export function rng(seed) { let s = seed; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
 
 /* ---------- Arenan (stillastående): himmel, strålkastare, läktare, skyltar, mark, bana, linjer, nätets skugga ---------- */
-const ZB = -C.L - 6.5;          // väggen bakom datorns baslinje
-const XW = C.WD + 4.7;          // väggarna längs sidorna
-const ZN = C.L + 8;             // så långt fram arenan ritas
-const ST = { rows: 13, step: 0.9, rise: 0.62, base: 1.35 };   // sidoläktarna
-const WALL = '#7a1c22', WALL_TOP = '#a8323a', WALL_TXT = 'rgba(255,240,236,0.92)';
-const BRANDS = ['MATCHBOLL', 'GAME IDEAS', 'KUNGSDRAG', 'SVEP', 'ACE'];
+export const ZB = -C.L - 6.5;          // väggen bakom datorns baslinje
+export const XW = C.WD + 4.7;          // väggarna längs sidorna
+export const ZN = C.L + 8;             // så långt fram arenan ritas
+export const ST = { rows: 13, step: 0.9, rise: 0.62, base: 1.35 };   // sidoläktarna
+export const WALL = '#7a1c22', WALL_TOP = '#a8323a', WALL_TXT = 'rgba(255,240,236,0.92)';
+export const BRANDS = ['MATCHBOLL', 'GAME IDEAS', 'KUNGSDRAG', 'SVEP', 'ACE'];
 // Text på en vägg mellan a och b (golvpunkter), höjd y0–y1: följer väggens lutning på skärmen.
 function wallText(ctx, cam, text, a, b, y0, y1) {
   const p0 = P(cam, a[0], (y0 + y1) / 2, a[1]), p1 = P(cam, b[0], (y0 + y1) / 2, b[1]), m = P(cam, (a[0] + b[0]) / 2, (y0 + y1) / 2, (a[1] + b[1]) / 2);
@@ -311,7 +311,7 @@ const mirror = (k) => ({ h: [-k.h[0], k.h[1], k.h[2]], r: [-k.r[0], k.r[1], k.r[
 
 // Pose: vilket slag, och tiden u (< 0 före träffen, 0 träffen, > 0 efter). null = viloläge.
 const CHEER = { h: [0.3, 2.1, 0.05], r: [0.42, 2.6, -0.05], f: [-0.3, 2.1, 0.05], tw: 0 }, SAD = { h: [0.2, 0.85, 0.15], r: [0.25, 0.4, 0.45], f: [-0.2, 0.85, 0.1], tw: 0 };
-function poseOf(p, W, i) {
+export function poseOf(p, W, i) {
   const b = W.ball;
   if (W.m.over >= 0 && (W.phase === 'over' || W.t - (W.pt || 0) > 0.8)) return W.m.over === i ? { k: CHEER, u: 1, stroke: null, jump: Math.abs(Math.sin(W.t * 7)) * 0.25 } : { k: SAD, u: 1, stroke: null };
   if (p.swing >= 0 && p.stroke) {
@@ -576,7 +576,16 @@ function staticOf(ctx, w, h, o, surf) {
   if (cache.size > 4) cache.delete(cache.keys().next().value);
   cache.set(key, c); return c;
 }
+// o.gl: 3D-ritaren från gl3d.js (WebGL2). Då ritas arenan, spelarna och bollen i 3D och resten i 2D ovanpå.
+const camMemo = new Map();
+function camOf(w, h, o) { const k = [w, h, o.top | 0, o.bottom | 0].join(); let c = camMemo.get(k); if (!c) { c = camera(w, h, o.top || 0, o.bottom || 0); if (camMemo.size > 6) camMemo.clear(); camMemo.set(k, c); } return c; }
 export function draw(ctx, w, h, W, fx, o = {}) {
+  if (o.gl) {
+    const cam = camOf(w, h, o), dpr = ctx.getTransform ? ctx.getTransform().a || 1 : 1;
+    const cheer = fx.cheer == null ? 0 : clamp(1 - (W.t - fx.cheer) / 1.8, 0, 1);
+    const img = o.gl.draw(W, cam, w, h, dpr, cheer);
+    if (img) return draw3d(ctx, w, h, W, fx, o, cam, img);
+  }
   const st = staticOf(ctx, w, h, o, W.surf), cam = st.cam, b = W.ball;
   ctx.save();
   if (fx.kick) {   // skak och lite zoom vid kraftslag och MAX-serve
@@ -610,6 +619,50 @@ export function draw(ctx, w, h, W, fx, o = {}) {
   texts(ctx, w, h, W, o);
   if (!o.preview) { hud(ctx, w, h, W, o); swipeOverlay(ctx, w, h, W, o); }
   return cam;
+}
+
+// 3D-bilden och sedan allt som ritas i 2D ovanpå: studspunkten, ringar och damm, bollens svans, tajmingring, sikte, texter.
+function draw3d(ctx, w, h, W, fx, o, cam, img) {
+  const b = W.ball;
+  ctx.save();
+  if (fx.kick) {
+    const k = (W.t - fx.kick.t0) / 0.4;
+    if (k >= 0 && k < 1) { const a = fx.kick.amp * (1 - k), z = 1 + 0.05 * Math.sin(k * Math.PI); ctx.translate(w / 2, h / 2); ctx.scale(z, z); ctx.translate(-w / 2 + (Math.random() - 0.5) * a, -h / 2 + (Math.random() - 0.5) * a); }
+    else fx.kick = null;
+  }
+  ctx.drawImage(img, 0, 0, w, h);
+  if (o.mark && W.hint && b.by === 1 && b.bounces === 0 && !b.net && W.phase === 'rally') {
+    const k = (W.t * 2.5) % 1;
+    ellipse(ctx, cam, W.hint.x, W.hint.z, 0.22, 'rgba(255,255,255,0.12)', 'rgba(255,255,255,0.7)', 1.5);
+    ellipse(ctx, cam, W.hint.x, W.hint.z, 0.22 + 0.25 * k, null, 'rgba(255,255,255,' + (0.5 * (1 - k)).toFixed(2) + ')', 1.2);
+  }
+  drawFx(ctx, cam, fx, W, true); drawFx(ctx, cam, fx, W, false);
+  if (!o.preview) timingRing(ctx, cam, W);
+  trail(ctx, cam, W);
+  fire(ctx, cam, fx, W);
+  if (!o.preview) { aimGuide(ctx, cam, W, o); serveMeter(ctx, cam, W); }
+  ctx.restore();
+  texts(ctx, w, h, W, o);
+  if (!o.preview) { hud(ctx, w, h, W, o); swipeOverlay(ctx, w, h, W, o); }
+  return cam;
+}
+// Bollens svans (och glöd när den är snabb) utan själva bollen.
+function trail(ctx, cam, W) {
+  const b = W.ball, sp = Math.hypot(b.vx, b.vy, b.vz);
+  if (W.trail.length > 1 && W.phase !== 'serve') {
+    const col = TRAIL[b.spin] || '#fff'; ctx.lineCap = 'round';
+    for (let i = 1; i < W.trail.length; i++) {
+      const a = P(cam, ...W.trail[i - 1]), c = P(cam, ...W.trail[i]), k = i / W.trail.length;
+      ctx.strokeStyle = col; ctx.globalAlpha = k * 0.55; ctx.lineWidth = Math.max(1, size(cam, b.spin === 'power' ? 0.18 : 0.09, c[2]) * k);
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(c[0], c[1]); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  if (sp > 16 && W.phase === 'rally') {
+    const p = P(cam, b.x, b.y, b.z), r = Math.max(2.4, size(cam, 0.08, p[2])), g = ctx.createRadialGradient(p[0], p[1], r * 0.6, p[0], p[1], r * 3);
+    g.addColorStop(0, b.spin === 'power' ? 'rgba(255,90,60,0.45)' : 'rgba(240,255,120,0.3)'); g.addColorStop(1, 'rgba(240,255,120,0)');
+    ctx.fillStyle = g; ctx.fillRect(p[0] - r * 3, p[1] - r * 3, r * 6, r * 6);
+  }
 }
 
 /* ---------- Texter: stora arkadtexter på ett snett band, mindre texter under ---------- */

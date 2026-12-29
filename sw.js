@@ -5,7 +5,7 @@ const CACHE_VERSION = 'gi-' + self.APP_VERSION;
 const ASSETS = ['./', 'index.html', 'styles.css', 'boot-guard.js', 'i18n.js', 'install.js', 'i18n-en.js', 'version.js', 'apps.js',
   'app.js', 'render.js', 'sound.js', 'store.js', 'ui.js', 'nav.js', 'help.js', 'games/index.js', 'views/menu.js', 'views/data.js', 'backup.js',
   'games/schack/index.js', 'games/schack/chess.js', 'games/schack/art.js', 'games/schack/worker.js',
-  'games/tennis/index.js', 'games/tennis/engine.js', 'games/tennis/physics.js', 'games/tennis/art.js',
+  'games/tennis/index.js', 'games/tennis/engine.js', 'games/tennis/physics.js', 'games/tennis/art.js', 'games/tennis/gl3d.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {

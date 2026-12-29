@@ -6,6 +6,7 @@ import { el } from '../../ui.js';
 import { World, gesture, LEVELS, SHOT_NAMES, RIVALS, STYLES } from './engine.js';
 import { server } from './physics.js';
 import { draw, makeFx, fxEvent } from './art.js';
+import { gl3d } from './gl3d.js';
 
 const SURFS = [['Hårdbana', 'hard'], ['Grus', 'clay'], ['Gräs', 'grass']];
 const SURF_NAME = { hard: 'Hårdbana', clay: 'Grus', grass: 'Gräs' };
@@ -252,10 +253,10 @@ function start(api) {
       if (overAt && t - overAt > 2600 && !gp) { overAt = 0; api.panel({ kind: 'end' }); }
       if (!dirty) return;
       dirty = false;
-      if (!W) { ctx.fillStyle = '#05061a'; ctx.fillRect(0, 0, cw, ch); if (demoW) draw(ctx, cw, ch, demoW, demoFx, { top: 60, bottom: 40, preview: true }); return; }
+      if (!W) { ctx.fillStyle = '#05061a'; ctx.fillRect(0, 0, cw, ch); if (demoW) draw(ctx, cw, ch, demoW, demoFx, { gl: gl3d(), top: 60, bottom: 40, preview: true }); return; }
       const fs = Math.round(Math.max(12, Math.min(cw * 0.038, 17)));
       if (trail && !trail.live && t - trail.end > 450) trail = null;
-      draw(ctx, cw, ch, W, fx, { top: 54 + fs * 3.2, bottom: 64, names: ['DU', W.name], mark: D.opt.mark, tip: tip(), swipe: trail && { ...trail, age: trail.live ? 0 : (t - trail.end) / 450 } });
+      draw(ctx, cw, ch, W, fx, { gl: gl3d(), top: 54 + fs * 3.2, bottom: 64, names: ['DU', W.name], mark: D.opt.mark, tip: tip(), swipe: trail && { ...trail, age: trail.live ? 0 : (t - trail.end) / 450 } });
     },
     sync() { if (!W && api.panelKind()) asked = true; if (!W && asked && !api.panelKind()) { api.exit(); return; } sync(); dirty = true; },
     hide() { if (W && W.m.over < 0 && !api.panelKind()) api.panel({ kind: 'pause' }); if (W && D.match) D.match.m = W.m; api.save(); },
@@ -272,5 +273,5 @@ function preview(ctx, w, h, t) {
   demoW.update(dt);
   for (const e of demoW.events) fxEvent(demoFx, demoW, e);
   demoW.events.length = 0;
-  draw(ctx, w, h, demoW, demoFx, { preview: true });
+  draw(ctx, w, h, demoW, demoFx, { gl: gl3d(), preview: true });
 }
