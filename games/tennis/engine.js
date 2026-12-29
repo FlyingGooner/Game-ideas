@@ -76,7 +76,7 @@ export class World {
     const from = { x: b.x, y: Math.max(2.2, b.y), z: b.z }, v = solve(from, { x: tx, z: tz }, speed, 'serve', clear);
     launch(b, from, v, 'serve', s); b.serve = true; b.half = half;
     this.kmh = Math.round(Math.hypot(v.vx, v.vy, v.vz) * 3.6);
-    this.phase = 'rally'; this.pl[s].swing = 0;
+    this.phase = 'rally'; this.pl[s].swing = 0; this.pl[s].stroke = 'serve';
     this.emit('hit', { who: s, kind: 'serve', power: speed / 46, max: s === 0 && q > 0.9 && pw > 0.55 });
     if (s === 0 && !this.auto && q > 0.9 && pw > 0.55) this.say('MAX', { dur: 0.7, color: '#ff5f5f' });
     this.planFor(1 - s);
@@ -214,8 +214,10 @@ export class World {
     this.recover(i, tx);
   }
   shoot(i, from, v, spin) {
+    const P = this.pl[i];
+    P.stroke = this.ball.bounces === 0 ? 'volley' : (from.x - P.x) * P.side >= 0 ? 'fh' : 'bh';   // för grafiken
     launch(this.ball, from, v, spin, i);
-    this.pl[i].swing = 0; this.queued = null; this.late = false; this.rally++; this.trail = [];
+    P.swing = 0; this.queued = null; this.late = false; this.rally++; this.trail = [];
     if (this.rally > this.stats.rally) this.stats.rally = this.rally;
     this.planFor(1 - i);
   }
@@ -291,6 +293,7 @@ export class World {
   }
   move() {
     for (const P of this.pl) {
+      P.vx = 0; P.vz = 0;
       let tx = P.tx, tz = P.tz;
       if (P.plan && !P.plan.leave) { if (P.wait > 0) { P.wait -= DT; continue; } tx = P.plan.x; tz = P.plan.z; }
       else if (P.plan && P.plan.leave) { if (P.wait > 0) { P.wait -= DT; continue; } }
@@ -298,7 +301,7 @@ export class World {
       const dx = tx - P.x, dz = tz - P.z, d = Math.hypot(dx, dz);
       if (d < 0.02) continue;
       const k = Math.min(1, sp * DT / d);
-      P.x += dx * k; P.z += dz * k; P.run += k * d; P.face = dx * k / DT;
+      P.x += dx * k; P.z += dz * k; P.run += k * d; P.face = P.vx = dx * k / DT; P.vz = dz * k / DT;
     }
   }
 }

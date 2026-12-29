@@ -1,16 +1,39 @@
 // games/tennis/art.js – Matchboll ritas i kod med Canvas 2D: en egen arena i lågpolygon-stil sedd snett bakifrån,
-// spelare av plana ytor, bollen med skugga och svans i skruvens färg, texter och poängtavla.
+// med strålkastare, läktare med publik som jublar, skyltar och domarstol. Spelarna är byggda av lådor med platt
+// skuggning (som konsolerna kring 1998), med forehand, tvåhandsfattad backhand, volley och serve. Bollen har skugga,
+// glöd och svans i skruvens färg. Den stillastående delen av arenan ritas en gång per storlek i en egen canvas.
 import { C, call, server } from './physics.js';
 
 const tr = (s) => (self.I18N && self.I18N.tr ? self.I18N.tr(s) : s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = (k) => k * k * (3 - 2 * k);
 export const COURTS = {
-  hard: { court: '#2c5ea8', court2: '#2c5ea8', out: '#2f7d5b', out2: '#2a7052', name: 'Hårdbana' },
-  clay: { court: '#c2623a', court2: '#b9592f', out: '#b0532c', out2: '#a64d28', name: 'Grus' },
-  grass: { court: '#3f8f3a', court2: '#4a9b43', out: '#367f32', out2: '#3f8b39', name: 'Gräs' },
+  hard: { court: '#2c5ea8', court2: '#2c5ea8', out: '#2f7d5b', out2: '#2a7052', grain: ['#3769b4', '#24539a'], name: 'Hårdbana' },
+  clay: { court: '#c2623a', court2: '#b9592f', out: '#b0532c', out2: '#a64d28', grain: ['#cf7148', '#ad5531'], name: 'Grus' },
+  grass: { court: '#3f8f3a', court2: '#4a9b43', out: '#367f32', out2: '#3f8b39', grain: ['#4fa046', '#377f33'], name: 'Gräs' },
 };
 const TRAIL = { top: '#ffd23f', slice: '#5fa8ff', lob: '#ffffff', drop: '#b49bff', power: '#ff4a3d', serve: '#ffffff', flat: '#ffffff' };
-const LOOK = [{ shirt: '#36d6e7', dark: '#1f9fb0', shorts: '#16224d', hair: '#3a2614' }, { shirt: '#ff5fa2', dark: '#c73e7c', shorts: '#3a0f2c', hair: '#141414' }];
+const LOOK = [
+  { shirt: '#36d6e7', shorts: '#16224d', hair: '#3a2614', skin: '#e8b890', shoe: '#f2f2f2', frame: '#36d6e7' },
+  { shirt: '#ff5fa2', shorts: '#3a0f2c', hair: '#141414', skin: '#c98f66', shoe: '#2b2b33', frame: '#ffd23f' },
+];
+const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+
+/* ---------- Färger: platt skuggning ---------- */
+const rgbMemo = new Map();
+function rgb(hex) {
+  let v = rgbMemo.get(hex); if (v) return v;
+  const n = parseInt(hex.slice(1), 16); v = [(n >> 16) & 255, (n >> 8) & 255, n & 255]; rgbMemo.set(hex, v); return v;
+}
+const shadeMemo = new Map();
+function shade(hex, k) {
+  const key = hex + (k * 20 | 0); let v = shadeMemo.get(key); if (v) return v;
+  const [r, g, b] = rgb(hex), q = Math.round(k * 20) / 20;
+  v = 'rgb(' + Math.min(255, r * q | 0) + ',' + Math.min(255, g * q | 0) + ',' + Math.min(255, b * q | 0) + ')';
+  shadeMemo.set(key, v); return v;
+}
+const LIGHT = (() => { const v = [0.35, 1, 0.55], n = Math.hypot(...v); return v.map((x) => x / n); })();
 
 /* ---------- Kameran: höjd och vinkel efter skärmens form, skalan så att hela banan får plats ---------- */
 export function camera(w, h, top = 0, bottom = 0) {
@@ -36,208 +59,491 @@ function poly(ctx, cam, pts, fill) {
   pts.forEach(([x, y, z], i) => { const p = P(cam, x, y, z); if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); });
   ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
 }
-function ellipse(ctx, cam, x, z, r, fill, stroke, lw) {
-  const p = P(cam, x, 0, z), a = P(cam, x + r, 0, z), b = P(cam, x, 0, z - r);
+function ellipse(ctx, cam, x, z, r, fill, stroke, lw, rz = r) {
+  const p = P(cam, x, 0, z), a = P(cam, x + r, 0, z), b = P(cam, x, 0, z - rz);
   ctx.beginPath(); ctx.ellipse(p[0], p[1], Math.max(0.5, Math.abs(a[0] - p[0])), Math.max(0.5, Math.abs(b[1] - p[1])), 0, 0, Math.PI * 2);
   if (fill) { ctx.fillStyle = fill; ctx.fill(); }
   if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2; ctx.stroke(); }
 }
+function line(ctx, a, b, width, col) { ctx.strokeStyle = col; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
 
-/* ---------- Arenan: läktare, mark, bana och linjer. Ritas en gång per storlek och underlag ---------- */
-let crowd = null;
-function crowdDots() {
-  if (crowd) return crowd;
-  let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  const cols = ['#d9d4c8', '#36d6e7', '#ff5fa2', '#ffd23f', '#7cf29a', '#9d7bff', '#ff8a3d', '#8fa3c8'];
-  crowd = [];
-  for (let row = 0; row < 15; row++) for (let i = 0; i < 46; i++) if (r() < 0.86) crowd.push({ x: -15 + (i + (row % 2) * 0.5 + r() * 0.3) * 0.66, row, c: cols[Math.floor(r() * cols.length)], ph: r() * 6.28 });
-  return crowd;
-}
+// Seedad slump: samma arena varje gång.
+function rng(seed) { let s = seed; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
+
+/* ---------- Arenan (stillastående): himmel, strålkastare, läktare, skyltar, mark, bana, linjer, nätets skugga ---------- */
+const ZB = -C.L - 6.5;   // läktarens framkant bakom datorns baslinje
 function arena(ctx, cam, surf) {
-  const { w, h } = cam, K = COURTS[surf] || COURTS.hard;
-  const g = ctx.createLinearGradient(0, 0, 0, h * 0.5); g.addColorStop(0, '#05061a'); g.addColorStop(1, '#141a44');
+  const { w, h } = cam, K = COURTS[surf] || COURTS.hard, r = rng(11);
+  const g = ctx.createLinearGradient(0, 0, 0, h * 0.55); g.addColorStop(0, '#03040f'); g.addColorStop(1, '#161c4a');
   ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-  // läktaren bakom datorns baslinje, och ett tak med lampor
-  const zb = -C.L - 6.5;
-  poly(ctx, cam, [[-16, 0, zb], [16, 0, zb], [16, 11, zb - 12], [-16, 11, zb - 12]], '#141938');
-  poly(ctx, cam, [[-16, 11, zb - 12], [16, 11, zb - 12], [16, 11.6, zb - 12], [-16, 11.6, zb - 12]], '#2a3170');
-  for (let x = -14; x <= 14; x += 4) { const p = P(cam, x, 11.3, zb - 12); ctx.fillStyle = '#fff6c8'; ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(1.5, size(cam, 0.25, p[2])), 0, Math.PI * 2); ctx.fill(); }
-  poly(ctx, cam, [[-16, 0, zb], [16, 0, zb], [16, 1.0, zb], [-16, 1.0, zb]], '#2a3170');
-  ctx.globalAlpha = 0.7;
-  for (const d of crowdDots()) {
-    const t = d.row / 15, p = P(cam, d.x, 1.2 + t * 9.4, zb - 0.4 - t * 10.3), r = Math.max(0.8, size(cam, 0.15, p[2]));
-    ctx.fillStyle = d.c; ctx.fillRect(p[0] - r, p[1] - r * 1.3, r * 2, r * 2.6);
+  for (let i = 0; i < 70; i++) { ctx.fillStyle = 'rgba(255,255,255,' + (0.2 + r() * 0.5).toFixed(2) + ')'; ctx.fillRect(r() * w, r() * h * 0.35, 1.2, 1.2); }
+  // läktaren: tre sektioner med trappsteg, tak med lampor
+  const steps = 15, depth = 12, high = 11;
+  for (let i = 0; i < steps; i++) {
+    const z0 = ZB - (i / steps) * depth, z1 = ZB - ((i + 1) / steps) * depth, y0 = (i / steps) * high, y1 = ((i + 1) / steps) * high;
+    poly(ctx, cam, [[-18, y0, z0], [18, y0, z0], [18, y1, z0], [-18, y1, z0]], i % 2 ? '#1a2050' : '#161b45');   // steget
+    poly(ctx, cam, [[-18, y1, z0], [18, y1, z0], [18, y1, z1], [-18, y1, z1]], '#10143a');                       // sitsraden
+  }
+  for (const x of [-6.2, 6.2]) poly(ctx, cam, [[x - 0.35, 0, ZB], [x + 0.35, 0, ZB], [x + 0.35, high, ZB - depth], [x - 0.35, high, ZB - depth]], '#0b0e2a');   // trappor
+  poly(ctx, cam, [[-18, high, ZB - depth], [18, high, ZB - depth], [18, high + 1.6, ZB - depth - 1], [-18, high + 1.6, ZB - depth - 1]], '#232a66');
+  // skyltar längs läktarens framkant (egna namn)
+  poly(ctx, cam, [[-18, 0, ZB + 0.01], [18, 0, ZB + 0.01], [18, 1.1, ZB + 0.01], [-18, 1.1, ZB + 0.01]], '#0d1236');
+  const boards = [['MATCHBOLL', '#c8f03c', '#10140a'], ['GAME IDEAS', '#36d6e7', '#04121a'], ['KUNGSDRAG', '#d4a24c', '#1b1206'], ['MATCHBOLL', '#ff5fa2', '#240816'], ['GAME IDEAS', '#ffd23f', '#1c1604']];
+  boards.forEach(([t, bg, fg], i) => {
+    const x0 = -16 + i * 6.6, x1 = x0 + 6;
+    poly(ctx, cam, [[x0, 0.12, ZB + 0.02], [x1, 0.12, ZB + 0.02], [x1, 0.98, ZB + 0.02], [x0, 0.98, ZB + 0.02]], bg);
+    const c = P(cam, (x0 + x1) / 2, 0.55, ZB + 0.02), fs = size(cam, 0.62, c[2]);
+    if (fs > 5) { ctx.fillStyle = fg; ctx.font = 'italic 900 ' + fs.toFixed(1) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, c[0], c[1]); }
+  });
+  // strålkastarmaster bakom läktaren
+  for (const x of [-15, 15]) {
+    const b0 = P(cam, x, high, ZB - depth), b1 = P(cam, x, high + 9, ZB - depth - 1);
+    line(ctx, b0, b1, Math.max(2, size(cam, 0.35, b1[2])), '#2a3170');
+    const lw = size(cam, 3.6, b1[2]), lh = size(cam, 1.4, b1[2]);
+    const gl = ctx.createRadialGradient(b1[0], b1[1], 1, b1[0], b1[1], lw * 2.2);
+    gl.addColorStop(0, 'rgba(255,248,214,0.55)'); gl.addColorStop(0.35, 'rgba(255,240,190,0.16)'); gl.addColorStop(1, 'rgba(255,240,190,0)');
+    ctx.fillStyle = gl; ctx.fillRect(b1[0] - lw * 2.2, b1[1] - lw * 2.2, lw * 4.4, lw * 4.4);
+    ctx.fillStyle = '#2a3170'; ctx.fillRect(b1[0] - lw / 2 - 2, b1[1] - lh / 2 - 2, lw + 4, lh + 4);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { ctx.fillStyle = '#fff8d6'; ctx.fillRect(b1[0] - lw / 2 + (i + 0.12) * lw / 4, b1[1] - lh / 2 + (j + 0.12) * lh / 2, lw / 4 * 0.76, lh / 2 * 0.76); }
+  }
+  // marken runt banan, sargerna på sidorna och banan
+  poly(ctx, cam, [[-18, 0, ZB], [18, 0, ZB], [18, 0, C.L + 9], [-18, 0, C.L + 9]], K.out);
+  poly(ctx, cam, [[-C.WD - 3.5, 0, ZB + 0.5], [C.WD + 3.5, 0, ZB + 0.5], [C.WD + 3.5, 0, C.L + 6], [-C.WD - 3.5, 0, C.L + 6]], K.out2);
+  for (const sx of [-1, 1]) {
+    const x = sx * (C.WD + 4.2);
+    poly(ctx, cam, [[x, 0, ZB], [x, 0, C.L + 9], [x, 0.9, C.L + 9], [x, 0.9, ZB]], sx < 0 ? '#1d2460' : '#151a48');
+    poly(ctx, cam, [[x, 0.75, ZB], [x, 0.75, C.L + 9], [x, 0.9, C.L + 9], [x, 0.9, ZB]], sx < 0 ? '#36d6e7' : '#2aa9b8');
+  }
+  poly(ctx, cam, [[-C.WD, 0, -C.L], [C.WD, 0, -C.L], [C.WD, 0, C.L], [-C.WD, 0, C.L]], K.court);
+  if (surf === 'grass') {
+    for (let i = 0; i < 14; i += 2) { const z0 = -C.L - 1.7 + i * ((2 * C.L + 3.4) / 14), z1 = z0 + (2 * C.L + 3.4) / 14; poly(ctx, cam, [[-C.WD - 3.5, 0, z0], [C.WD + 3.5, 0, z0], [C.WD + 3.5, 0, z1], [-C.WD - 3.5, 0, z1]], K.court2); }
+    for (const zs of [-1, 1]) for (let i = 0; i < 26; i++) {   // nött gräs vid baslinjerna
+      const x = (r() - 0.5) * 2.6, z = zs * (C.L - 0.2 + r() * 1.4), a = 0.03 + r() * 0.05;
+      ellipse(ctx, cam, x, z, 0.2 + r() * 0.35, 'rgba(196,176,110,' + a.toFixed(2) + ')', null, 0, 0.08 + r() * 0.12);
+    }
+  }
+  // ytans struktur: små prickar i två toner
+  for (let i = 0; i < 900; i++) {
+    const x = (r() * 2 - 1) * (C.WD + 3), z = (r() * 2 - 1) * (C.L + 5), p = P(cam, x, 0, z), s = Math.max(0.6, size(cam, 0.05, p[2]));
+    ctx.fillStyle = K.grain[i & 1]; ctx.globalAlpha = 0.5; ctx.fillRect(p[0], p[1], s * 1.6, s * 0.7);
   }
   ctx.globalAlpha = 1;
-  // marken runt banan och banan
-  poly(ctx, cam, [[-16, 0, zb], [16, 0, zb], [16, 0, C.L + 9], [-16, 0, C.L + 9]], K.out);
-  poly(ctx, cam, [[-C.WD - 3.5, 0, -C.L - 6], [C.WD + 3.5, 0, -C.L - 6], [C.WD + 3.5, 0, C.L + 6], [-C.WD - 3.5, 0, C.L + 6]], K.out2);
-  poly(ctx, cam, [[-C.WD, 0, -C.L], [C.WD, 0, -C.L], [C.WD, 0, C.L], [-C.WD, 0, C.L]], K.court);
-  if (surf === 'grass') for (let i = 0; i < 12; i += 2) { const z0 = -C.L + i * (2 * C.L / 12), z1 = z0 + 2 * C.L / 12; poly(ctx, cam, [[-C.WD - 3.5, 0, z0], [C.WD + 3.5, 0, z0], [C.WD + 3.5, 0, z1], [-C.WD - 3.5, 0, z1]], K.court2); }
-  if (surf === 'grass') poly(ctx, cam, [[-C.WD - 3.5, 0, -C.L - 6], [C.WD + 3.5, 0, -C.L - 6], [C.WD + 3.5, 0, -C.L], [-C.WD - 3.5, 0, -C.L]], K.out2);
+  if (surf === 'clay') for (let i = 0; i < 6; i++) {   // sopade svängar på gruset
+    const z = (i - 2.5) * 3.6; ctx.strokeStyle = 'rgba(255,220,190,0.06)'; ctx.lineWidth = 2; ctx.beginPath();
+    for (let x = -C.WD - 2; x <= C.WD + 2; x += 0.5) { const p = P(cam, x, 0, z + Math.sin(x * 0.8 + i) * 0.4); if (x === -C.WD - 2) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]); }
+    ctx.stroke();
+  }
   // linjerna
-  const lw = C.LINE, L = C.L, W = C.W, D = C.WD, S = C.SV, col = 'rgba(245,248,255,0.92)';
+  const lw = C.LINE, L = C.L, W = C.W, D = C.WD, S = C.SV, col = 'rgba(245,248,255,0.94)';
   const hx = (z, x0, x1, ww = lw) => poly(ctx, cam, [[x0, 0, z - ww / 2], [x1, 0, z - ww / 2], [x1, 0, z + ww / 2], [x0, 0, z + ww / 2]], col);
   const vz = (x, z0, z1) => poly(ctx, cam, [[x - lw / 2, 0, z0], [x + lw / 2, 0, z0], [x + lw / 2, 0, z1], [x - lw / 2, 0, z1]], col);
   hx(-L, -D, D, 0.1); hx(L, -D, D, 0.1); hx(-S, -W, W); hx(S, -W, W);
   vz(-D, -L, L); vz(D, -L, L); vz(-W, -L, L); vz(W, -L, L); vz(0, -S, S); vz(0, -L, -L + 0.15); vz(0, L - 0.15, L);
-}
-function net(ctx, cam) {
+  // nätets skugga (ljuset kommer snett bakifrån)
   const xp = C.WD + 0.914;
-  poly(ctx, cam, [[-xp, 0, 0], [xp, 0, 0], [xp, C.NETP, 0], [0, C.NET, 0], [-xp, C.NETP, 0]], 'rgba(8,10,24,0.5)');
-  ctx.strokeStyle = 'rgba(200,210,240,0.16)'; ctx.lineWidth = 1; ctx.beginPath();
-  for (let x = -xp; x <= xp; x += 0.45) { const top = C.NET + (C.NETP - C.NET) * Math.min(1, Math.abs(x) / C.WD), a = P(cam, x, 0, 0), b = P(cam, x, top, 0); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
-  for (let y = 0.2; y < 0.9; y += 0.22) { const a = P(cam, -xp, y, 0), b = P(cam, xp, y, 0); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
-  ctx.stroke();
-  const a = P(cam, -xp, C.NETP, 0), m = P(cam, 0, C.NET, 0), b = P(cam, xp, C.NETP, 0);
-  ctx.strokeStyle = '#f4f6ff'; ctx.lineWidth = Math.max(1.5, size(cam, 0.07, m[2])); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(m[0], m[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
-  ctx.strokeStyle = '#1a1f3a'; ctx.lineWidth = Math.max(2, size(cam, 0.1, m[2]));
-  for (const x of [-xp, xp]) { const p0 = P(cam, x, 0, 0), p1 = P(cam, x, C.NETP + 0.04, 0); ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke(); }
+  poly(ctx, cam, [[-xp, 0, 0], [xp, 0, 0], [xp + 0.3, 0, 0.75], [-xp + 0.3, 0, 0.65]], 'rgba(0,0,20,0.22)');
+  // ljus i mitten, mörkare mot kanterna
+  const c = P(cam, 0, 0, 0), R = Math.max(w, h) * 0.85, v = ctx.createRadialGradient(c[0], c[1], R * 0.25, c[0], c[1], R);
+  v.addColorStop(0, 'rgba(255,250,230,0.06)'); v.addColorStop(0.55, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,12,0.5)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, w, h);
 }
 
-/* ---------- Spelarna: plana ytor, ben som springer och en racket som svingar ---------- */
-function player(ctx, cam, p, look, wv, t) {
-  const { x, z, side } = p, fwd = -side, rs = side;   // rs: racketsidan (höger hand) i x
-  const ph = p.run * 2.4, stride = Math.min(0.28, Math.abs(Math.sin(ph)) * 0.3);
-  const lw = (m, d) => Math.max(1, size(cam, m, d));
-  // ben
-  const hip = P(cam, x, 0.9, z), fl = P(cam, x - 0.13, 0, z + Math.sin(ph) * 0.26), fr = P(cam, x + 0.13, 0, z - Math.sin(ph) * 0.26);
-  const hl = P(cam, x - 0.1, 0.88, z), hr = P(cam, x + 0.1, 0.88, z);
-  ctx.lineCap = 'round'; ctx.strokeStyle = '#e2b48c'; ctx.lineWidth = lw(0.12, hip[2]);
-  ctx.beginPath(); ctx.moveTo(hl[0], hl[1]); ctx.lineTo(fl[0], fl[1] - stride); ctx.moveTo(hr[0], hr[1]); ctx.lineTo(fr[0], fr[1]); ctx.stroke();
-  ctx.fillStyle = '#f2f2f2'; for (const f of [fl, fr]) { const r = lw(0.09, f[2]); ctx.fillRect(f[0] - r, f[1] - r * 0.6, r * 2, r * 1.2); }
-  // shorts och tröja (två plana halvor, den ena mörkare)
-  poly(ctx, cam, [[x - 0.19, 0.7, z], [x + 0.19, 0.7, z], [x + 0.2, 0.98, z], [x - 0.2, 0.98, z]], look.shorts);
-  const sh = 1.45;
-  poly(ctx, cam, [[x - 0.2, 0.95, z], [x, 0.95, z], [x, sh, z], [x - 0.27, sh, z]], side > 0 ? look.dark : look.shirt);
-  poly(ctx, cam, [[x, 0.95, z], [x + 0.2, 0.95, z], [x + 0.27, sh, z], [x, sh, z]], side > 0 ? look.shirt : look.dark);
-  // huvud
-  const hd = P(cam, x, 1.66, z), hrd = lw(0.13, hd[2]);
-  ctx.fillStyle = '#e8b890'; ctx.beginPath(); ctx.arc(hd[0], hd[1], hrd, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = look.hair; ctx.beginPath(); ctx.arc(hd[0], hd[1] - hrd * 0.15, hrd * 1.02, Math.PI, side > 0 ? Math.PI * 3 : Math.PI * 2); ctx.fill();
-  ctx.fillStyle = look.shirt; ctx.fillRect(hd[0] - hrd, hd[1] - hrd * 0.55, hrd * 2, hrd * 0.3);   // pannband
-  // arm och racket: vinkeln phi i marken (0 = åt racketsidan, +90° = mot nätet)
-  let phi = 0.35;
-  if (p.swing >= 0) { const k = Math.min(1, p.swing / 0.3); phi = -1.3 + 3.2 * (1 - Math.pow(1 - k, 2)); }
-  else if (wv.ready) phi = -1.25;
-  const s = [x + 0.24 * rs, 1.4, z], dir = [rs * Math.cos(phi), fwd * Math.sin(phi)];
-  const hand = [s[0] + dir[0] * 0.55, 1.05, s[2] + dir[1] * 0.55], head = [s[0] + dir[0] * 1.05, 1.15, s[2] + dir[1] * 1.05];
-  const ps = P(cam, ...s), pa = P(cam, ...hand), pr = P(cam, ...head);
-  ctx.strokeStyle = '#e2b48c'; ctx.lineWidth = lw(0.09, ps[2]); ctx.beginPath(); ctx.moveTo(ps[0], ps[1]); ctx.lineTo(pa[0], pa[1]); ctx.stroke();
-  ctx.strokeStyle = '#2b2b33'; ctx.lineWidth = lw(0.04, pa[2]); ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pr[0], pr[1]); ctx.stroke();
-  const rr = lw(0.15, pr[2]);
-  ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.strokeStyle = look.shirt; ctx.lineWidth = Math.max(1.2, rr * 0.28);
-  ctx.beginPath(); ctx.ellipse(pr[0], pr[1], rr, rr * 0.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  if (p.swing >= 0 && p.swing < 0.22) {   // svepet syns som en båge
-    ctx.strokeStyle = 'rgba(255,255,255,' + (0.5 * (1 - p.swing / 0.22)).toFixed(2) + ')'; ctx.lineWidth = rr * 0.8; ctx.beginPath();
-    for (let a = -1.3, i = 0; a <= phi; a += 0.25, i++) { const q = P(cam, s[0] + rs * Math.cos(a) * 1.05, 1.15, s[2] + fwd * Math.sin(a) * 1.05); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }
-    ctx.stroke();
+// Publiken: prickar på läktarens rader. Skärmpositionerna räknas en gång per kamera; jubel får dem att hoppa.
+function crowdOf(cam) {
+  const r = rng(7), cols = ['#d9d4c8', '#36d6e7', '#ff5fa2', '#ffd23f', '#7cf29a', '#9d7bff', '#ff8a3d', '#8fa3c8', '#e8b890', '#c98f66'], out = [];
+  const steps = 15, depth = 12, high = 11;
+  for (let row = 0; row < steps; row++) for (let i = 0; i < 52; i++) {
+    if (r() > 0.84) continue;
+    const x = -17.5 + (i + (row % 2) * 0.5 + r() * 0.3) * 0.68;
+    if (Math.abs(Math.abs(x) - 6.2) < 0.5) continue;   // trapporna
+    const z = ZB - ((row + 0.5) / steps) * depth, y = ((row + 1) / steps) * high + 0.25, p = P(cam, x, y, z), s = Math.max(0.8, size(cam, 0.15, p[2]));
+    out.push({ x: p[0], y: p[1], s, c: cols[Math.floor(r() * cols.length)], ph: r() * 6.28, head: r() < 0.5 });
+  }
+  return out;
+}
+function drawCrowd(ctx, list, t, cheer) {
+  const k = cheer == null ? 0 : clamp(1 - (t - cheer) / 1.8, 0, 1);
+  for (const d of list) {
+    const jump = k ? Math.max(0, Math.sin(t * 14 + d.ph)) * d.s * 2.4 * k : Math.sin(t * 1.3 + d.ph) * d.s * 0.15;
+    ctx.fillStyle = d.c; ctx.fillRect(d.x - d.s, d.y - d.s * 1.4 - jump, d.s * 2, d.s * 2.2);
+    if (d.head) { ctx.fillStyle = '#d8a882'; ctx.fillRect(d.x - d.s * 0.6, d.y - d.s * 2.5 - jump, d.s * 1.2, d.s * 1.1); }
+    if (k > 0.5 && d.head && Math.sin(t * 9 + d.ph * 3) > 0.96) { ctx.fillStyle = '#ffffff'; ctx.fillRect(d.x - d.s * 1.5, d.y - d.s * 4 - jump, d.s * 3, d.s * 3); }   // kamerablixtar
   }
 }
 
-function ball(ctx, cam, W) {
+/* ---------- Nätet och domarstolen (ritas mellan bortre och närmre halvan) ---------- */
+function net(ctx, cam) {
+  const xp = C.WD + 0.914;
+  poly(ctx, cam, [[-xp, 0, 0], [xp, 0, 0], [xp, C.NETP, 0], [0, C.NET, 0], [-xp, C.NETP, 0]], 'rgba(8,10,24,0.45)');
+  ctx.strokeStyle = 'rgba(210,220,250,0.2)'; ctx.lineWidth = 1; ctx.beginPath();
+  for (let x = -xp; x <= xp; x += 0.3) { const top = C.NET + (C.NETP - C.NET) * Math.min(1, Math.abs(x) / C.WD), a = P(cam, x, 0, 0), b = P(cam, x, top, 0); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
+  for (let y = 0.12; y < 0.9; y += 0.15) { const a = P(cam, -xp, y, 0), b = P(cam, xp, y, 0); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
+  ctx.stroke();
+  const a = P(cam, -xp, C.NETP, 0), m = P(cam, 0, C.NET, 0), b = P(cam, xp, C.NETP, 0), tw = Math.max(1.5, size(cam, 0.07, m[2]));
+  ctx.strokeStyle = '#f4f6ff'; ctx.lineWidth = tw; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(m[0], m[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+  line(ctx, P(cam, 0, 0, 0), m, Math.max(1, tw * 0.8), '#f4f6ff');   // mittbandet
+  for (const x of [-xp, xp]) { const p0 = P(cam, x, 0, 0), p1 = P(cam, x, C.NETP + 0.05, 0), wd = Math.max(2, size(cam, 0.1, p0[2])); line(ctx, p0, p1, wd, '#c8f03c'); line(ctx, [p1[0], p1[1]], [p1[0], p1[1] - wd * 0.6], wd * 1.2, '#e6ff9a'); }
+}
+function chair(ctx, cam, t) {
+  const x = -(C.WD + 1.7), y = 1.9;
+  for (const [dx, dz] of [[-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]]) line(ctx, P(cam, x + dx, 0, dz), P(cam, x + dx * 0.6, y, dz * 0.6), Math.max(1, size(cam, 0.06, P(cam, x, y, 0)[2])), '#c9ced9');
+  box(ctx, cam, [x, y + 0.05, 0], 0.32, 0.05, 0.32, 0, 1, 0, '#2a3170');
+  box(ctx, cam, [x, y + 0.45, 0.02], 0.18, 0.3, 0.12, 0, 1, Math.sin(t * 0.7) * 0.1, '#23285c');   // domaren tittar åt bollen
+  const hd = P(cam, x, y + 0.88, 0), r = Math.max(1.5, size(cam, 0.12, hd[2]));
+  ctx.fillStyle = '#d8a882'; ctx.beginPath(); ctx.arc(hd[0], hd[1], r, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#f4f6ff'; ctx.beginPath(); ctx.arc(hd[0], hd[1] - r * 0.3, r * 1.05, Math.PI, Math.PI * 2); ctx.fill();
+}
+
+/* ---------- Lådor med platt skuggning: c = mitt, hx/hy/hz = halva storleken i spelarens höger/upp/framåt ---------- */
+// side: +1 tittar mot -z (du), -1 mot +z (datorn); tw = vridning runt lodlinjen.
+function box(ctx, cam, c, hx, hy, hz, tw, side, extra, col) {
+  const a = tw + (extra || 0), ca = Math.cos(a), sa = Math.sin(a);
+  const R = [ca * side, 0, -sa * side], F = [-sa * side, 0, -ca * side];   // höger och framåt i världen
+  const v = (i, j, k) => [c[0] + R[0] * hx * i + F[0] * hz * k, c[1] + hy * j, c[2] + R[2] * hx * i + F[2] * hz * k];
+  const faces = [
+    [[1, -1, -1], [1, -1, 1], [1, 1, 1], [1, 1, -1], [R[0], 0, R[2]]],
+    [[-1, -1, 1], [-1, -1, -1], [-1, 1, -1], [-1, 1, 1], [-R[0], 0, -R[2]]],
+    [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1], [F[0], 0, F[2]]],
+    [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1], [-F[0], 0, -F[2]]],
+    [[-1, 1, -1], [1, 1, -1], [1, 1, 1], [-1, 1, 1], [0, 1, 0]],
+  ];
+  for (const f of faces) {
+    const n = f[4], ctr = v(0, 0, 0), fc = [ctr[0] + n[0] * hx, ctr[1] + n[1] * hy, ctr[2] + n[2] * hz];
+    const toCam = [0 - fc[0], cam.y - fc[1], cam.z - fc[2]];
+    if (n[0] * toCam[0] + n[1] * toCam[1] + n[2] * toCam[2] <= 0) continue;
+    const lit = 0.58 + 0.5 * Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
+    poly(ctx, cam, f.slice(0, 4).map(([i, j, k]) => v(i, j, k)), shade(col, lit));
+  }
+}
+
+/* ---------- Spelarna ---------- */
+// Lokala nyckelbilder för racketen (hand och racketens huvud: [höger, höjd, framåt]), vridning och fria handen.
+const K = {
+  rest: { h: [0.32, 1.0, 0.3], r: [0.35, 1.45, 0.72], f: [-0.3, 1.0, 0.2], tw: 0 },
+  fh: [
+    { u: -0.16, h: [0.42, 1.1, -0.3], r: [0.75, 1.2, -0.78], f: [-0.3, 1.2, 0.35], tw: -0.75 },
+    { u: 0, h: [0.5, 1.0, 0.38], r: [0.98, 1.02, 0.62], f: [-0.42, 1.15, 0.05], tw: 0 },
+    { u: 0.14, h: [-0.05, 1.45, 0.45], r: [-0.42, 1.82, 0.3], f: [-0.38, 1.1, -0.2], tw: 0.75 },
+    { u: 0.4, h: [-0.22, 1.5, 0.12], r: [-0.42, 1.85, -0.35], f: [-0.3, 1.05, -0.1], tw: 0.55 },
+  ],
+  volley: [
+    { u: -0.12, h: [0.38, 1.25, 0.1], r: [0.62, 1.6, 0.05], f: [-0.3, 1.2, 0.35], tw: -0.3 },
+    { u: 0, h: [0.4, 1.2, 0.5], r: [0.55, 1.45, 1.0], f: [-0.32, 1.15, 0.25], tw: 0 },
+    { u: 0.3, h: [0.35, 1.15, 0.4], r: [0.45, 1.45, 0.88], f: [-0.3, 1.05, 0.15], tw: 0.1 },
+  ],
+  serve: [
+    { u: -0.2, h: [0.35, 1.5, -0.15], r: [0.38, 0.95, -0.42], f: [-0.12, 2.15, 0.12], tw: -0.5 },
+    { u: 0, h: [0.2, 2.05, 0.22], r: [0.22, 2.68, 0.4], f: [-0.25, 1.4, 0.15], tw: 0.1 },
+    { u: 0.16, h: [-0.08, 1.2, 0.5], r: [-0.38, 0.85, 0.82], f: [-0.3, 1.0, 0.1], tw: 0.6 },
+    { u: 0.4, h: [-0.28, 1.05, 0.2], r: [-0.5, 0.65, 0.2], f: [-0.3, 1.0, 0.0], tw: 0.4 },
+  ],
+};
+function keyAt(list, u) {
+  if (u <= list[0].u) return list[0];
+  for (let i = 1; i < list.length; i++) if (u <= list[i].u) {
+    const a = list[i - 1], b = list[i], k = ease((u - a.u) / (b.u - a.u)), m = (x, y) => x.map((v, j) => lerp(v, y[j], k));
+    return { h: m(a.h, b.h), r: m(a.r, b.r), f: m(a.f, b.f), tw: lerp(a.tw, b.tw, k) };
+  }
+  return list[list.length - 1];
+}
+const mirror = (k) => ({ h: [-k.h[0], k.h[1], k.h[2]], r: [-k.r[0], k.r[1], k.r[2]], f: [-k.h[0] + 0.12, k.h[1] + 0.05, k.h[2] - 0.05], tw: -k.tw });   // tvåhandsfattad backhand
+
+// Pose: vilket slag, och tiden u (< 0 före träffen, 0 träffen, > 0 efter). null = viloläge.
+const CHEER = { h: [0.3, 2.1, 0.05], r: [0.42, 2.6, -0.05], f: [-0.3, 2.1, 0.05], tw: 0 }, SAD = { h: [0.2, 0.85, 0.15], r: [0.25, 0.4, 0.45], f: [-0.2, 0.85, 0.1], tw: 0 };
+function poseOf(p, W, i) {
   const b = W.ball;
-  if (W.trail.length > 1) {
+  if (W.m.over >= 0 && (W.phase === 'over' || W.t - (W.pt || 0) > 0.8)) return W.m.over === i ? { k: CHEER, u: 1, stroke: null, jump: Math.abs(Math.sin(W.t * 7)) * 0.25 } : { k: SAD, u: 1, stroke: null };
+  if (p.swing >= 0 && p.stroke) {
+    const list = p.stroke === 'serve' ? K.serve : p.stroke === 'volley' ? K.volley : K.fh;
+    const k = keyAt(list, p.swing);
+    return { k: p.stroke === 'bh' ? mirror(k) : k, u: p.swing, stroke: p.stroke };
+  }
+  if (W.phase === 'toss' && server(W.m) === i) { const k = keyAt(K.serve, -0.2); return { k, u: -1, stroke: 'serve', toss: true }; }
+  const ready = (i === 0 && W.queued) || (p.plan && p.plan.t && p.plan.t - W.t < 0.55 && b.by !== i && W.phase === 'rally');
+  if (ready) {
+    const st = Math.abs(p.z) < 7 && b.bounces === 0 ? 'volley' : (b.x - p.x) * p.side >= 0 ? 'fh' : 'bh';
+    const lead = p.plan && p.plan.t ? p.plan.t - W.t : 0.5, u = -Math.min(0.16, Math.max(0, lead * 0.6));
+    const k = keyAt(st === 'volley' ? K.volley : K.fh, lead > 0.3 ? -0.16 : u);
+    return { k: st === 'bh' ? mirror(k) : k, u, stroke: st };
+  }
+  return { k: K.rest, u: 1, stroke: null };
+}
+function player(ctx, cam, p, look, W, i) {
+  const { x, z, side } = p, pose = poseOf(p, W, i), k = pose.k;
+  const sp = Math.hypot(p.vx || 0, p.vz || 0), mv = clamp(sp / 5, 0, 1), ph = p.run * 2.6;
+  const dir = sp > 0.1 ? [p.vx / sp, p.vz / sp] : [0, -side];
+  const crouch = pose.stroke && pose.stroke !== 'serve' ? 0.06 : 0;
+  // lokalt → världen (med vridning tw för överkroppen och lutning när spelaren springer)
+  const lean = [clamp((p.vx || 0) * 0.025, -0.14, 0.14), clamp((p.vz || 0) * 0.02, -0.1, 0.1)];
+  const jump = pose.jump || 0, S = 1.18;   // lite större än verkligheten, så att spelarna syns på telefonen
+  const L = (v, tw = 0, up = true) => {
+    const c = Math.cos(tw), s = Math.sin(tw), a = (v[0] * c - v[2] * s) * S, f = (v[0] * s + v[2] * c) * S, lk = up ? clamp((v[1] - 0.9) / 0.8, 0, 1) : 0;
+    return [x + a * side + lean[0] * lk, (v[1] - crouch) * S + jump, z - f * side + lean[1] * lk];
+  };
+  const bx = (c, hx, hy, hz, t, col) => box(ctx, cam, c, hx * S, hy * S, hz * S, t, side, 0, col);
+  const tw = k.tw, twH = tw * 0.35;
+  // skugga
+  ellipse(ctx, cam, x + 0.25, z + 0.2, 0.45, 'rgba(0,0,10,0.3)', null, 0, 0.3);
+  // ben: höft, knä, fot; skor
+  const lwOf = (m, pnt) => Math.max(1, size(cam, m * S, pnt[2]));
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const s of [-1, 1]) {
+    const st = Math.sin(ph + (s > 0 ? Math.PI : 0)) * 0.3 * mv, lift = Math.max(0, Math.cos(ph + (s > 0 ? Math.PI : 0))) * 0.16 * mv;
+    const hip = L([s * 0.11, 0.86, 0], twH, false), foot = [x + s * 0.15 * side + dir[0] * st * S, 0.05 + lift + jump, z + dir[1] * st * S];
+    const knee = [(hip[0] + foot[0]) / 2, (0.47 - crouch + lift * 0.5) * S + jump, (hip[2] + foot[2]) / 2 - side * 0.08];
+    const ph0 = P(cam, ...hip), pk = P(cam, ...knee), pf = P(cam, ...foot);
+    ctx.strokeStyle = look.skin; ctx.lineWidth = lwOf(0.12, pk); ctx.beginPath(); ctx.moveTo(ph0[0], ph0[1]); ctx.lineTo(pk[0], pk[1]); ctx.lineTo(pf[0], pf[1]); ctx.stroke();
+    ctx.strokeStyle = '#f4f4f4'; ctx.lineWidth = lwOf(0.1, pf); const sock = P(cam, foot[0], foot[1] + 0.12, foot[2]); ctx.beginPath(); ctx.moveTo(sock[0], sock[1]); ctx.lineTo(pf[0], pf[1]); ctx.stroke();
+    bx([foot[0], foot[1] + 0.03, foot[2] - side * 0.04], 0.06, 0.04, 0.13, 0, look.shoe);
+  }
+  // shorts och överkropp
+  bx(L([0, 0.84, 0], twH, false), 0.2, 0.13, 0.12, twH, look.shorts);
+  const torso = L([0, 1.2, 0], tw * 0.7), dT = P(cam, ...torso)[2];
+  const sh = (s) => L([s * 0.23, 1.43, 0], tw), sR = sh(1), sL = sh(-1);
+  const hand = L(k.h, 0), head = L(k.r, 0), free = L(k.f, 0);
+  const arm = (s0, h0, col) => {
+    const el = [(s0[0] + h0[0]) / 2, (s0[1] + h0[1]) / 2 - 0.08, (s0[2] + h0[2]) / 2];
+    const a = P(cam, ...s0), e = P(cam, ...el), b = P(cam, ...h0);
+    ctx.strokeStyle = col; ctx.lineWidth = lwOf(0.095, e); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(e[0], e[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    ctx.strokeStyle = look.shirt; ctx.lineWidth = lwOf(0.11, a); const sl = P(cam, lerp(s0[0], el[0], 0.4), lerp(s0[1], el[1], 0.4), lerp(s0[2], el[2], 0.4)); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(sl[0], sl[1]); ctx.stroke();
+  };
+  const racket = () => {
+    const ph = P(cam, ...hand), pr = P(cam, ...head), dx = pr[0] - ph[0], dy = pr[1] - ph[1], len = Math.hypot(dx, dy) || 1, ang = Math.atan2(dy, dx);
+    const rr = Math.max(2, size(cam, 0.16 * S, pr[2])), neck = [ph[0] + dx * 0.55, ph[1] + dy * 0.55];
+    line(ctx, ph, neck, Math.max(1.2, size(cam, 0.035, ph[2])), '#2b2b33');
+    const cx = ph[0] + dx * 0.8, cy = ph[1] + dy * 0.8;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang);
+    ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.beginPath(); ctx.ellipse(0, 0, Math.max(rr * 1.1, len * 0.28), rr * 0.82, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 0.7; ctx.beginPath();
+    for (let j = -2; j <= 2; j++) { ctx.moveTo(-rr, j * rr * 0.3); ctx.lineTo(rr, j * rr * 0.3); ctx.moveTo(j * rr * 0.35, -rr * 0.75); ctx.lineTo(j * rr * 0.35, rr * 0.75); }
+    ctx.stroke();
+    ctx.strokeStyle = look.frame; ctx.lineWidth = Math.max(1.2, rr * 0.25); ctx.beginPath(); ctx.ellipse(0, 0, Math.max(rr * 1.1, len * 0.28), rr * 0.82, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  };
+  // svepets båge (rörelseoskärpa) strax efter träffen
+  const swoosh = () => {
+    if (!pose.stroke || pose.u < 0 || pose.u > 0.18) return;
+    const list = pose.stroke === 'serve' ? K.serve : pose.stroke === 'volley' ? K.volley : K.fh, a = clamp(1 - pose.u / 0.18, 0, 1);
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.45 * a).toFixed(2) + ')'; ctx.lineWidth = Math.max(2, size(cam, 0.22, dT)); ctx.beginPath();
+    for (let j = 0; j <= 8; j++) { let kk = keyAt(list, lerp(-0.16, pose.u, j / 8)); if (pose.stroke === 'bh') kk = mirror(kk); const q = P(cam, ...L(kk.r, 0)); if (j) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }
+    ctx.stroke();
+  };
+  const behind = (pnt) => P(cam, ...pnt)[2] > dT + 0.05;   // längre bort från kameran än kroppen
+  const twoHand = pose.stroke === 'bh';
+  const drawArms = (back) => {
+    if (behind(hand) === back) { arm(sR, hand, look.skin); racket(); }
+    if (behind(free) === back && !twoHand) arm(sL, free, look.skin);
+    if (twoHand && behind(hand) === back) arm(sL, [hand[0] - 0.05 * side, hand[1] + 0.03, hand[2]], look.skin);
+  };
+  swoosh();
+  drawArms(true);
+  bx(torso, 0.22, 0.27, 0.12, tw * 0.7, look.shirt);
+  bx(L([0, 1.46, 0], tw), 0.25, 0.035, 0.13, tw, look.shirt);   // axlarna
+  // huvud: ansiktet syns på datorn (vänd mot kameran), nacken och håret på dig
+  const hc = L([0, 1.66, 0.02], tw * 0.5), hd = P(cam, ...hc), hr = Math.max(1.5, size(cam, 0.125 * S, hd[2]));
+  ctx.fillStyle = look.skin; ctx.beginPath(); ctx.arc(hd[0], hd[1], hr, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = look.hair; ctx.beginPath();
+  if (side > 0) ctx.arc(hd[0], hd[1] - hr * 0.08, hr * 1.04, Math.PI * 0.92, Math.PI * 2.08);
+  else ctx.arc(hd[0], hd[1] - hr * 0.3, hr * 1.04, Math.PI * 1.05, Math.PI * 1.95);
+  ctx.fill();
+  ctx.fillStyle = look.shirt; ctx.fillRect(hd[0] - hr * 1.02, hd[1] - hr * 0.62, hr * 2.04, hr * 0.32);   // pannband
+  if (side < 0 && hr > 3) { ctx.fillStyle = '#1a1a1a'; ctx.fillRect(hd[0] - hr * 0.45, hd[1] - hr * 0.05, hr * 0.22, hr * 0.22); ctx.fillRect(hd[0] + hr * 0.23, hd[1] - hr * 0.05, hr * 0.22, hr * 0.22); }
+  drawArms(false);
+}
+
+/* ---------- Bollen ---------- */
+function ball(ctx, cam, W) {
+  const b = W.ball, sp = Math.hypot(b.vx, b.vy, b.vz);
+  if (W.trail.length > 1 && W.phase !== 'serve') {
     const col = TRAIL[b.spin] || '#fff'; ctx.lineCap = 'round';
     for (let i = 1; i < W.trail.length; i++) {
       const a = P(cam, ...W.trail[i - 1]), c = P(cam, ...W.trail[i]), k = i / W.trail.length;
-      ctx.strokeStyle = col; ctx.globalAlpha = k * 0.75; ctx.lineWidth = Math.max(1, size(cam, b.spin === 'power' ? 0.16 : 0.09, c[2]) * k);
+      ctx.strokeStyle = col; ctx.globalAlpha = k * 0.7; ctx.lineWidth = Math.max(1, size(cam, b.spin === 'power' ? 0.2 : 0.1, c[2]) * k);
       ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(c[0], c[1]); ctx.stroke();
     }
     ctx.globalAlpha = 1;
   }
-  const p = P(cam, b.x, b.y, b.z), r = Math.max(2.2, size(cam, 0.075, p[2]));
-  ctx.fillStyle = '#e9ff52'; ctx.strokeStyle = '#6d7a10'; ctx.lineWidth = Math.max(0.8, r * 0.25);
+  const p = P(cam, b.x, b.y, b.z), r = Math.max(2.4, size(cam, 0.08, p[2]));
+  if (sp > 14 && W.phase === 'rally') {   // glöd runt en snabb boll
+    const g = ctx.createRadialGradient(p[0], p[1], r * 0.5, p[0], p[1], r * 3.2);
+    g.addColorStop(0, b.spin === 'power' ? 'rgba(255,90,60,0.6)' : 'rgba(240,255,120,0.45)'); g.addColorStop(1, 'rgba(240,255,120,0)');
+    ctx.fillStyle = g; ctx.fillRect(p[0] - r * 3.2, p[1] - r * 3.2, r * 6.4, r * 6.4);
+  }
+  ctx.fillStyle = '#e9ff52'; ctx.strokeStyle = '#6d7a10'; ctx.lineWidth = Math.max(0.8, r * 0.22);
   ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.arc(p[0] - r * 0.35, p[1] - r * 0.35, r * 0.32, 0, Math.PI * 2); ctx.fill();
 }
-function shadow(ctx, cam, b) { if (b.y < 8) ellipse(ctx, cam, b.x, b.z, 0.09 + b.y * 0.012, 'rgba(0,0,0,' + clamp(0.5 - b.y * 0.04, 0.15, 0.5).toFixed(2) + ')'); }
+function shadow(ctx, cam, b) { if (b.y < 9) ellipse(ctx, cam, b.x + b.y * 0.12, b.z + b.y * 0.18, 0.08 + b.y * 0.012, 'rgba(0,0,10,' + clamp(0.5 - b.y * 0.04, 0.14, 0.5).toFixed(2) + ')'); }
 
-/* ---------- Effekter: dammoln på grus, ringar där bollen studsar ---------- */
-export function makeFx() { return { list: [] }; }
-export function fxBounce(fx, W, x, z) { fx.list.push({ k: W.surf === 'clay' ? 'dust' : 'ring', x, z, t0: W.t }); if (fx.list.length > 12) fx.list.shift(); }
+/* ---------- Effekter: ringar och damm där bollen studsar, märken på grus, blixt vid träff, eld, skak, jubel ---------- */
+export function makeFx() { return { list: [], marks: [], parts: [], cheer: null, kick: null }; }
+export function fxBounce(fx, W, x, z) {
+  fx.list.push({ k: W.surf === 'clay' ? 'dust' : W.surf === 'grass' ? 'grass' : 'ring', x, z, t0: W.t }); if (fx.list.length > 14) fx.list.shift();
+  if (W.surf === 'clay') { fx.marks.push({ x, z, a: Math.atan2(W.ball.vx, W.ball.vz) }); if (fx.marks.length > 8) fx.marks.shift(); }
+}
+// Alla händelser från matchen: träff (blixt, skak vid kraftslag), studs, poäng (jubel).
+export function fxEvent(fx, W, e) {
+  const b = W.ball;
+  if (e.k === 'bounce') fxBounce(fx, W, e.x, e.z);
+  else if (e.k === 'hit') {
+    fx.list.push({ k: 'flash', x: b.x, y: b.y, z: b.z, t0: W.t, big: e.kind === 'power' || e.max }); if (fx.list.length > 14) fx.list.shift();
+    if (e.kind === 'power' || e.max) fx.kick = { t0: W.t, amp: e.kind === 'power' ? 7 : 5 };
+  } else if (e.k === 'point') fx.cheer = e.why === 'net' || e.why === 'double' ? null : W.t;
+  else if (e.k === 'fault' || e.k === 'net') fx.cheer = null;
+}
 function drawFx(ctx, cam, fx, W, far) {
+  for (const m of fx.marks) if ((m.z < 0) === far) ellipse(ctx, cam, m.x, m.z, 0.07, 'rgba(120,48,20,0.35)', null, 0, 0.16);
   for (const f of fx.list) {
     if ((f.z < 0) !== far) continue;
-    const k = (W.t - f.t0) / 0.6; if (k > 1 || k < 0) continue;
-    if (f.k === 'ring') ellipse(ctx, cam, f.x, f.z, 0.1 + k * 0.5, null, 'rgba(255,255,255,' + (0.6 * (1 - k)).toFixed(2) + ')', 1.5);
-    else for (let i = 0; i < 5; i++) { const a = i * 1.26 + f.x, r = 0.15 + k * 0.6; ellipse(ctx, cam, f.x + Math.cos(a) * r * 0.6, f.z + Math.sin(a) * r * 0.4, 0.12 + k * 0.25, 'rgba(232,170,120,' + (0.45 * (1 - k)).toFixed(2) + ')'); }
+    const dur = f.k === 'flash' ? 0.18 : 0.6, k = (W.t - f.t0) / dur; if (k > 1 || k < 0) continue;
+    if (f.k === 'ring') ellipse(ctx, cam, f.x, f.z, 0.1 + k * 0.55, null, 'rgba(255,255,255,' + (0.6 * (1 - k)).toFixed(2) + ')', 1.5);
+    else if (f.k === 'grass') for (let i = 0; i < 6; i++) { const a = i * 1.05 + f.x * 3, r = 0.1 + k * 0.4, q = P(cam, f.x + Math.cos(a) * r, 0.05 + Math.sin(k * Math.PI) * 0.25, f.z + Math.sin(a) * r); ctx.fillStyle = 'rgba(150,220,120,' + (0.8 * (1 - k)).toFixed(2) + ')'; ctx.fillRect(q[0], q[1], 2, 2); }
+    else if (f.k === 'dust') for (let i = 0; i < 6; i++) { const a = i * 1.05 + f.x, r = 0.12 + k * 0.7; ellipse(ctx, cam, f.x + Math.cos(a) * r * 0.6, f.z + Math.sin(a) * r * 0.4, 0.12 + k * 0.3, 'rgba(236,176,126,' + (0.42 * (1 - k)).toFixed(2) + ')'); }
+    else if (f.k === 'flash') {
+      const p = P(cam, f.x, f.y, f.z), R = Math.max(6, size(cam, f.big ? 1.1 : 0.6, p[2])) * (0.5 + k);
+      ctx.strokeStyle = 'rgba(255,255,230,' + (0.9 * (1 - k)).toFixed(2) + ')'; ctx.lineWidth = f.big ? 3 : 2; ctx.beginPath();
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + f.t0, r0 = R * 0.35, r1 = R * (i % 2 ? 0.7 : 1); ctx.moveTo(p[0] + Math.cos(a) * r0, p[1] + Math.sin(a) * r0); ctx.lineTo(p[0] + Math.cos(a) * r1, p[1] + Math.sin(a) * r1); }
+      ctx.stroke();
+    }
   }
 }
-
-/* ---------- Allt: o = { top, bottom (plats för knappar), mark (studspunkten), preview, names } ---------- */
-let camKey = '', cam = null;
-export function draw(ctx, w, h, W, fx, o = {}) {
-  const key = [w, h, o.top | 0, o.bottom | 0].join();
-  if (key !== camKey) { camKey = key; cam = camera(w, h, o.top || 0, o.bottom || 0); }
-  arena(ctx, cam, W.surf);
-  const b = W.ball, ballShown = W.phase !== 'serve' || true;
-  const ready = [0, 1].map((i) => (i === 0 ? !!W.queued : !!(W.pl[i].plan && W.pl[i].plan.t && W.pl[i].plan.t - W.t < 0.45)));
-  if (o.mark && W.hint && b.by === 1 && b.bounces === 0 && !b.net && W.phase === 'rally') {
-    const k = (W.t * 3) % 1; ellipse(ctx, cam, W.hint.x, W.hint.z, 0.28 + 0.08 * k, null, 'rgba(255,255,255,0.55)', 1.5);
+// Eld efter ett kraftslag: gnistor som stiger och slocknar.
+function fire(ctx, cam, fx, W) {
+  const b = W.ball;
+  if (b.spin === 'power' && W.phase === 'rally' && b.bounces < 1) for (let i = 0; i < 3; i++) fx.parts.push({ x: b.x, y: b.y, z: b.z, vx: (Math.random() - 0.5) * 1.2, vy: Math.random() * 1.5, vz: (Math.random() - 0.5) * 1.2, t0: W.t });
+  if (fx.parts.length > 90) fx.parts.splice(0, fx.parts.length - 90);
+  fx.parts = fx.parts.filter((q) => W.t - q.t0 < 0.45);
+  for (const q of fx.parts) {
+    const k = (W.t - q.t0) / 0.45, p = P(cam, q.x + q.vx * k, q.y + q.vy * k, q.z + q.vz * k), r = Math.max(1, size(cam, 0.09 * (1 - k), p[2]));
+    ctx.fillStyle = k < 0.3 ? '#fff1a8' : k < 0.6 ? '#ff9b3d' : '#ff4a3d'; ctx.globalAlpha = 1 - k; ctx.fillRect(p[0] - r, p[1] - r, r * 2, r * 2);
   }
-  const items = W.pl.map((p, i) => ({ z: p.z, d: () => player(ctx, cam, p, LOOK[i], { ready: ready[i] }, W.t) }));
-  if (ballShown) items.push({ z: b.z + 0.01, d: () => ball(ctx, cam, W) });
+  ctx.globalAlpha = 1;
+}
+
+/* ---------- Allt: o = { top, bottom (plats för knappar), mark (studspunkten), preview, names, tip } ---------- */
+const cache = new Map();
+function staticOf(ctx, w, h, o, surf) {
+  const dpr = ctx.getTransform ? ctx.getTransform().a || 1 : 1;
+  const key = [w, h, o.top | 0, o.bottom | 0, surf, dpr].join();
+  let c = cache.get(key);
+  if (c) return c;
+  const cam = camera(w, h, o.top || 0, o.bottom || 0);
+  const cv = document.createElement('canvas'); cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); arena(x, cam, surf);
+  c = { cam, cv, crowd: crowdOf(cam) };
+  if (cache.size > 4) cache.delete(cache.keys().next().value);
+  cache.set(key, c); return c;
+}
+export function draw(ctx, w, h, W, fx, o = {}) {
+  const st = staticOf(ctx, w, h, o, W.surf), cam = st.cam, b = W.ball;
+  ctx.save();
+  if (fx.kick) {   // skak och lite zoom vid kraftslag och MAX-serve
+    const k = (W.t - fx.kick.t0) / 0.4;
+    if (k >= 0 && k < 1) { const a = fx.kick.amp * (1 - k), z = 1 + 0.05 * Math.sin(k * Math.PI); ctx.translate(w / 2, h / 2); ctx.scale(z, z); ctx.translate(-w / 2 + (Math.random() - 0.5) * a, -h / 2 + (Math.random() - 0.5) * a); }
+    else fx.kick = null;
+  }
+  ctx.drawImage(st.cv, 0, 0, w, h);
+  drawCrowd(ctx, st.crowd, W.t, fx.cheer);
+  if (o.mark && W.hint && b.by === 1 && b.bounces === 0 && !b.net && W.phase === 'rally') {
+    const k = (W.t * 2.5) % 1;
+    ellipse(ctx, cam, W.hint.x, W.hint.z, 0.22, 'rgba(255,255,255,0.12)', 'rgba(255,255,255,0.7)', 1.5);
+    ellipse(ctx, cam, W.hint.x, W.hint.z, 0.22 + 0.25 * k, null, 'rgba(255,255,255,' + (0.5 * (1 - k)).toFixed(2) + ')', 1.2);
+  }
+  const items = W.pl.map((p, i) => ({ z: p.z, d: () => player(ctx, cam, p, LOOK[i], W, i) }));
+  items.push({ z: b.z + 0.01, d: () => ball(ctx, cam, W) });
   items.sort((a, c) => a.z - c.z);
-  // bortre halvan, nätet, närmre halvan
+  // bortre halvan, nätet och domarstolen, närmre halvan
   drawFx(ctx, cam, fx, W, true);
-  for (const p of W.pl) if (p.z < 0) ellipse(ctx, cam, p.x, p.z, 0.38, 'rgba(0,0,0,0.32)');
   if (b.z < 0) shadow(ctx, cam, b);
   for (const it of items) if (it.z < 0) it.d();
+  chair(ctx, cam, W.t);
   net(ctx, cam);
   drawFx(ctx, cam, fx, W, false);
-  for (const p of W.pl) if (p.z >= 0) ellipse(ctx, cam, p.x, p.z, 0.38, 'rgba(0,0,0,0.32)');
   if (b.z >= 0) shadow(ctx, cam, b);
   for (const it of items) if (it.z >= 0) it.d();
+  fire(ctx, cam, fx, W);
+  ctx.restore();
   texts(ctx, w, h, W, o);
   if (!o.preview) hud(ctx, w, h, W, o);
   return cam;
 }
 
+/* ---------- Texter: stora arkadtexter på ett snett band, mindre texter under ---------- */
 function texts(ctx, w, h, W, o) {
   const now = W.t, act = W.msgs.filter((m) => now >= m.t0);
   const big = act.filter((m) => m.big).slice(-1)[0], small = act.filter((m) => !m.big).slice(-1)[0];
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const m of [big, small]) {
     if (!m) continue;
-    const k = (now - m.t0) / m.dur, pop = Math.min(1, (now - m.t0) / 0.14), a = k > 0.8 ? (1 - k) / 0.2 : 1;
-    const fs = Math.round((m.big ? Math.min(w * 0.13, 64) : Math.min(w * 0.07, 30)) * (0.6 + 0.4 * pop) * (o.preview ? 0.8 : 1));
-    const y = m.big ? h * 0.36 : h * (o.preview ? 0.62 : 0.48);
-    ctx.globalAlpha = clamp(a, 0, 1);
-    ctx.font = 'italic 900 ' + fs + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
-    const txt = tr(m.text);
-    ctx.lineWidth = Math.max(3, fs * 0.16); ctx.strokeStyle = 'rgba(5,6,26,0.85)'; ctx.strokeText(txt, w / 2, y);
-    ctx.fillStyle = m.color || (m.big ? '#ffffff' : '#36d6e7'); ctx.fillText(txt, w / 2, y);
+    const k = (now - m.t0) / m.dur, pop = Math.min(1, (now - m.t0) / 0.16), out = k > 0.82 ? (1 - k) / 0.18 : 1;
+    const fs = Math.round((m.big ? Math.min(w * 0.13, 64) : Math.min(w * 0.065, 28)) * (o.preview ? 0.8 : 1));
+    const y = m.big ? h * 0.36 : h * (o.preview ? 0.62 : 0.48), txt = tr(m.text), col = m.color || (m.big ? '#ffffff' : '#36d6e7');
+    ctx.globalAlpha = clamp(out, 0, 1);
+    ctx.font = 'italic 900 ' + fs + 'px ' + FONT;
+    if (m.big) {   // bandet glider in från sidan
+      const slide = (1 - ease(pop)) * w, bh = fs * 1.35, tw = ctx.measureText(txt).width;
+      ctx.save(); ctx.translate(slide, 0);
+      const g = ctx.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(5,6,26,0)'); g.addColorStop(0.2, 'rgba(5,6,26,0.78)'); g.addColorStop(0.8, 'rgba(5,6,26,0.78)'); g.addColorStop(1, 'rgba(5,6,26,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, y - bh / 2 + 6); ctx.lineTo(w, y - bh / 2 - 6); ctx.lineTo(w, y + bh / 2 - 6); ctx.lineTo(0, y + bh / 2 + 6); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = col; ctx.globalAlpha *= 0.9;
+      ctx.fillRect(w / 2 - tw / 2 - fs * 0.4, y + bh / 2 - 6 - 3, tw + fs * 0.8, 3); ctx.globalAlpha = clamp(out, 0, 1);
+      const tg = ctx.createLinearGradient(0, y - fs / 2, 0, y + fs / 2); tg.addColorStop(0, '#ffffff'); tg.addColorStop(1, col);
+      ctx.lineWidth = Math.max(3, fs * 0.14); ctx.strokeStyle = 'rgba(5,6,26,0.9)'; ctx.strokeText(txt, w / 2, y);
+      ctx.fillStyle = tg; ctx.fillText(txt, w / 2, y);
+      ctx.restore();
+    } else {
+      const s = 0.6 + 0.4 * ease(pop); ctx.save(); ctx.translate(w / 2, y); ctx.scale(s, s);
+      ctx.lineWidth = Math.max(3, fs * 0.16); ctx.strokeStyle = 'rgba(5,6,26,0.85)'; ctx.strokeText(txt, 0, 0);
+      ctx.fillStyle = col; ctx.fillText(txt, 0, 0); ctx.restore();
+    }
     ctx.globalAlpha = 1;
   }
 }
+
+function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 
 // Poängtavlan överst, servefarten, kraftmätaren och tips nederst.
 function hud(ctx, w, h, W, o) {
   const m = W.m, c = call(m), srv = server(m), names = o.names || ['DU', 'DATORN'];
   const pts = c.deuce ? ['40', '40'] : c.adv != null ? (c.adv === 0 ? ['AD', ''] : ['', 'AD']) : [c.a, c.b];
-  const fs = Math.round(clamp(w * 0.038, 12, 17)), rowH = fs * 1.55, bw = fs * 12.5, x0 = (w - bw) / 2, y0 = (o.top || 0) - rowH * 2 - 6;
-  ctx.fillStyle = 'rgba(5,6,26,0.78)'; ctx.fillRect(x0, Math.max(4, y0), bw, rowH * 2);
-  ctx.strokeStyle = 'rgba(54,214,231,0.55)'; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, Math.max(4, y0) + 0.5, bw - 1, rowH * 2 - 1);
-  ctx.textBaseline = 'middle'; ctx.font = '700 ' + fs + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
+  const fs = Math.round(clamp(w * 0.038, 12, 17)), rowH = fs * 1.6, bw = fs * 13, x0 = (w - bw) / 2, y0 = Math.max(4, (o.top || 0) - rowH * 2 - 6);
+  const g = ctx.createLinearGradient(0, y0, 0, y0 + rowH * 2); g.addColorStop(0, 'rgba(22,28,74,0.92)'); g.addColorStop(1, 'rgba(5,6,26,0.92)');
+  rrect(ctx, x0, y0, bw, rowH * 2, 8); ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = 'rgba(200,240,60,0.6)'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(x0 + 6, y0 + rowH, bw - 12, 1);
+  // kolumnen för game och poäng
+  ctx.fillStyle = 'rgba(255,210,63,0.12)'; ctx.fillRect(x0 + bw * 0.64, y0 + 3, bw * 0.13, rowH * 2 - 6);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(x0 + bw * 0.79, y0 + 3, bw * 0.17, rowH * 2 - 6);
+  ctx.textBaseline = 'middle';
   for (const i of [0, 1]) {
-    const y = Math.max(4, y0) + rowH * (i + 0.5);
-    ctx.fillStyle = LOOK[i].shirt; ctx.fillRect(x0 + 6, y - fs * 0.45, 4, fs * 0.9);
-    ctx.textAlign = 'left'; ctx.fillStyle = '#e8ecff'; ctx.fillText(tr(names[i]), x0 + 16, y);
-    if (srv === i && m.over < 0) { ctx.fillStyle = '#e9ff52'; ctx.beginPath(); ctx.arc(x0 + bw * 0.56, y, fs * 0.28, 0, Math.PI * 2); ctx.fill(); }
-    ctx.textAlign = 'center'; ctx.fillStyle = '#ffd23f'; ctx.fillText(String(m.g[i]), x0 + bw * 0.7, y);
-    ctx.fillStyle = '#ffffff'; ctx.fillText(m.over < 0 ? pts[i] : '', x0 + bw * 0.88, y);
+    const y = y0 + rowH * (i + 0.5), lead = m.g[i] > m.g[1 - i];
+    ctx.fillStyle = LOOK[i].shirt; ctx.fillRect(x0 + 7, y - fs * 0.45, 4, fs * 0.9);
+    ctx.font = '800 ' + fs + 'px ' + FONT; ctx.textAlign = 'left'; ctx.fillStyle = '#e8ecff'; ctx.fillText(tr(names[i]), x0 + 17, y);
+    if (srv === i && m.over < 0) { ctx.fillStyle = '#e9ff52'; ctx.beginPath(); ctx.arc(x0 + bw * 0.57, y, fs * 0.27, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#6d7a10'; ctx.lineWidth = 1; ctx.stroke(); }
+    ctx.textAlign = 'center'; ctx.fillStyle = lead ? '#ffd23f' : '#d8c070'; ctx.fillText(String(m.g[i]), x0 + bw * 0.705, y);
+    ctx.fillStyle = '#ffffff'; ctx.fillText(m.over < 0 ? pts[i] : '', x0 + bw * 0.875, y);
   }
+  if (m.tb && m.over < 0) { ctx.font = '800 ' + Math.round(fs * 0.62) + 'px ' + FONT; ctx.fillStyle = '#ff8a7d'; ctx.textAlign = 'center'; ctx.fillText(tr('TIEBREAK'), x0 + bw / 2, y0 + rowH * 2 + fs * 0.55); }
   // fart på serven
   if (W.kmh && W.ball.serve && W.phase !== 'serve' && W.t - (W.pt || 0) < 2.2) {
-    ctx.textAlign = 'right'; ctx.fillStyle = '#ffd23f'; ctx.font = '800 ' + fs + 'px system-ui, sans-serif';
-    ctx.fillText(W.kmh + ' km/h', w - 12, Math.max(4, y0) + rowH * 2 + fs);
+    const t = W.kmh + ' km/h'; ctx.font = 'italic 900 ' + fs + 'px ' + FONT; const tw = ctx.measureText(t).width + fs;
+    rrect(ctx, w - tw - 10, y0 + rowH * 2 + 8, tw, fs * 1.6, fs * 0.8); ctx.fillStyle = 'rgba(5,6,26,0.8)'; ctx.fill(); ctx.strokeStyle = '#ffd23f'; ctx.stroke();
+    ctx.fillStyle = '#ffd23f'; ctx.textAlign = 'center'; ctx.fillText(t, w - tw / 2 - 10, y0 + rowH * 2 + 8 + fs * 0.82);
   }
-  // kraftmätaren
-  const mw = Math.min(w * 0.5, 240), mh = 8, mx = (w - mw) / 2, my = h - (o.bottom || 0) + 14;
-  ctx.fillStyle = 'rgba(5,6,26,0.7)'; ctx.fillRect(mx - 2, my - 2, mw + 4, mh + 4);
-  const full = W.meter >= 1, pulse = full ? 0.6 + 0.4 * Math.sin(W.t * 10) : 1;
-  ctx.fillStyle = full ? 'rgba(255,74,61,' + pulse.toFixed(2) + ')' : '#36d6e7'; ctx.fillRect(mx, my, mw * W.meter, mh);
-  ctx.font = '700 ' + Math.round(fs * 0.75) + 'px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = full ? '#ff8a7d' : '#9fb0d8';
-  ctx.fillText(tr(full ? 'KRAFTSLAG: SVEP UPPÅT' : 'KRAFT'), w / 2, my + mh + fs * 0.9);
-  if (o.tip) { ctx.font = '600 ' + Math.round(fs * 0.9) + 'px system-ui, sans-serif'; ctx.fillStyle = '#e8ecff'; ctx.fillText(tr(o.tip), w / 2, my - fs * 1.1); }
+  // kraftmätaren i tio delar
+  const mw = Math.min(w * 0.5, 240), mh = 9, mx = (w - mw) / 2, my = h - (o.bottom || 0) + 14, full = W.meter >= 1, n = 10, gap = 2, sw = (mw - gap * (n - 1)) / n;
+  rrect(ctx, mx - 4, my - 4, mw + 8, mh + 8, 6); ctx.fillStyle = 'rgba(5,6,26,0.75)'; ctx.fill();
+  for (let i = 0; i < n; i++) {
+    const on = W.meter * n - i, x = mx + i * (sw + gap);
+    ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(x, my, sw, mh);
+    if (on > 0) { ctx.fillStyle = full ? (Math.sin(W.t * 12) > 0 ? '#ff4a3d' : '#ffb36b') : i < 4 ? '#36d6e7' : i < 8 ? '#7cf29a' : '#ffd23f'; ctx.fillRect(x, my, sw * Math.min(1, on), mh); }
+  }
+  if (full) { ctx.shadowColor = '#ff4a3d'; ctx.shadowBlur = 12; ctx.strokeStyle = '#ff4a3d'; ctx.lineWidth = 1.5; rrect(ctx, mx - 4, my - 4, mw + 8, mh + 8, 6); ctx.stroke(); ctx.shadowBlur = 0; }
+  ctx.font = '800 ' + Math.round(fs * 0.75) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.fillStyle = full ? '#ff8a7d' : '#9fb0d8';
+  ctx.fillText(tr(full ? 'KRAFTSLAG: SVEP UPPÅT' : 'KRAFT'), w / 2, my + mh + fs * 0.95);
+  if (o.tip) {
+    const t = tr(o.tip); ctx.font = '600 ' + Math.round(fs * 0.88) + 'px ' + FONT; const tw = Math.min(w - 16, ctx.measureText(t).width + fs * 1.4);
+    rrect(ctx, (w - tw) / 2, my - fs * 2.25, tw, fs * 1.6, fs * 0.8); ctx.fillStyle = 'rgba(5,6,26,0.7)'; ctx.fill();
+    ctx.fillStyle = '#e8ecff'; ctx.fillText(t, w / 2, my - fs * 1.45, w - 24);
+  }
 }

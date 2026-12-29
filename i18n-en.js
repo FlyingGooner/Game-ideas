@@ -96,8 +96,10 @@ I18N.add({
   'TIEBREAK': 'TIEBREAK', 'GAME': 'GAME', 'LIKA': 'DEUCE', 'FÖRDEL DU': 'ADVANTAGE YOU', 'FÖRDEL DATORN': 'ADVANTAGE CPU', 'MATCHBOLL': 'MATCH POINT',
   'NÄT – FEL': 'NET – FAULT', 'FEL': 'FAULT', 'MAX': 'MAX', 'PERFEKT': 'PERFECT', 'SENT': 'LATE', 'KASTA IGEN': 'TOSS AGAIN',
   'KRAFT': 'POWER', 'KRAFTSLAG: SVEP UPPÅT': 'POWER SHOT: SWIPE UP',
+  'HÅRDBANA': 'HARD COURT', 'GRUS': 'CLAY', 'GRÄS': 'GRASS', 'MATCHEN FORTSÄTTER': 'MATCH RESUMES',
 }, [
   [/^Mot den här nivån: (\d+) vinster, (\d+) förluster$/, 'Against this level: $1 wins, $2 losses'],
   [/^Ess: (\d+) · Perfekta slag: (\d+) · Längsta bollduell: (\d+) slag$/, 'Aces: $1 · Perfect shots: $2 · Longest rally: $3 shots'],
   [/^(Tiebreak|Game) · (Lätt|Medel|Svår)$/, '$1 · $2'],
+  [/^(LÄTT|MEDEL|SVÅR) · (\d) GAME$/, (g) => ({ 'LÄTT': 'EASY', 'MEDEL': 'MEDIUM', 'SVÅR': 'HARD' })[g[1]] + ' · ' + g[2] + ' GAMES'],
 ]);

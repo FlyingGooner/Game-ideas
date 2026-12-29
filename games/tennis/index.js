@@ -5,7 +5,7 @@
 import { el } from '../../ui.js';
 import { World, gesture, LEVELS } from './engine.js';
 import { server } from './physics.js';
-import { draw, makeFx, fxBounce } from './art.js';
+import { draw, makeFx, fxEvent } from './art.js';
 
 const SURFS = [['Hårdbana', 'hard'], ['Grus', 'clay'], ['Gräs', 'grass']];
 const LENS = [['Snabb: 2 game', 2], ['Kort: 4 game', 4], ['Helt set: 6 game', 6]];
@@ -42,6 +42,9 @@ function start(api) {
   function begin(o, score) {
     W = new World({ surf: o.surf, lvl: o.lvl, len: o.len, score });
     fx = makeFx(); overAt = 0; dirty = true;
+    const sname = { hard: 'HÅRDBANA', clay: 'GRUS', grass: 'GRÄS' }[o.surf] || '';
+    W.say(score ? 'MATCHEN FORTSÄTTER' : sname, { dur: 1.6, color: '#c8f03c' });
+    if (!score) W.say(LEVELS[o.lvl].name.toUpperCase() + ' · ' + o.len + ' GAME', { dur: 1.6, big: false, delay: 0.1 });
     D.match = { surf: o.surf, lvl: o.lvl, len: o.len, m: W.m };
     api.save();
   }
@@ -54,9 +57,10 @@ function start(api) {
   }
   function events() {
     for (const e of W.events) {
+      fxEvent(fx, W, e);
       if (e.k === 'hit') api.sound(e.kind === 'power' || e.max ? 'smash' : e.power > 0.75 ? 'hitHard' : 'hit');
       else if (e.k === 'toss') api.sound('toss');
-      else if (e.k === 'bounce') { fxBounce(fx, W, e.x, e.z); api.sound(W.surf === 'clay' ? 'bounceSoft' : 'bounce'); }
+      else if (e.k === 'bounce') { api.sound(W.surf === 'clay' ? 'bounceSoft' : 'bounce'); }
       else if (e.k === 'net') api.sound('netHit');
       else if (e.k === 'fault') api.sound('fault');
       else if (e.k === 'point') { if (D.match) { D.match.m = W.m; api.save(); } api.sound(e.res === 'match' ? 'end' : e.w === 0 ? 'cheer' : 'groan'); }
@@ -202,7 +206,7 @@ function preview(ctx, w, h, t) {
   if (!demoW || demoW.phase === 'over') { demoW = new World({ auto: true, surf: ['hard', 'clay', 'grass'][demoN++ % 3], lvl: 1, len: 1 }); demoFx = makeFx(); }
   const dt = demoT ? Math.min(0.1, Math.max(0, t - demoT)) : 0; demoT = t;
   demoW.update(dt);
-  for (const e of demoW.events) if (e.k === 'bounce') fxBounce(demoFx, demoW, e.x, e.z);
+  for (const e of demoW.events) fxEvent(demoFx, demoW, e);
   demoW.events.length = 0;
   draw(ctx, w, h, demoW, demoFx, { preview: true });
 }
