@@ -211,6 +211,9 @@ details summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
 .tn-rnd { font-size: .78rem; color: #e6ff9a; text-align: right; max-width: 8em; }
 /* Ytterfot (fack 3): samma rutor som Matchboll, i grönt */
 .fb .tn-icon { border-color: rgba(61,220,132,.55); color: #a8f5c8; }
+.fb .fb-curl { top: auto; bottom: calc(22px + var(--safe-b, 0px)); width: 54px; height: 54px; font-size: 1.7rem; }   /* skruvknapparna före skottet */
+.fb .fb-curl.l { left: 18px; } .fb .fb-curl.r { right: 18px; }
+.fb .fb-curl[hidden] { display: none; }
 .fb.tn-panel .tn-card { border-color: rgba(61,220,132,.5); box-shadow: 0 0 24px rgba(61,220,132,.12), 0 18px 40px rgba(0,0,0,.6); }
 .fb.tn-panel .tn-card h2 { color: #3ddc84; }
 .fb.tn-panel .tn-chip { border-color: rgba(61,220,132,.35); }

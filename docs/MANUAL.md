@@ -32,7 +32,7 @@
 ## Ytterfot (frisparkar)
 - En serie med tio frisparkar från olika platser runt straffområdet, 18–31 meter från mål. Du spelar i rött. Välj motståndare (Lätt, Medel eller Svår).
 - Datorn ställer upp en mur (2–6 spelare, fler ju närmare du är) som täcker den närmaste stolpen och en målvakt. Du har ett skott per frispark – inga passningar.
-- Skjut: svep mot målet. Siktet går upp mot målet: prickarna visar banan och ringen ungefär var bollen tar (röd = utanför). Längre svep går högre, snabbare hårdare men mindre exakt. Böj svepet så skruvar bollen runt muren eller bort från målvakten.
+- Skjut: svep mot målet. Siktet går upp mot målet: prickarna visar banan och ringen ungefär var bollen tar (röd = utanför). Längre svep går högre, snabbare hårdare men mindre exakt. Svepet går att börja var som helst på skärmen. Skruv: tryck på de runda pilknapparna längst ned före skottet – varje tryck ger ett steg mer skruv åt det hållet (tre steg), och det valda visas mellan knapparna. En böj i svepet lägger till. Före varje frispark visar en genomskinlig hand hur du sveper.
 - Bollen beter sig som en riktig fotboll: den bromsas i luften, hårda skott dyker (överskruv), mjuka och långa svep flyter (underskruv) och ett rakt, mycket hårt svep blir ett fladdrande skott utan rotation som är svårt för målvakten men inte syns i siktet. Slagnamnet visar vilken sorts skott det blir (SKRUV, DYK, LYFT, FLADDER).
 - Målvakten läser skottet och dyker med händerna mot bollen. Han fångar bollar som träffar handskarna mitt på, boxar ut hårda skott och tippar bollar över ribban. Fladderskott och skott som muren skymmer läser han sämre.
 - Bollen studsar på spelarna den träffar – huvud, bröst eller ben – och fastnar i nätet vid mål.

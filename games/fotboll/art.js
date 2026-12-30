@@ -141,7 +141,7 @@ export function draw(ctx, w, h, W, fx, o = {}) {
   ctx.restore();
   if (fx.flash && W.t - fx.flash < 0.25) { ctx.fillStyle = 'rgba(255,255,240,' + (0.3 * (1 - (W.t - fx.flash) / 0.25)).toFixed(3) + ')'; ctx.fillRect(0, 0, w, h); }
   texts(ctx, w, h, W, o);
-  if (!o.preview) { hud(ctx, w, h, W, o); if (!W.fk) mini(ctx, w, h, W, o); swipeOverlay(ctx, w, h, o); }
+  if (!o.preview) { hud(ctx, w, h, W, o); if (!W.fk) mini(ctx, w, h, W, o); if (o.spin != null) spinPanel(ctx, w, h, o.spin); if (o.guide != null) guide(ctx, w, h, o.guide); swipeOverlay(ctx, w, h, o); }
   return c;
 }
 function ring(ctx, c, x, z, r, col, lw = 2, fill = null) {
@@ -310,6 +310,11 @@ function swipeOverlay(ctx, w, h, o) {
     ctx.font = 'italic 900 ' + fs + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.globalAlpha = a;
     ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(5,6,26,0.85)'; ctx.strokeText(tr(s.label), clamp(p[0], 70, w - 70), p[1] - 14);
     ctx.fillStyle = '#ffd23f'; ctx.fillText(tr(s.label), clamp(p[0], 70, w - 70), p[1] - 14);
+    if (s.side) {   // skruven: åt vilket håll och hur mycket svepet böjer
+      const k = Math.abs(s.side), n = Math.ceil(k * 3 - 0.01), x = clamp(p[0], 70, w - 70), y = p[1] - 14 - fs - 6, sg = -Math.sign(s.side);   // åt det håll bollen svänger
+      ctx.fillStyle = '#7cf29a'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(5,6,26,0.85)';
+      for (let i = 0; i < n; i++) { const cx = x + sg * (8 + i * 11); ctx.beginPath(); ctx.moveTo(cx + sg * 6, y); ctx.lineTo(cx - sg * 4, y - 6); ctx.lineTo(cx - sg * 4, y + 6); ctx.closePath(); ctx.stroke(); ctx.fill(); }
+    }
     if (s.pw != null) {   // kraften: hur snabbt du snärtar
       const bw = 64, bx = clamp(p[0], 70, w - 70) - bw / 2, by = p[1] - 10, k = clamp(s.pw, 0, 1);
       ctx.fillStyle = 'rgba(5,6,26,0.7)'; ctx.fillRect(bx - 1, by - 1, bw + 2, 7);
@@ -317,6 +322,42 @@ function swipeOverlay(ctx, w, h, o) {
     }
     ctx.globalAlpha = 1;
   }
+}
+
+// Före skottet: en genomskinlig hand visar svepet – uppåt mot målet var som helst på skärmen, varannan gång rakt och
+// varannan med båge (skruv) åt ena eller andra hållet. t: sekunder.
+function guide(ctx, w, h, t) {
+  const cyc = 2.4, k = (t % cyc) / cyc, n = Math.floor(t / cyc) % 3, bend = [0, 1, -1][n];
+  if (k > 0.82) return;
+  const e = clamp(k / 0.6, 0, 1), ease = 1 - Math.pow(1 - e, 2), fade = k < 0.06 ? k / 0.06 : k > 0.7 ? (0.82 - k) / 0.12 : 1;
+  const x0 = w * 0.5, y0 = h * 0.76, x1 = w * 0.5, y1 = h * 0.5, cx = x0 + bend * w * 0.16, cy = (y0 + y1) / 2;
+  const at = (u) => [(1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * cx + u * u * x1, (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * cy + u * u * y1];
+  ctx.save(); ctx.globalAlpha = 0.75 * fade; ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 3; ctx.setLineDash([2, 9]); ctx.beginPath();
+  for (let i = 0; i <= 24; i++) { const [x, y] = at(i / 24); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle = 'rgba(124,242,154,0.9)'; ctx.lineWidth = 6; ctx.beginPath();
+  for (let i = 0; i <= 20; i++) { const [x, y] = at(ease * i / 20); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
+  const [fx, fy] = at(ease); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(fx, fy, 13, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(5,6,26,0.6)'; ctx.lineWidth = 2; ctx.stroke();
+  const fs = Math.round(clamp(w * 0.036, 12, 15)); ctx.font = '800 ' + fs + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  const txt = tr(bend ? 'Pilarna ger skruv – eller böj svepet' : 'Svep uppåt mot målet – var som helst');
+  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(5,6,26,0.8)'; ctx.strokeText(txt, w / 2, y0 + 18); ctx.fillStyle = '#ffffff'; ctx.fillText(txt, w / 2, y0 + 18);
+  ctx.restore();
+}
+
+// Skruven före skottet, mellan skruvknapparna längst ned: pilar åt det håll bollen svänger (0–3) eller RAKT. x: −1…1
+function spinPanel(ctx, w, h, x) {
+  const n = Math.round(Math.abs(x) * 3), dir = x > 0 ? -1 : 1, cy = h - 22 - 27, fs = Math.round(clamp(w * 0.034, 11, 14));
+  const txt = n ? tr(dir < 0 ? 'SKRUV VÄNSTER' : 'SKRUV HÖGER') : tr('RAKT'), pw = Math.min(w - 170, 190), px = w / 2 - pw / 2;
+  ctx.save();
+  ctx.fillStyle = 'rgba(5,6,26,0.6)'; ctx.strokeStyle = 'rgba(61,220,132,0.55)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(px, cy - 22, pw, 44, 22) : ctx.rect(px, cy - 22, pw, 44); ctx.fill(); ctx.stroke();
+  ctx.font = '900 ' + fs + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = n ? '#ffd23f' : '#eaffef'; ctx.fillText(txt, w / 2, cy - 8);
+  for (let i = -3; i <= 3; i++) {   // sju prickar: mitten = rakt
+    const on = i === 0 ? !n : Math.sign(i) === dir && Math.abs(i) <= n;
+    ctx.fillStyle = on ? (i ? '#ffd23f' : '#7cf29a') : 'rgba(255,255,255,0.22)'; ctx.beginPath(); ctx.arc(w / 2 + i * 15, cy + 10, i ? 4 : 5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
 }
 
 /* ---------- 2D-reserv (utan WebGL2) ---------- */

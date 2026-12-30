@@ -21,7 +21,7 @@ export const LEVELS = [
   { name: 'Svår', spd: 1.03, press: 1, tackle: 0.5, icpt: 0.82, keep: 0.97, shoot: 0.75, err: 0.65, steal: 0.58 },
 ];
 export const LENGTHS = [3, 5, 8];   // riktiga minuter per match (90 matchminuter)
-export const CURL = 6;              // m/s² skruv vid fullt böjt svep
+export const CURL = 9.5;            // m/s² skruv vid fullt böjt svep (0.8.5: 6 → 9.5, tydligare skruv)
 export const KITS = [
   { row: 0, shirt: '#e8344a', sleeve: '#e8344a', shorts: '#f4f4f4', socks: '#e8344a', shoe: '#1a1a1a' },
   { row: 1, shirt: '#2f6fe0', sleeve: '#2f6fe0', shorts: '#14204a', socks: '#2f6fe0', shoe: '#f4f4f4' },
@@ -518,7 +518,7 @@ export class Match {
       if (Math.abs(gx) < GOAL.hw + 2.5) {
         const tx = clamp(gx, -GOAL.hw - 1.5, GOAL.hw + 1.5), ty = clamp(0.2 + (g.len - 0.12) * 5.5, 0.15, 3.3), speed = 23 + 15 * g.pw, curl = -g.side * CURL;
         // rotationen: rakt och hårt = flytande skott utan rotation; annars hårt = överskruv (dyker), mjukt = underskruv
-        const knuckle = Math.abs(g.side) < 0.12 && g.pw > 0.78, top = knuckle ? 0 : clamp((g.pw - 0.45) * 1.5, -0.5, 0.8) - (g.len > 0.5 ? 0.3 : 0);
+        const sy = g.sy || 0, knuckle = Math.abs(g.side) < 0.12 && Math.abs(sy) < 0.15 && g.pw > 0.78, top = knuckle ? 0 : clamp((g.pw - 0.45) * 1.5 - (g.len > 0.5 ? 0.3 : 0) + sy * 0.7, -0.7, 0.9);   // sy: träffpunkten på bollen i skruvrutan (upp = överskruv)
         const spin = knuckle ? 'knuckle' : Math.abs(g.side) > 0.35 ? 'curl' : top > 0.3 ? 'dip' : top < -0.2 ? 'float' : null;
         return { kind: 'shot', ahead, from: ahead ? f : undefined, tx, ty, speed, curl, top, knuckle, spin, target: { x: tx, z: gz }, v: shot(f, tx, ty, gz, speed, curl, top) };
       }
