@@ -17,8 +17,9 @@ Allt sparas i `localStorage` på enheten:
     - `tour` (0.5.4): turneringen `{r: omgången du är på 0–3, best: bästa omgång du nått 0–4, cups: vunna turneringar}`
   - `fotboll` (Ytterfot, 0.7.0):
     - `opt`: senaste val för ny match: `lvl` (0–2), `len` (0–2 = 3, 5 eller 8 minuter), `vib` (vibration, bool)
-    - `stats`: per nivå `"0"`–`"2"`: `[vinster, oavgjorda, förluster]`
-    - `tips`: antal startade matcher (0–99). En pågående match sparas inte.
+    - `stats`: per nivå `"0"`–`"2"`: `[vinster, oavgjorda, förluster]` (matcherna 11 mot 11 i 0.7; sparas kvar)
+    - `fk` (frisparkar, 0.8.0): per nivå `"0"`–`"2"`: `[spelade serier, rekord i poäng (0–99)]`
+    - `tips`: antal startade serier (0–99). En pågående serie sparas inte. `opt.len` används inte längre men sparas kvar.
 - `gi.pwd` – koden till backup-filerna (skapas av appen, eller egen).
 - `gi.lang` – valt språk. `gi.install` – installationsradens läge (`install.js`).
 - `sessionStorage` `gi.bootfix` – bara startskyddets flagga.

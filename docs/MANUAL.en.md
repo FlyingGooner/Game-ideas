@@ -29,20 +29,16 @@
 - Tournament: choose Mode → Tournament. Four opponents in a row, each with their own style: ELSA (baseliner, hard court), BO (defender who gets everything back, clay), KIM (net rusher who comes in and volleys, grass) and MALTE (power hitter with a big serve, hard court). Win and you go through; lose and the tournament starts over.
 - The score is saved after every point; the match continues where you were when you open the game again.
 
-## Ytterfot (football)
-- Football 11 v 11. You play in red and attack up the screen. Choose the opponent (Easy, Medium or Hard) and match length (3, 5 or 8 minutes, two halves).
-- The player on the ball dribbles by himself (yellow ring). You decide when and where the ball goes with a swipe, like the shots in Matchboll:
-  - Swipe towards a teammate: pass. A short swipe goes along the ground, a long swipe in the air. Faster = harder. Bend the swipe to curl a ball in the air.
-  - Swipe towards the goal: shot. The aim goes up to the goal: dots show the path and the ring in the goal roughly where the ball ends up (red = off target). A longer swipe goes higher, faster is harder but less accurate.
-  - Swipe before you have the ball (a pass on its way, a loose ball, a rebound or a CPU pass you cut out): whichever of your players reaches the ball first plays it first time (FIRST-TIME PASS, FIRST-TIME SHOT), so the opponents get less time. Slightly less accurate.
-- Dribble yourself: hold your finger still for a moment and a joystick appears. Drag the way the player should run (a longer drag = faster) and flick before you let go to pass or shoot. When defending you steer your player the same way.
-- Tap a teammate: a quick pass to him. While you swipe, time slows down a little so you have time to aim. Red arrows at the edge show teammates off screen.
-- Defending: when the CPU has the ball your team moves by itself and one player presses. Swipe and he slide tackles. Swipe while the CPU passes and he sprints in to cut it out. Tap near another player to switch to him.
-- When you have the ball a forward sometimes runs in behind the back line (green dashed arrow): pass to where he is going.
-- A referee in black follows play.
+## Ytterfot (free kicks)
+- A series of ten free kicks from different spots around the penalty area, 18–31 metres from goal. You play in red. Choose the opponent (Easy, Medium or Hard).
+- The computer lines up a wall (2–6 players, more the closer you are) covering the near post, a keeper and defenders marking your teammates. One teammate stands beside you for a short pass and two wait in the penalty area.
+- Shoot: swipe towards the goal. The aim goes up to the goal: dots show the path and the ring roughly where the ball ends up (red = off target). A longer swipe goes higher, faster is harder but less accurate. Bend the swipe to curl the ball round the wall or away from the keeper.
+- The wall jumps when you shoot. A hard shot straight at it gets stuck; lift the ball over with a softer, longer swipe or curl it round.
+- Pass: swipe towards a teammate (a short swipe along the ground, a long one in the air) or tap him. After the pass play is live for ten seconds: your players run into the box and the defenders go for the ball. Shoot, pass again or dribble with the joystick (hold your finger still for a moment and drag; flick to pass or shoot). Swipe before the ball arrives and the receiver plays it first time.
+- The attempt ends with a goal, a save, the ball going out, the defenders winning the ball or the time running out.
+- Points: a goal straight from the free kick 3, a goal after a pass 2, the top corner 1 extra. The record is kept per level.
 - After every goal there is a slow-motion replay; tap to skip it.
-- Goals are shown in slow motion, and the camera follows the scorer as he celebrates.
-- Throw-ins, corners and goal kicks are taken automatically. With a keyboard: space passes or tackles, S shoots.
+- With a keyboard: space passes, S shoots.
 
 ## Settings
 - Sound and Intro at start.

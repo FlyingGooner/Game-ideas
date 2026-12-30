@@ -29,20 +29,16 @@
 - Turnering: välj Läge → Turnering. Fyra motståndare i rad med egen spelstil: ELSA (grundlinjespelare, hårdbana), BO (försvarare som når allt, grus), KIM (nätspelare som går fram och volleyar, gräs) och MALTE (kraftspelare med hård serve, hårdbana). Vinner du går du vidare, förlorar du börjar turneringen om.
 - Ställningen sparas efter varje poäng; matchen fortsätter där du var när du öppnar spelet igen.
 
-## Ytterfot (fotboll)
-- Fotboll 11 mot 11. Du spelar i rött och anfaller uppåt. Välj motståndare (Lätt, Medel eller Svår) och matchlängd (3, 5 eller 8 minuter, två halvlekar).
-- Den som har bollen dribblar själv (gul ring). Du bestämmer när och vart bollen ska med ett svep, som slagen i Matchboll:
-  - Svep mot en lagkamrat: passning. Kort svep längs marken, långt svep en luftboll. Snabbare svep = hårdare. Böj svepet så skruvar luftbollen.
-  - Svep mot målet: skott. Siktet går upp mot målet: prickarna visar banan och ringen i målet ungefär var bollen tar (röd = utanför). Längre svep går högre, snabbare hårdare men mindre exakt.
-  - Svep innan du har bollen (passning på väg, lös boll, retur eller datorns passning som du bryter): den av dina spelare som når bollen först spelar den direkt (DIREKTPASS, DIREKTSKOTT), så motståndarna hinner mindre. Lite mindre exakt.
-- Dribbla själv: håll fingret stilla en kort stund så kommer en styrspak. Dra åt det håll spelaren ska springa (längre drag = snabbare) och snärta till innan du släpper för att passa eller skjuta. I försvar styr du din spelare likadant.
-- Tryck på en lagkamrat: en snabb passning till honom. Medan du sveper går tiden lite långsammare så att du hinner sikta. Röda pilar i kanten visar lagkamrater utanför bild.
-- Försvar: när datorn har bollen rör sig ditt lag själv och en spelare pressar. Svep så glidtacklar han. Svep medan datorn passar så spurtar han in och försöker bryta. Tryck nära en annan spelare för att byta till honom.
-- När du har bollen gör en anfallare ibland en löpning bakom backlinjen (grön streckad pil): passa dit han är på väg.
-- En domare i svart följer spelet.
+## Ytterfot (frisparkar)
+- En serie med tio frisparkar från olika platser runt straffområdet, 18–31 meter från mål. Du spelar i rött. Välj motståndare (Lätt, Medel eller Svår).
+- Datorn ställer upp en mur (2–6 spelare, fler ju närmare du är) som täcker den närmaste stolpen, en målvakt och försvarare som markerar dina lagkamrater. En lagkamrat står bredvid för en kort passning och två väntar i straffområdet.
+- Skjut: svep mot målet. Siktet går upp mot målet: prickarna visar banan och ringen ungefär var bollen tar (röd = utanför). Längre svep går högre, snabbare hårdare men mindre exakt. Böj svepet så skruvar bollen runt muren eller bort från målvakten.
+- Muren hoppar när du skjuter. Ett hårt skott rakt på den fastnar; lyft bollen över med ett mjukare, längre svep eller skruva runt.
+- Passa: svep mot en lagkamrat (kort svep längs marken, långt en luftboll) eller tryck på honom. Efter passningen är det fritt spel i tio sekunder: dina spelare löper in i straffområdet och försvararna går på bollen. Skjut, passa vidare eller dribbla med styrspaken (håll fingret stilla en kort stund och dra; snärta till för att passa eller skjuta). Svep innan bollen kommer så spelar mottagaren den direkt.
+- Försöket är slut vid mål, räddning, när bollen går ut, när försvararna tar bollen eller när tiden är ute.
+- Poäng: mål direkt på frisparken 3, mål efter passning 2, i krysset 1 extra. Rekordet sparas per nivå.
 - Efter varje mål kommer en repris i slow motion; tryck för att hoppa över den.
-- Mål visas i slow motion, och kameran följer målskytten när han firar.
-- Inkast, hörnor och inspark sker av sig själva. Med tangentbord: mellanslag passar eller tacklar, S skjuter.
+- Med tangentbord: mellanslag passar, S skjuter.
 
 ## Inställningar
 - Ljud och Intro vid start.

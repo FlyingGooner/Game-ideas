@@ -151,3 +151,28 @@ I18N.add({
   [/^Skott (\d+)–(\d+) · Passningar som gick fram: (\d+) %$/, 'Shots $1–$2 · Passes completed: $3 %'],
   [/^SKOTT (\d+) km\/h$/, 'SHOT $1 km/h'], [/^DIREKTSKOTT (\d+) km\/h$/, 'FIRST-TIME SHOT $1 km/h'],
 ]);
+// Ytterfot som frisparksspel, 0.8.0
+I18N.add({
+  'Frisparkar': 'Free kicks', 'Frisparkar mot mur och försvar: skruva runt muren, lyft över den eller passa och spela vidare.': 'Free kicks against a wall and defenders: curl it round the wall, lift it over or pass and play on.',
+  'Starta': 'Start', 'Ny serie': 'New series', 'Avsluta serien': 'End the series', 'Avsluta serien?': 'End the series?', 'Serien räknas inte.': 'The series does not count.',
+  'Nytt rekord!': 'New record!', 'Serien är slut': 'Series over', 'En gång till': 'Again', 'POÄNG': 'POINTS', 'SLUT': 'FULL TIME',
+  'RÄDDAD': 'SAVED', 'RENSAD': 'CLEARED', 'UTANFÖR': 'WIDE', 'TIDEN ÄR UTE': 'TIME IS UP', 'I MUREN': 'INTO THE WALL', 'BLOCKERAD': 'BLOCKED',
+  'Svep mot målet – böj svepet för skruv runt muren': 'Swipe at the goal – bend the swipe to curl it round the wall', 'Längre svep går högre – över muren': 'A longer swipe goes higher – over the wall',
+  'Eller svep mot en lagkamrat för att passa': 'Or swipe towards a teammate to pass',
+  'Muren': 'The wall', 'Poäng': 'Points',
+  'Muren hoppar när du skjuter. Ett hårt skott rakt på den fastnar; lyft bollen över med ett mjukare, längre svep eller skruva runt.': 'The wall jumps when you shoot. A hard shot straight at it gets stuck; lift the ball over with a softer, longer swipe or curl it round.',
+  'Böj svepet så svänger bollen – runt muren eller bort från målvakten.': 'Bend the swipe and the ball curls – round the wall or away from the keeper.',
+  'Mål direkt på frisparken ger 3 poäng, mål efter passning 2 och i krysset 1 extra. Rekordet sparas per nivå.': 'A goal straight from the free kick gives 3 points, a goal after a pass 2 and the top corner 1 extra. The record is kept per level.',
+  'Efter passningen: håll fingret stilla en kort stund så kommer en styrspak. Dra åt det håll du vill springa, längre drag = snabbare. Snärta till innan du släpper för att passa eller skjuta.': 'After the pass: hold your finger still for a moment and a joystick appears. Drag the way you want to run, a longer drag = faster. Flick before you let go to pass or shoot.',
+  'Tryck på en lagkamrat för en snabb passning längs marken.': 'Tap a teammate for a quick pass along the ground.',
+  'Svep medan passningen är på väg eller bollen är lös, så skjuter eller passar din spelare direkt när han når den. Försvararna hinner mindre.': 'Swipe while the pass is on its way or the ball is loose, and your player shoots or passes first time when he reaches it. The defenders get less time.',
+  'Med tangentbord: mellanslag passar, S skjuter.': 'With a keyboard: space passes, S shoots.',
+}, [
+  [/^(\d+) frisparkar runt straffområdet\. Mål direkt ger 3 poäng, mål efter passning 2, i krysset 1 extra\.$/, '$1 free kicks around the penalty area. A direct goal gives 3 points, a goal after a pass 2, the top corner 1 extra.'],
+  [/^Rekord (\d+) poäng · (\d+) serier$/, 'Record $1 points · $2 series'], [/^Rekord (\d+) poäng$/, 'Record $1 points'], [/^(\d+) poäng$/, '$1 points'],
+  [/^Frispark (\d+) av (\d+) · (Lätt|Medel|Svår)$/, (g) => 'Free kick ' + g[1] + ' of ' + g[2] + ' · ' + ({ 'Lätt': 'Easy', 'Medel': 'Medium', 'Svår': 'Hard' })[g[3]]],
+  [/^Mål (\d+) av (\d+) · Direkt (\d+) · I krysset (\d+)$/, 'Goals $1 of $2 · Direct $3 · Top corner $4'],
+  [/^FRISPARK (\d+) AV (\d+)$/, 'FREE KICK $1 OF $2'], [/^(\d+) M$/, '$1 M'],
+  [/^\+(\d) KRYSSET!$/, '+$1 TOP CORNER!'], [/^\+(\d) DIREKT!$/, '+$1 DIRECT!'],
+  [/^Du spelar i rött och tar (\d+) frisparkar från olika platser\. Datorn ställer upp en mur och markerar dina lagkamrater\. Skjut direkt eller passa – efter passningen är det fritt spel tills det blir mål, räddning, att bollen går ut eller att försvararna tar den\.$/, 'You play in red and take $1 free kicks from different spots. The computer lines up a wall and marks your teammates. Shoot directly or pass – after the pass play is live until a goal, a save, the ball going out or the defenders winning it.'],
+]);

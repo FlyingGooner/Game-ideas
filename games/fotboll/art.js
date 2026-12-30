@@ -14,6 +14,7 @@ const TEAM_COL = ['#ff5a6e', '#6fa0ff'];
 // Följer bollen mjukt; tittar längs planen mot motståndarnas mål (−z). Brännvidden väljs efter bredden.
 let VIG = null;
 export function camera(W, w, h, o = {}) {
+  if (W.fk) return fkCamera(W, w, h, o);
   const b = W.ball, cs = W._cam || (W._cam = { x: b.x, z: b.z, t: W.t });
   const dt = clamp(W.t - cs.t, 0, 0.1); cs.t = W.t;
   const sc = W.state === 'goal' && W.t - W.stT > 0.7 && W.scorer, lead = W.state === 'play' ? 0.38 : 0, fz = sc ? sc.z : b.z + clamp(b.vz * lead, -7, 7), fx = sc ? sc.x : b.x + clamp(b.vx * lead, -5, 5);   // kameran ligger lite före bollen   // först nätet, sedan målskytten   // vid mål: kameran följer målskytten
@@ -24,6 +25,26 @@ export function camera(W, w, h, o = {}) {
   const eye = [look[0], hi, look[2] + back];
   const th = Math.atan2(hi, back);
   const c = { eye, yaw: Math.PI, th, F: Math.min(w * 1.25, h * 0.68), cx: w / 2, cy: h * (o.preview ? 0.5 : 0.46), w, h };
+  return frameOf(c);
+}
+// Frisparkarna: bakom bollen med blicken mot målet, lågt när frisparken ska tas, högre när spelet är igång.
+function fkCamera(W, w, h, o) {
+  const b = W.ball, set = W.state === 'kickoff', cs = W._cam || (W._cam = { x: b.x, z: b.z, t: W.t, hi: 5, back: 15, ah: 8, yaw: Math.PI });
+  const dt = clamp(W.t - cs.t, 0, 0.1); cs.t = W.t;
+  const snap = cs.try !== W.tryN; cs.try = W.tryN;
+  const sc = W.state === 'goal' && W.t - W.stT > 0.7 && W.scorer;
+  const fx = sc ? sc.x : b.x + (W.state === 'play' ? clamp(b.vx * 0.3, -5, 5) : 0), fz = sc ? sc.z : b.z + (W.state === 'play' ? clamp(b.vz * 0.3, -6, 6) : 0);
+  const k = snap || !dt ? 1 : 1 - Math.exp(-dt * (set ? 4 : 2.6));
+  cs.x += (clamp(fx, -PITCH.hw + 6, PITCH.hw - 6) - cs.x) * k; cs.z += (clamp(fz, -PITCH.hl + 6, PITCH.hl) - cs.z) * k;
+  const gx = -cs.x, gz = -PITCH.hl - cs.z, dist = Math.hypot(gx, gz);
+  let yaw = Math.atan2(gx, gz); yaw = Math.PI + clamp(((yaw - Math.PI + 3 * Math.PI) % (2 * Math.PI)) - Math.PI, -0.55, 0.55) * clamp((dist - 4) / 10, 0, 1);
+  let dy = yaw - cs.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; cs.yaw += dy * (snap ? 1 : k * 0.8);
+  const gzm = W.state === 'goal' ? Math.min(1, (W.t - W.stT) / 0.6) * Math.min(1, Math.max(0, 3 - (W.t - W.stT)) / 0.8) : 0;
+  const T = set ? { hi: 4.4, back: 8, ah: 11 } : { hi: 8.5 - gzm * 2.5, back: 11.5 - gzm * 3, ah: 6 };
+  for (const q of ['hi', 'back', 'ah']) cs[q] += (T[q] - cs[q]) * (snap ? 1 : k * 0.7);
+  const fv = [Math.sin(cs.yaw), Math.cos(cs.yaw)], look = [cs.x + fv[0] * cs.ah, 0, cs.z + fv[1] * cs.ah];
+  const eye = [look[0] - fv[0] * (cs.back + cs.ah), cs.hi, look[2] - fv[1] * (cs.back + cs.ah)];
+  const c = { eye, yaw: cs.yaw, th: Math.atan2(cs.hi, cs.back + cs.ah), F: Math.min(w * 1.25, h * 0.68), cx: w / 2, cy: h * (o.preview ? 0.5 : 0.5), w, h };
   return frameOf(c);
 }
 function frameOf(c) {
@@ -113,7 +134,7 @@ export function draw(ctx, w, h, W, fx, o = {}) {
   ctx.restore();
   if (fx.flash && W.t - fx.flash < 0.25) { ctx.fillStyle = 'rgba(255,255,240,' + (0.3 * (1 - (W.t - fx.flash) / 0.25)).toFixed(3) + ')'; ctx.fillRect(0, 0, w, h); }
   texts(ctx, w, h, W, o);
-  if (!o.preview) { hud(ctx, w, h, W, o); mini(ctx, w, h, W, o); swipeOverlay(ctx, w, h, o); }
+  if (!o.preview) { hud(ctx, w, h, W, o); if (!W.fk) mini(ctx, w, h, W, o); swipeOverlay(ctx, w, h, o); }
   return c;
 }
 function ring(ctx, c, x, z, r, col, lw = 2, fill = null) {
@@ -237,12 +258,21 @@ function hud(ctx, w, h, W, o) {
   rrect(ctx, x0, y0, bw, bh, 9); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = 'rgba(124,242,154,0.6)'; ctx.lineWidth = 1; ctx.stroke();
   ctx.textBaseline = 'middle'; const cy = y0 + bh * 0.42;
   ctx.font = '800 ' + Math.round(fs * 0.82) + 'px ' + FONT;
+  if (W.fk) {   // frisparkarna: poäng i mitten, vilken frispark till höger, avståndet under
+    ctx.textAlign = 'left'; ctx.fillStyle = TEAM_COL[0]; ctx.fillText(tr('POÄNG'), x0 + 12, cy, bw * 0.28);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#a9b3d8'; ctx.fillText((W.tryN + 1) + ' / ' + W.tries, x0 + bw - 12, cy, bw * 0.3);
+    ctx.textAlign = 'center'; ctx.font = 'italic 900 ' + Math.round(fs * 1.4) + 'px ' + FONT; ctx.fillStyle = '#ffffff';
+    ctx.fillText(String(W.points), w / 2, cy);
+    ctx.font = '700 ' + Math.round(fs * 0.72) + 'px ' + FONT; ctx.fillStyle = '#a9b3d8';
+    ctx.fillText(W.fkDist + ' m', w / 2, y0 + bh * 0.84);
+  } else {
   ctx.textAlign = 'left'; ctx.fillStyle = TEAM_COL[0]; ctx.fillText(tr('DU'), x0 + 12, cy, bw * 0.25);
   ctx.textAlign = 'right'; ctx.fillStyle = TEAM_COL[1]; ctx.fillText(tr('DATORN'), x0 + bw - 12, cy, bw * 0.3);
   ctx.textAlign = 'center'; ctx.font = 'italic 900 ' + Math.round(fs * 1.4) + 'px ' + FONT; ctx.fillStyle = '#ffffff';
   ctx.fillText(W.score[0] + ' – ' + W.score[1], w / 2, cy);
   ctx.font = '700 ' + Math.round(fs * 0.72) + 'px ' + FONT; ctx.fillStyle = '#a9b3d8';
   ctx.fillText(W.minute + "'", w / 2, y0 + bh * 0.84);
+  }
   if (o.tip) {
     ctx.font = '700 ' + fs + 'px ' + FONT; ctx.textAlign = 'center';
     const tw = Math.min(w - 24, ctx.measureText(tr(o.tip)).width + 26), th = fs * 2.1, ty = h - (o.bottom || 0) - th - 10;

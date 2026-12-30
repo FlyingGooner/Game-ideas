@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newBall, step, groundPass, loft, shot, crossing, predict, R } from '../../games/fotboll/physics.js';
 import { Match } from '../../games/fotboll/engine.js';
+import { FreeKick, TRIES } from '../../games/fotboll/frispark.js';
 
 const run = (b, until) => { for (let i = 0; i < 2000 && !until(b); i++) step(b); return b; };
 
@@ -74,4 +75,47 @@ test('håll och dra: din spelare dribblar dit du styr', () => {
   const o = W.owner, x0 = o.x;
   for (let i = 0; i < 60 && W.owner === o; i++) { W.userSteer(1, 0, 1); W.update(1 / 60); }
   assert.ok(o.x - x0 > 2, `x ${x0.toFixed(1)} → ${o.x.toFixed(1)}`);
+});
+
+// Frisparkarna (0.8.0)
+const play = (W, max = 900) => { let out = null; for (let i = 0; i < max && !out; i++) { W.update(1 / 60); for (const e of W.events) { if (e.k === 'goal') out = 'goal'; if (e.k === 'tryEnd') out = e.why; } W.events.length = 0; } return out; };
+test('frisparken: utanför straffområdet, muren på 9,15 m, skytten har bollen', () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const W = new FreeKick({ seed, lvl: seed % 3 }), b = W.ball;
+    assert.ok(b.z > -52.5 + 16.5 || Math.abs(b.x) > 20.16, `boll ${b.x.toFixed(1)}, ${b.z.toFixed(1)}`);
+    const wall = W.players.filter((p) => p.role === 'wall');
+    assert.ok(wall.length >= 2 && wall.length <= 6);
+    for (const p of wall) assert.ok(Math.abs(Math.hypot(p.x - b.x, p.z - b.z) - 9.15) < 1.7);
+    assert.equal(W.owner.t, 0); assert.equal(W.state, 'kickoff'); assert.ok(W.keeper(1) && !W.keeper(0));
+  }
+});
+test('frisparken: serien slutar efter tio försök', () => {
+  const W = new FreeKick({ auto: true, seed: 5, lvl: 1 });
+  for (let i = 0; i < 60 * 300 && !W.over; i++) { W.update(1 / 60); W.events.length = 0; }
+  assert.ok(W.over); assert.equal(W.tryN, TRIES - 1); assert.ok(W.points >= 0 && W.points <= TRIES * 4);
+});
+test('frisparken: ett mjukt skruvat skott över muren går in ibland, ett hårt rakt i muren nästan aldrig', () => {
+  let good = 0, bad = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    for (const k of ['good', 'bad']) {
+      const W = new FreeKick({ seed, lvl: 1 }); W.update(0.3);
+      const b = W.ball, sg = Math.sign(b.x || 1), wall = W.players.filter((p) => p.role === 'wall'), w = wall[wall.length >> 1];
+      const tx = k === 'good' ? sg * 3 : w.x, tz = k === 'good' ? -52.5 : w.z, dx = tx - b.x, dz = tz - b.z, l = Math.hypot(dx, dz);
+      W.userAct(k === 'good' ? { dir: [dx / l, dz / l], len: 0.48, pw: 0.3, side: 0.8 * sg } : { dir: [dx / l, dz / l], len: 0.3, pw: 1, side: 0 });
+      if (play(W) === 'goal') { if (k === 'good') good++; else bad++; }
+    }
+  }
+  assert.ok(good >= 6, `bra skott ${good}/30`); assert.ok(bad <= 3, `skott i muren ${bad}/30`);
+});
+test('frisparken: passning ger fritt spel, mål efter passning ger 2 poäng', () => {
+  const W = new FreeKick({ seed: 3, lvl: 0 }); W.update(0.3);
+  const m = W.team(0)[1], b = W.ball, dx = m.x - b.x, dz = m.z - b.z, l = Math.hypot(dx, dz);
+  assert.equal(W.userAct({ dir: [dx / l, dz / l], len: 0.05, pw: 0.3, side: 0 }), 'pass');
+  assert.equal(W.state, 'play');
+  for (let i = 0; i < 120 && W.owner !== m; i++) W.update(1 / 60);
+  assert.equal(W.owner, m);
+  W.kicks = 2; W.goal(0, 0, 1);
+  assert.equal(W.points, 2); assert.equal(W.state, 'goal');
+  for (let i = 0; i < 60 * 3.2; i++) W.update(1 / 60);
+  assert.equal(W.state, 'kickoff'); assert.equal(W.tryN, 1);
 });

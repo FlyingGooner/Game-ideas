@@ -46,11 +46,13 @@ function tennisStats(o) {
   for (let i = 0; i < 3; i++) { const r = o[i]; if (Array.isArray(r)) out[i] = [int(r[0], 0, 1e6, 0), int(r[1], 0, 1e6, 0)]; }
   return out;
 }
-// Ytterfot (fotboll, 0.7.0): val (nivå, matchlängd, vibration), vinster/oavgjorda/förluster per nivå, tips.
+// Ytterfot (fotboll, 0.7.0; frisparkar 0.8.0): val (nivå, matchlängd, vibration), matcherna från 0.7 (vinster/oavgjorda/
+// förluster per nivå), frisparksserierna per nivå ([spelade serier, rekord i poäng]), tips.
 function fotboll(o) {
-  const f = isObj(o) ? o : {}, op = isObj(f.opt) ? f.opt : {}, st = isObj(f.stats) ? f.stats : {}, stats = {};
+  const f = isObj(o) ? o : {}, op = isObj(f.opt) ? f.opt : {}, st = isObj(f.stats) ? f.stats : {}, stats = {}, k = isObj(f.fk) ? f.fk : {}, fk = {};
   for (let i = 0; i < 3; i++) { const r = st[i]; if (Array.isArray(r)) stats[i] = [int(r[0], 0, 1e6, 0), int(r[1], 0, 1e6, 0), int(r[2], 0, 1e6, 0)]; }
-  return { opt: { lvl: int(op.lvl, 0, 2, 1), len: int(op.len, 0, 2, 1), vib: op.vib !== false }, stats, tips: int(f.tips, 0, 99, 0) };
+  for (let i = 0; i < 3; i++) { const r = k[i]; if (Array.isArray(r)) fk[i] = [int(r[0], 0, 1e6, 0), int(r[1], 0, 99, 0)]; }
+  return { opt: { lvl: int(op.lvl, 0, 2, 1), len: int(op.len, 0, 2, 1), vib: op.vib !== false }, stats, fk, tips: int(f.tips, 0, 99, 0) };
 }
 export const defaults = () => ({ settings: { sound: true, intro: true, backup: { last: null, asked: null, remind: 'month' } }, sel: 0, cur: null,
   chess: { game: null, opt: chessOpt({}), stats: {} },
@@ -74,7 +76,8 @@ export function validate(o) {
 // Spelade partier och matcher mot datorn (för backup-påminnelsen och importrutan).
 export const plays = (d) => Object.values(d.chess.stats).reduce((n, r) => n + r[0] + r[1] + r[2], 0)
   + Object.values(d.tennis.stats).reduce((n, r) => n + r[0] + r[1], 0)
-  + Object.values(d.fotboll.stats).reduce((n, r) => n + r[0] + r[1] + r[2], 0);
+  + Object.values(d.fotboll.stats).reduce((n, r) => n + r[0] + r[1] + r[2], 0)
+  + Object.values(d.fotboll.fk).reduce((n, r) => n + r[0], 0);
 
 // Nycklar som 0.2–0.3.35 lämnade kvar: tas bort vid start (0.3.36, appen började om utan spel). gi.pwd = koden till backup-filerna (0.4.0).
 export const KEEP = ['gi.data', 'gi.lang', 'gi.install', 'gi.pwd'];

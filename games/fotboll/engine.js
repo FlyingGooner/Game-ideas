@@ -40,6 +40,7 @@ const L2 = PITCH.hl * 2;
 export const dirOf = (s) => (s === 0 ? -1 : 1);            // anfallsriktning i z
 export const ownGoalZ = (s) => -dirOf(s) * PITCH.hl;        // egna målets mållinje
 const RUN = 7.2, JOG = 5, DRIB = 6.3, MYDRIB = 4.2;
+export const SPEED = { RUN, JOG, DRIB, MYDRIB };
 
 export class Match {
   constructor(o = {}) {
@@ -50,11 +51,12 @@ export class Match {
     this.ball = newBall(); this.owner = null; this.last = 0; this.pass = null; this.path = []; this.acc = 0; this.cheer = -9;
     this.stats = { shots: [0, 0], passes: [0, 0], done: [0, 0] };
     this.players = [];
-    for (const s of [0, 1]) FORM.forEach(([role, x, d], i) => this.players.push({
-      t: s, i, role, bx: x, bd: d, x: 0, z: 0, vx: 0, vz: 0, yaw: s === 0 ? Math.PI : 0, ph: this.r() * 6, act: null, cool: 0, tk: 0, dec: 0, num: NUMS[i],
-      kit: role === 'gk' ? GK_KITS[s] : KITS[s], skin: SKINS[(i * 3 + s * 5) % SKINS.length], hair: HAIRS[(i * 2 + s) % HAIRS.length],
-    }));
+    for (const s of [0, 1]) FORM.forEach(([role, x, d], i) => this.players.push(this.mkP(s, i, role, x, d)));
     this.kickoff(0);
+  }
+  mkP(s, i, role, x = 0, d = 0) {
+    return { t: s, i, role, bx: x, bd: d, x: 0, z: 0, vx: 0, vz: 0, yaw: s === 0 ? Math.PI : 0, ph: this.r() * 6, act: null, cool: 0, tk: 0, dec: 0, num: NUMS[i],
+      kit: role === 'gk' ? GK_KITS[s] : KITS[s], skin: SKINS[(i * 3 + s * 5) % SKINS.length], hair: HAIRS[(i * 2 + s) % HAIRS.length] };
   }
   team(s) { return this.players.filter((p) => p.t === s); }
   keeper(s) { return this.players[s * 11]; }
@@ -450,7 +452,7 @@ export class Match {
   }
   saveCheck() {
     for (const s of [0, 1]) {
-      const k = this.keeper(s), a = k.act; if (!a || a.k !== 'dive' || a.done || !a.save) continue;
+      const k = this.keeper(s), a = k && k.act; if (!a || a.k !== 'dive' || a.done || !a.save) continue;
       const b = this.ball;
       if (Math.abs(b.z - k.z) < 0.5 && this.t >= a.t1 - 0.06) {
         a.done = true;
@@ -475,7 +477,7 @@ export class Match {
     else if (!p && this.state === 'play' && !this.auto) {   // lös boll, retur eller datorns passning: den av dina som hinner först spelar den direkt
       const c = this.chaser(0); if (c && c.p.role !== 'gk') { p = c.p; f = { x: c.x, y: R, z: c.z }; }
     }
-    if (!p || p.t !== 0 || this.auto || !(this.state === 'play' || this.state === 'restart')) return null;
+    if (!p || p.t !== 0 || this.auto || !(this.state === 'play' || this.state === 'restart' || (this.fk && this.state === 'kickoff' && this.owner))) return null;
     f = f || this.foot(p); const ahead = !this.owner;
     const dx = g.dir[0], dz = g.dir[1], gz = -PITCH.hl, dGoal = Math.hypot(f.x, f.z - gz);
     if (dz < -0.2 && dGoal < 38 && p.role !== 'gk') {
@@ -536,7 +538,7 @@ export class Match {
   pickP() { const k = this.pick; return k && k.until > this.t && this.owner && this.owner.t === 1 && !(k.p.act && k.p.act.k === 'down') ? k.p : null; }
   // Tryck på planen: på en lagkamrat = passning dit (eller direktpass om bollen är på väg), i försvar = byt till spelaren närmast trycket.
   userTap(x, z) {
-    if (this.auto || this.state !== 'play') return null;
+    if (this.auto || !(this.state === 'play' || (this.fk && this.state === 'kickoff'))) return null;
     const from = this.owner && this.owner.t === 0 ? this.owner : !this.owner && this.pass && this.pass.from.t === 0 ? this.pass.to : null;
     const near = (list, max) => list.map((p) => ({ p, d: Math.hypot(p.x - x, p.z - z) })).filter((q) => q.d < max).sort((a, b) => a.d - b.d)[0];
     if (from) {
@@ -607,6 +609,9 @@ export class Match {
       } else if (p.role === 'gk' && run < 0.4) {
         P.lean = 0.25; P.legs = [{ a: 0.35, b: 0.7, o: 0.18 }, { a: 0.35, b: 0.7, o: 0.18 }]; P.arms = [{ s: 0.9, p: 0.55, e: 0.7 }, { s: 0.9, p: 0.55, e: 0.7 }];
       }
+      if (p.role === 'wall' && this.state === 'kickoff') { P.lean = 0.12; P.arms = [{ s: 0.1, p: 0.75, e: 1.9 }, { s: 0.1, p: 0.75, e: 1.9 }]; }   // muren skyddar sig
+      const jk = p.jumpT != null ? (t - p.jumpT) / 0.6 : -1;
+      if (jk >= 0 && jk < 1) { P.y = Math.sin(Math.PI * jk) * 0.5; P.legs = [{ a: 0.25, b: 0.9 * (1 - Math.sin(Math.PI * jk)) + 0.2 }, { a: 0.25, b: 0.9 * (1 - Math.sin(Math.PI * jk)) + 0.2 }]; P.arms = [{ s: 0.15, p: 0.5, e: 1.6 }, { s: 0.15, p: 0.5, e: 1.6 }]; }
       if (this.state === 'goal' && t - this.stT < 3.2) {
         if (p.t === this.scored) { const j = Math.max(0, Math.sin((t - this.stT) * 7 + p.i)) * 0.25; P.y = j; P.arms = [{ p: 2.9, s: 0.4, e: 0.1 }, { p: 2.9, s: 0.4, e: 0.1 }]; P.legs = [{ a: 0.2, b: j > 0.05 ? 0.8 : 0.3 }, { a: 0, b: 0.3 }]; }
         else if (p.role !== 'gk') { P.lean = 0.35; P.arms = [{ p: 0.6, s: 0.25, e: 1.2 }, { p: 0.6, s: 0.25, e: 1.2 }]; }

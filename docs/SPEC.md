@@ -65,6 +65,12 @@ Användaren 2026-12-30: "Gör ett fotbolls spel baserat på tennis spelet istäl
 - 0.7.5: tydligare nät, olika frisyrer och skofärger, texter som inte hamnar över skyltarna.
 - 0.7.6 (spelkänsla): håll och dra = styrspak för dribblingen och försvararen (`userSteer`), snärt på slutet passar eller skjuter; träffstopp vid hårda skott och vunna tacklingar, egna ljud för passning och mottagning, vibrationsmönster, kraftmätare under slagnamnet, kameran ligger före bollen och vidgas vid snabba bollar.
 - 0.7.7: repris i slow motion efter varje mål (tryck hoppar över), datorn tacklar långsammare så att du hinner tänka (Lätt ca 7 s, Medel ca 4 s, Svår ca 2 s med bollen om du inte gör något).
+- 0.8.0 (användaren: "Jag tror att det blir bättre att göra om spelet till en free kick spel där man även kan passa och skjuta, så finns det försvarare"): Ytterfot är nu ett frisparksspel, `games/fotboll/frispark.js` (`FreeKick` bygger på `Match`; 11 mot 11 finns kvar i engine.js men visas inte).
+  - En serie med 10 frisparkar (`TRIES`), 18–31 m från mål utanför straffområdet. Ditt lag: skytten, en kort passningsmöjlighet och två i straffområdet. Datorn: målvakt, mur på 9,15 m mot den närmaste stolpen (2–6 spelare efter avstånd och nivå), markerare (1/2/3 efter nivå, den korta passningen bara på Svår) och på Medel/Svår en som täcker ytan framför målet.
+  - Muren hoppar vid skott (60/82/95 %); bollen studsar på försvarare den träffar i kroppen (`bodyBlock`), låga bollar tas eller blockeras som förut (`pickup`).
+  - Efter frisparken fritt spel i 10 s: dina spelare löper in i straffområdet, markerarna följer sina spelare, en (två på Svår) pressar. Försöket slutar vid mål, räddning (målvakten tar bollen), rensning (en försvarare tar bollen), boll ut eller tiden ute.
+  - Poäng (`POINTS`): mål direkt 3, efter passning 2, i krysset +1. Rekord per nivå i `fk` (DATA.md).
+  - Kameran står lågt bakom bollen med blicken mot målet när frisparken ska tas och följer bollen högre upp i det fria spelet (`fkCamera` i art.js). Tavlan visar poäng, frispark nr och avstånd; ingen minikarta.
 - Nivåer Lätt/Medel/Svår (fart, press, tackling, målvakt, precision). Inkast, hörnor, inspark automatiskt. 60 bilder/s som Matchboll.
 - 3D med WebGL2 (`gl3d.js` bygger på Matchbolls), 2D-reserv i `art.js`. Matchen sparas inte, bara val och resultat.
 
