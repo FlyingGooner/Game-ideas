@@ -36,14 +36,6 @@ T.test('store: Matchbolls val, resultat och ställning kontrolleras', () => {
   T.eq(validate({}).tennis.tour, { r: 0, best: 0, cups: 0 });
   T.eq(validate({ tennis: { match: { m: { g: [6, 2], over: 0 } } } }).tennis.match, null);
   T.eq(validate({ tennis: { match: 'x' } }).tennis.match, null);
-  // Skruvskott (0.6.0)
-  const fk = validate({ frispark: { opt: { mode: 'x', lvl: 7, guide: false }, best: { arcade: [100, -5, 'x'], streak: [3] }, stats: { kicks: 4, goals: 2.6 }, run: { mode: 'arcade', lvl: 2, seed: 42, n: 4, score: 300, combo: 1, goals: 2, boards: 99 }, tips: 3 } }).frispark;
-  T.eq(fk.opt, { mode: 'arcade', lvl: 2, guide: false, vib: true });
-  T.eq(fk.best, { arcade: [100, 0, 0], streak: [3, 0, 0] });
-  T.eq(fk.stats, { kicks: 4, goals: 3, runs: 0 });
-  T.eq(fk.run, { mode: 'arcade', lvl: 2, seed: 42, n: 4, score: 300, combo: 1, goals: 2, boards: 15 });
-  T.eq(validate({ frispark: { run: { n: 10 } } }).frispark.run, null);
-  T.eq(validate({}).frispark.run, null);
   T.eq(plays(d), 1000003);
 });
 T.test('store: export och import (kuvertet)', () => {

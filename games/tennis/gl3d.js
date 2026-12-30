@@ -497,6 +497,3 @@ export function gl3d() {
   } catch (e) { failed = true; R = null; }
   return R;
 }
-
-// Gemensam 3D-grund som Skruvskott (games/frispark/gl3d.js) också använder.
-export { Mesh, G, hexCol, segment, oriented, basis, ID, normalMat, mmul, upload, program, texture, canvas, geoMesh, sphereGeo, VS, FS, SVS, SFS, SKIN, CROWD, sub, add, mul, dot, cross, len, norm, mix3 };

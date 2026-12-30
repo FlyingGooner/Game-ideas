@@ -29,17 +29,6 @@
 - Turnering: välj Läge → Turnering. Fyra motståndare i rad med egen spelstil: ELSA (grundlinjespelare, hårdbana), BO (försvarare som når allt, grus), KIM (nätspelare som går fram och volleyar, gräs) och MALTE (kraftspelare med hård serve, hårdbana). Vinner du går du vidare, förlorar du börjar turneringen om.
 - Ställningen sparas efter varje poäng; matchen fortsätter där du var när du öppnar spelet igen.
 
-## Skruvskott (frisparkar)
-Frisparkar som arkad. Du står bakom bollen och sveper uppåt var som helst på skärmen. Skytten tar sats och sparkar, och bollen följer ungefär ditt svep.
-- **Riktning:** svep mot den del av målet du vill träffa.
-- **Höjd:** ett längre svep går högre, ett kort blir ett lågt skott.
-- **Kraft:** ett snabbare svep går hårdare men blir mindre exakt.
-- **Skruv:** böj svepet. Bollen går ut åt det håll svepet buktar och skruvar tillbaka – runt muren.
-- **Muren** hoppar när du skjuter, så ett lågt skott kan gå under. **Målvakten** har svårt för skruv och hårda skott i hörnen.
-- **Måltavlor:** fyra tavlor sitter i målets hörn. Träffa en så går den sönder: 200 poäng uppe i krysset, 150 nere. Alla fyra i samma omgång ger +500 och nya tavlor.
-- **Poäng:** mål 100, krysset +100, under muren +100, skruv +50, över 100 km/h +50, stolpe in +50. Mål i rad ger ×2 och ×3.
-- **Lägen:** Arkad (tio frisparkar, längre bort och med vind ju längre du kommer) eller Mål i rad (tills du missar). Tre nivåer på målvakt och mur. Rekordet sparas per läge och nivå, och en påbörjad omgång fortsätter där du var.
-
 ## Inställningar
 - Ljud och Intro vid start.
 - Språk: svenska eller engelska.

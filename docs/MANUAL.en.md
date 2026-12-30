@@ -29,17 +29,6 @@
 - Tournament: choose Mode → Tournament. Four opponents in a row, each with their own style: ELSA (baseliner, hard court), BO (defender who gets everything back, clay), KIM (net rusher who comes in and volleys, grass) and MALTE (power hitter with a big serve, hard court). Win and you go through; lose and the tournament starts over.
 - The score is saved after every point; the match continues where you were when you open the game again.
 
-## Skruvskott (free kicks)
-Arcade free kicks. You stand behind the ball and swipe up anywhere on the screen. The taker runs up and strikes, and the ball roughly follows your swipe.
-- **Direction:** swipe towards the part of the goal you want to hit.
-- **Height:** a longer swipe goes higher, a short one is a low shot.
-- **Power:** a faster swipe is harder but less accurate.
-- **Curl:** bend the swipe. The ball goes out the way the swipe bulges and curls back – round the wall.
-- **The wall** jumps when you shoot, so a low shot can go under it. **The keeper** struggles with curl and hard shots into the corners.
-- **Targets:** four targets hang in the corners of the goal. Hit one and it shatters: 200 points in the top corners, 150 low down. All four in the same round give +500 and new targets.
-- **Points:** goal 100, top corner +100, under the wall +100, curl +50, over 100 km/h +50, in off the post +50. Goals in a row give ×2 and ×3.
-- **Modes:** Arcade (ten free kicks, further out and with wind as you go) or Goals in a row (until you miss). Three levels for the keeper and the wall. The record is kept per mode and level, and a round you started continues where you left off.
-
 ## Settings
 - Sound and Intro at start.
 - Language: Swedish or English.
