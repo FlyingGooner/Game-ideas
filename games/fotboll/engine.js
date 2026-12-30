@@ -249,7 +249,7 @@ export class Match {
     if (p.role !== 'gk' && dGoal < 30 && Math.abs(p.x) < 22 && this.r() < (s === 1 ? this.L.shoot : 0.65) * (dGoal < 18 ? 1.5 : 0.6)) {
       const k = this.keeper(1 - s), side = k.x > 0 ? -1 : 1;
       const tx = side * (1.6 + this.r() * 1.9) + gauss(this.r) * 0.6 * err, ty = 0.3 + this.r() * 1.9 + gauss(this.r) * 0.3 * err;
-      this.kick(p, shot(this.foot(p), tx, ty, gz, 21 + this.r() * 8, (this.r() - 0.5) * 6), 'shot', null, { x: tx, z: gz });
+      this.kick(p, shot(this.foot(p), tx, ty, gz, 25 + this.r() * 8, (this.r() - 0.5) * 6), 'shot', null, { x: tx, z: gz });
       return;
     }
     if (p.role === 'gk' || (near < 3.5 && this.r() < 0.85) || this.r() < 0.14) {
@@ -276,7 +276,7 @@ export class Match {
   passTo(p, q, x, z, isLoft, err = 1, curl = 0) {
     const f = this.foot(p), d = Math.hypot(x - f.x, z - f.z), e = 0.035 * d * err;
     x += gauss(this.r) * e; z += gauss(this.r) * e;
-    const v = isLoft ? loft(f, { x, z }, clamp(0.6 + d / 19, 0.9, 2.5), curl, f.y) : groundPass(f, { x, z }, 6.5 + d * 0.12);
+    const v = isLoft ? loft(f, { x, z }, clamp(0.5 + d / 24, 0.7, 1.9), curl, f.y) : groundPass(f, { x, z }, 9 + d * 0.15);
     this.kick(p, v, isLoft ? 'loft' : 'pass', q, { x, z });
   }
   kick(p, v, kind, to, target) {
@@ -516,7 +516,7 @@ export class Match {
     if (dz < -0.2 && dGoal < 38 && p.role !== 'gk') {
       const s = (gz - f.z) / dz, gx = f.x + dx * s;
       if (Math.abs(gx) < GOAL.hw + 2.5) {
-        const tx = clamp(gx, -GOAL.hw - 1.5, GOAL.hw + 1.5), ty = clamp(0.2 + (g.len - 0.12) * 5.5, 0.15, 3.3), speed = 17 + 15 * g.pw, curl = -g.side * CURL;
+        const tx = clamp(gx, -GOAL.hw - 1.5, GOAL.hw + 1.5), ty = clamp(0.2 + (g.len - 0.12) * 5.5, 0.15, 3.3), speed = 23 + 15 * g.pw, curl = -g.side * CURL;
         // rotationen: rakt och hårt = flytande skott utan rotation; annars hårt = överskruv (dyker), mjukt = underskruv
         const knuckle = Math.abs(g.side) < 0.12 && g.pw > 0.78, top = knuckle ? 0 : clamp((g.pw - 0.45) * 1.5, -0.5, 0.8) - (g.len > 0.5 ? 0.3 : 0);
         const spin = knuckle ? 'knuckle' : Math.abs(g.side) > 0.35 ? 'curl' : top > 0.3 ? 'dip' : top < -0.2 ? 'float' : null;
@@ -541,7 +541,7 @@ export class Match {
       to = this.team(0).filter((q) => q !== p && q.role !== 'gk').sort((a, c) => Math.hypot(a.x - x, a.z - z) - Math.hypot(c.x - x, c.z - z))[0];
     }
     const d = Math.hypot(x - f.x, z - f.z), isLoft = loftIt || d > 34;
-    const v = isLoft ? loft(f, { x, z }, clamp(0.6 + d / 19 - g.pw * 0.25, 0.75, 2.5), -g.side * CURL * 0.7, f.y) : groundPass(f, { x, z }, 3.5 + g.pw * 6 + d * 0.06);
+    const v = isLoft ? loft(f, { x, z }, clamp(0.45 + d / 26 - g.pw * 0.2, 0.6, 1.8), -g.side * CURL * 0.7, f.y) : groundPass(f, { x, z }, 7 + g.pw * 8 + d * 0.1);
     return { kind: isLoft ? 'loft' : 'pass', to, target: { x, z }, v, space: !best, ahead, from: f };
   }
   userAct(g) {
@@ -558,7 +558,7 @@ export class Match {
       } else {
         const d = Math.hypot(pl.target.x - p.x, pl.target.z - p.z), e = 0.02 * d * (0.6 + g.pw);
         const x = pl.target.x + gauss(this.r) * e, z = pl.target.z + gauss(this.r) * e, f = this.foot(p);
-        const v = pl.kind === 'loft' ? loft(f, { x, z }, clamp(0.6 + d / 19 - g.pw * 0.25, 0.75, 2.5), -g.side * CURL * 0.7, f.y) : groundPass(f, { x, z }, 3.5 + g.pw * 6 + d * 0.06);
+        const v = pl.kind === 'loft' ? loft(f, { x, z }, clamp(0.45 + d / 26 - g.pw * 0.2, 0.6, 1.8), -g.side * CURL * 0.7, f.y) : groundPass(f, { x, z }, 7 + g.pw * 8 + d * 0.1);
         this.kick(p, v, pl.kind, pl.to, { x, z });
       }
       return pl.kind;

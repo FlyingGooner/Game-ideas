@@ -7,6 +7,7 @@ import { PITCH, GOAL, BOX, R } from './physics.js';
 import { joints } from './rig.js';
 import { SURFS, G2, netPoint } from './net.js';
 import { rng } from './engine.js';
+import { TARGET } from './frispark.js';
 import { glMatrices, P as project } from './art.js';
 
 const M = { x: 46, z: 64 };   // gräset utanför linjerna
@@ -41,6 +42,22 @@ function adTex() {
     x.fillStyle = 'rgba(255,255,255,0.08)'; for (let k = 0; k < 160; k += 4) x.fillRect(0, y + k, 1024, 1);
   });
   return cv;
+}
+// Tavlan i krysset: vit skiva med röda ringar och gul mitt, mörk kant (frispark.js TARGET).
+function targetTex() {
+  const n = 256, cv = canvas(n, n), x = cv.getContext('2d');
+  x.fillStyle = '#1c2238'; x.fillRect(0, 0, n, n); x.fillStyle = '#ffffff'; x.fillRect(10, 10, n - 20, n - 20);
+  for (const [r, c] of [[110, '#e8344a'], [86, '#ffffff'], [62, '#e8344a'], [38, '#ffffff'], [20, '#ffd23f']]) { x.fillStyle = c; x.beginPath(); x.arc(n / 2, n / 2, r, 0, Math.PI * 2); x.fill(); }
+  return cv;
+}
+function boardMesh() {   // tavlorna i båda kryssen med två remmar upp till ribban
+  const m = new Mesh(), straps = new Mesh(), h = TARGET.size / 2, z = -PITCH.hl + TARGET.z, top = TARGET.y + h, sc = hexCol('#2a2f45');
+  for (const s of [-1, 1]) {
+    const cx = s * TARGET.x, cy = TARGET.y;
+    m.quad([cx - h, cy - h, z], [cx + h, cy - h, z], [cx + h, cy + h, z], [cx - h, cy + h, z], [1, 1, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    for (const dx of [-h * 0.7, h * 0.7]) straps.quad([cx + dx - 0.02, top, z], [cx + dx + 0.02, top, z], [cx + dx + 0.02, GOAL.h, z + 0.08], [cx + dx - 0.02, GOAL.h, z + 0.08], sc);
+  }
+  return { m, straps };
 }
 function netTex() {
   const cv = canvas(64, 64), x = cv.getContext('2d');
@@ -286,6 +303,8 @@ export function gl3d() {
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('fbo');
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     const AR = buildArena(gl);
+    const TG = boardMesh(), TGM = [0, 1].map(() => null), boardT = texture(gl, targetTex()), strapG = upload(gl, TG.straps);
+    const boardG = (() => { const one = (s) => { const m = new Mesh(), q = TG.m; m.pos = q.pos.slice(s * 18, s * 18 + 18); m.nor = q.nor.slice(s * 18, s * 18 + 18); m.col = q.col.slice(s * 18, s * 18 + 18); m.uv = q.uv.slice(s * 12, s * 12 + 12); return upload(gl, m); }; return [one(0), one(1)]; })();
     let netGeo = upload(gl, netMesh(null, 0)), netStill = true;
     const netBufs = (mesh) => { for (const [i, data] of [[0, mesh.pos], [1, mesh.nor], [2, mesh.col], [3, mesh.uv]]) { gl.bindBuffer(gl.ARRAY_BUFFER, netGeo.bufs[i]); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW); } netGeo.n = mesh.count; };
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); failed = true; RD = null; });
@@ -339,6 +358,10 @@ export function gl3d() {
       gl.enable(gl.CULL_FACE);
       for (const d of dyn) d.cell ? put(prim.torso, d.m, KITT, d.c, { spec: 0.22, uv: [1 / KITC, 1 / KITR, d.cell[0] / KITC, 1 - (d.cell[1] + 1) / KITR] }) : put(prim[d.g], d.m, white, d.c, { spec: 0.3 });
       put(BALL, ballM, white, [1, 1, 1], { spec: 0.7, em: 0.15 });
+      if (W.targets && W.fk) {   // tavlorna i kryssen (borta när de är krossade)
+        if (W.targets.some((t) => !t.broken)) put(strapG, ID, white, [1, 1, 1], { spec: 0.1 });
+        W.targets.forEach((t, i) => { if (!t.broken) put(boardG[i], ID, boardT, [1, 1, 1], { spec: 0.15, em: 0.25 }); });
+      }
       // 3) genomskinliga nät
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.disable(gl.CULL_FACE);
       put(netGeo, ID, netT, [1, 1, 1], { spec: 0, alpha: 0.9 });

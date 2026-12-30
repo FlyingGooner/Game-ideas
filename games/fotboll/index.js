@@ -1,6 +1,6 @@
 // games/fotboll/index.js – Ytterfot (fack 3): frisparkar mot mur och försvar (0.8.0), byggt som Matchboll. Tio
 // frisparkar i en serie. Svep mot målet = skott (längre = högre, snabbare = hårdare, böjt = skruv), svep mot en
-// lagkamrat = passning, sedan fritt spel tills försöket är slut. Siktet visar bollens bana medan du sveper.
+// skott mot mål (bara skott sedan 0.8.4). Siktet visar bollens bana medan du sveper.
 // Lager ovanpå = S.gp.
 import { el } from '../../ui.js';
 import { LEVELS } from './engine.js';
@@ -14,7 +14,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export const YTTERFOT = {
   id: 'fotboll', data: 'fotboll', name: 'Ytterfot', genre: 'Frisparkar', color: '#3ddc84',
-  blurb: 'Frisparkar mot mur och försvar: skruva runt muren, lyft över den eller passa och spela vidare.',
+  blurb: 'Frisparkar mot mur och målvakt: skruva runt muren, lyft över den och krossa tavlorna i kryssen.',
   preview,
   start,
 };
@@ -24,7 +24,7 @@ function start(api) {
   const root = api.root;
   let W = null, fx = makeFx(), last = 0, murT = 0, hitStop = 0, rec = [], goalT = 0, prevState = null, replay = null, dirty = true, overAt = 0, asked = false, lastKind = null, cam = null, result = null;
 
-  const cv = el('canvas', { class: 'tn-cv', 'aria-label': 'Fotbollsplanen. Svep för att passa och skjuta.' });
+  const cv = el('canvas', { class: 'tn-cv', 'aria-label': 'Fotbollsplanen. Svep mot målet för att skjuta.' });
   const ctx = cv.getContext('2d');
   const panel = el('div', { class: 'tn-panel fb', hidden: true });
   root.replaceChildren(el('div', { class: 'tn fb' }, cv,
@@ -52,6 +52,10 @@ function start(api) {
     result = { pts: W.points, goals: W.goals, direct: W.directs, corners: W.corners, rec, best: st[1] };
     overAt = now();
   }
+  // Olika vibrationer (användaren: "olika vibrationer vid mål, stolpe ribba eller om man träffar tavlan"):
+  // mål = tre jublande stötar, stolpe = en hård duns, ribba = två korta, tavlan = ett sprakande krasch och sedan målet.
+  const BUZZ = { goal: [60, 50, 60, 50, 160], post: [90], bar: [35, 45, 35], target: [12, 18, 12, 18, 12, 18, 12, 60, 60, 50, 60, 50, 160] };
+  function buzz(k) { if (D.opt.vib && navigator.vibrate) try { navigator.vibrate(BUZZ[k]); } catch { /* ok */ } }
   function events() {
     for (const e of W.events) {
       fxEvent(fx, W, e);
@@ -61,9 +65,10 @@ function start(api) {
         if (e.team === 0 && D.opt.vib && navigator.vibrate) try { navigator.vibrate(e.kind === 'shot' ? [8, 20, 22] : 10); } catch { /* ok */ }
       }
       else if (e.k === 'control') { if (W.owner && W.owner.t === 0) api.sound('touch'); }
-      else if (e.k === 'post') { api.sound('post'); api.sound('groan'); }
+      else if (e.k === 'post') { api.sound('post'); api.sound('groan'); buzz(e.bar ? 'bar' : 'post'); }
+      else if (e.k === 'target') { api.sound('shatter'); hitStop = now() + 90; }
       else if (e.k === 'near') api.sound('groan');
-      else if (e.k === 'goal') { goalT = W.t; api.sound('netSwish'); api.sound(e.team === 0 ? 'cheer' : 'groan'); }
+      else if (e.k === 'goal') { goalT = W.t; api.sound('netSwish'); api.sound(e.team === 0 ? 'cheer' : 'groan'); if (e.team === 0) buzz(e.target ? 'target' : 'goal'); }
       else if (e.k === 'save' || e.k === 'block' || e.k === 'tackle') { api.sound('block'); if (e.k === 'tackle' && e.team === 0) { hitStop = now() + 60; if (D.opt.vib && navigator.vibrate) try { navigator.vibrate(25); } catch { /* ok */ } } }
       else if (e.k === 'bounce' || e.k === 'catch' || e.k === 'slide') api.sound('thud');
       else if (e.k === 'whistle') api.sound('whistle');
@@ -73,9 +78,8 @@ function start(api) {
   }
   function tip() {
     if (!W || (D.tips || 0) > 3 || W.tryN > 2) return null;
-    if (W.state === 'kickoff') return W.tryN === 0 ? 'Svep mot målet – böj svepet för skruv runt muren' : W.tryN === 1 ? 'Längre svep går högre – över muren' : 'Eller svep mot en lagkamrat för att passa';
+    if (W.state === 'kickoff') return W.tryN === 0 ? 'Svep mot målet – böj svepet för skruv runt muren' : W.tryN === 1 ? 'Längre svep går högre – över muren' : 'Sikta på tavlorna i kryssen – de ger 2 extra poäng';
     if (W.owner && W.owner.t === 0) return 'Svep mot målet för att skjuta';
-    if (W.pass && W.pass.from.t === 0 && !W.queued) return 'Svep nu så spelar han bollen direkt';
     return null;
   }
 
@@ -154,13 +158,13 @@ function start(api) {
     }
   });
   cv.addEventListener('pointercancel', () => { sw = null; trail = null; live = null; });
-  function onKey(e) {   // tangentbord: mellanslag passar (eller tacklar), S skjuter
+  function onKey(e) {   // tangentbord: S eller mellanslag skjuter
     if (!W || api.panelKind() || document.querySelector('dialog[open]') || e.type !== 'keydown' || e.repeat) return;
     const k = e.key.toLowerCase(); if (k !== ' ' && k !== 's') return;
     e.preventDefault(); api.unlock();
     const o = W.owner;
     if (o && o.t === 0) {
-      if (k === 's') { const dx = -o.x, dz = -52.5 - o.z, l = Math.hypot(dx, dz); W.userAct({ dir: [dx / l, dz / l], len: 0.25, pw: 0.6, side: 0 }); }
+      if (k === 's' || k === ' ') { const dx = -o.x, dz = -52.5 - o.z, l = Math.hypot(dx, dz); W.userAct({ dir: [dx / l, dz / l], len: 0.25, pw: 0.6, side: 0 }); }
       else { const T = W.bestPass(o); if (T) { const dx = T.x - o.x, dz = T.z - o.z, l = Math.hypot(dx, dz); W.userAct({ dir: [dx / l, dz / l], len: (l - 8) / 70, pw: 0.4, side: 0 }); } }
     } else W.userAct({ dir: [0, -1], len: 0.2, pw: 0.5, side: 0 });
   }
@@ -178,7 +182,7 @@ function start(api) {
         el('div', { class: 'tn-seg' }, ...list.map(([t, v]) => el('button', { type: 'button', class: 'tn-chip' + (cur === v ? ' on' : ''), 'data-fb': 'opt', 'data-k': key, 'data-v': String(v), text: t }))));
       const st = D.fk[o.lvl] || [0, 0];
       panel.replaceChildren(card(el('h2', { text: 'Frisparkar' }),
-        el('p', { class: 'muted', text: `${TRIES} frisparkar runt straffområdet. Mål direkt ger 3 poäng, mål efter passning 2, i krysset 1 extra.` }),
+        el('p', { class: 'muted', text: `${TRIES} frisparkar runt straffområdet. Mål ger 3 poäng, i krysset 1 extra och genom en tavla 2 extra.` }),
         seg('Motståndare', 'lvl', LEVELS.map((l, i) => [l.name, i]), o.lvl),
         el('p', { class: 'tn-stat', text: `Rekord ${st[1]} poäng · ${st[0]} serier` }),
         seg('Ljud', 'sound', [['På', 1], ['Av', 0]], api.soundOn() ? 1 : 0),
@@ -193,18 +197,15 @@ function start(api) {
     } else if (k === 'help') {
       const li = (a, b) => el('li', {}, el('b', { text: a }), el('span', { text: b }));
       panel.replaceChildren(card(el('h2', { text: 'Så spelar du' }),
-        el('p', { class: 'muted', text: `Du spelar i rött och tar ${TRIES} frisparkar från olika platser. Datorn ställer upp en mur och markerar dina lagkamrater. Skjut direkt eller passa – efter passningen är det fritt spel tills det blir mål, räddning, att bollen går ut eller att försvararna tar den.` }),
+        el('p', { class: 'muted', text: `Du spelar i rött och tar ${TRIES} frisparkar från olika platser. Datorn ställer upp en mur och en målvakt. Svep mot målet för att skjuta – ett skott per frispark.` }),
         el('ul', { class: 'tn-list' },
           li('Skjut', 'Svep mot målet. Längre svep går högre, snabbare svep hårdare men mindre exakt. Ringen visar ungefär var bollen tar.'),
           li('Skruv', 'Böj svepet så svänger bollen – runt muren eller bort från målvakten.'),
           li('Muren', 'Muren hoppar när du skjuter. Ett hårt skott rakt på den fastnar; lyft bollen över med ett mjukare, längre svep eller skruva runt.'),
-          li('Passa', 'Svep mot en lagkamrat. Ett kort svep blir en passning längs marken, ett långt svep en luftboll. Snabbare svep = hårdare.'),
-          li('Dribbla', 'Efter passningen: håll fingret stilla en kort stund så kommer en styrspak. Dra åt det håll du vill springa, längre drag = snabbare. Snärta till innan du släpper för att passa eller skjuta.'),
-          li('Tryck', 'Tryck på en lagkamrat för en snabb passning längs marken.'),
-          li('Direkt', 'Svep medan passningen är på väg eller bollen är lös, så skjuter eller passar din spelare direkt när han når den. Försvararna hinner mindre.'),
-          li('Poäng', 'Mål direkt på frisparken ger 3 poäng, mål efter passning 2 och i krysset 1 extra. Rekordet sparas per nivå.'),
+          li('Tavlorna', 'I kryssen hänger två tavlor. Skjuter du genom en går den sönder och du får 2 extra poäng. De sitter uppe igen till nästa frispark.'),
+          li('Poäng', 'Mål ger 3 poäng, i krysset 1 extra och genom en tavla 2 extra. Rekordet sparas per nivå.'),
           li('Siktet', 'Medan du sveper visar prickar vart bollen tar vägen, som i Matchboll.')),
-        el('p', { class: 'muted', text: 'Med tangentbord: mellanslag passar, S skjuter.' }),
+        el('p', { class: 'muted', text: 'Med tangentbord: S eller mellanslag skjuter.' }),
         el('div', { class: 'tn-row' }, btn('close', 'Stäng', 'hi'))));
     } else if (k === 'pause') {
       panel.replaceChildren(card(el('h2', { text: 'Paus' }),

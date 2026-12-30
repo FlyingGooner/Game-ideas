@@ -80,6 +80,11 @@ export function fxEvent(fx, W, e) {
   const b = W.ball, r = Math.random;
   if (e.k === 'kick') { for (let i = 0; i < 8; i++) fx.parts.push({ x: b.x, y: 0.05, z: b.z, vx: (r() - 0.5) * 2, vy: 1 + r() * 1.5, vz: (r() - 0.5) * 2, t: W.t, life: 0.45, c: r() < 0.5 ? '#5f9a32' : '#8cc45a', s: 0.05 }); if (e.kind === 'shot' && e.pw > 0.7) fx.shake = { t: W.t, a: 4 }; }
   else if (e.k === 'post') { fx.shake = { t: W.t, a: 6 }; for (let i = 0; i < 12; i++) fx.parts.push({ x: b.x, y: b.y, z: b.z, vx: (r() - 0.5) * 5, vy: r() * 4, vz: (r() - 0.5) * 5, t: W.t, life: 0.4, c: '#ffffff', s: 0.04 }); }
+  else if (e.k === 'target') {   // tavlan i krysset går sönder: skärvor i tavlans färger
+    fx.shake = { t: W.t, a: 9 }; fx.flash = W.t;
+    const cols = ['#ffffff', '#e8344a', '#ffd23f', '#1c2238'];
+    for (let i = 0; i < 46; i++) fx.parts.push({ x: e.x + (r() - 0.5) * 0.7, y: e.y + (r() - 0.5) * 0.7, z: e.z, vx: (r() - 0.5) * 6 + b.vx * 0.12, vy: 1 + r() * 4, vz: (r() - 0.3) * 4 + b.vz * 0.1, t: W.t, life: 1.6, c: cols[i % cols.length], s: 0.1 + r() * 0.12, conf: true });
+  }
   else if (e.k === 'tackle' || e.k === 'block') { for (let i = 0; i < 8; i++) fx.parts.push({ x: b.x, y: 0.1, z: b.z, vx: (r() - 0.5) * 3, vy: r() * 2, vz: (r() - 0.5) * 3, t: W.t, life: 0.4, c: '#8cc45a', s: 0.05 }); }
   else if (e.k === 'goal') {
     fx.flash = W.t; fx.shake = { t: W.t, a: 6 };

@@ -31,17 +31,18 @@
 
 ## Ytterfot (frisparkar)
 - En serie med tio frisparkar från olika platser runt straffområdet, 18–31 meter från mål. Du spelar i rött. Välj motståndare (Lätt, Medel eller Svår).
-- Datorn ställer upp en mur (2–6 spelare, fler ju närmare du är) som täcker den närmaste stolpen, en målvakt och försvarare som markerar dina lagkamrater. En lagkamrat står bredvid för en kort passning och två väntar i straffområdet.
+- Datorn ställer upp en mur (2–6 spelare, fler ju närmare du är) som täcker den närmaste stolpen och en målvakt. Du har ett skott per frispark – inga passningar.
 - Skjut: svep mot målet. Siktet går upp mot målet: prickarna visar banan och ringen ungefär var bollen tar (röd = utanför). Längre svep går högre, snabbare hårdare men mindre exakt. Böj svepet så skruvar bollen runt muren eller bort från målvakten.
 - Bollen beter sig som en riktig fotboll: den bromsas i luften, hårda skott dyker (överskruv), mjuka och långa svep flyter (underskruv) och ett rakt, mycket hårt svep blir ett fladdrande skott utan rotation som är svårt för målvakten men inte syns i siktet. Slagnamnet visar vilken sorts skott det blir (SKRUV, DYK, LYFT, FLADDER).
 - Målvakten läser skottet och dyker med händerna mot bollen. Han fångar bollar som träffar handskarna mitt på, boxar ut hårda skott och tippar bollar över ribban. Fladderskott och skott som muren skymmer läser han sämre.
 - Bollen studsar på spelarna den träffar – huvud, bröst eller ben – och fastnar i nätet vid mål.
 - Muren hoppar när du skjuter. Ett hårt skott rakt på den fastnar; lyft bollen över med ett mjukare, längre svep eller skruva runt.
-- Passa: svep mot en lagkamrat (kort svep längs marken, långt en luftboll) eller tryck på honom. Efter passningen är det fritt spel i tio sekunder: dina spelare löper in i straffområdet och försvararna går på bollen. Skjut, passa vidare eller dribbla med styrspaken (håll fingret stilla en kort stund och dra; snärta till för att passa eller skjuta). Svep innan bollen kommer så spelar mottagaren den direkt.
-- Försöket är slut vid mål, räddning, när bollen går ut, när försvararna tar bollen eller när tiden är ute.
-- Poäng: mål direkt på frisparken 3, mål efter passning 2, i krysset 1 extra. Rekordet sparas per nivå.
+- Tavlorna: i kryssen hänger två tavlor. Skjuter du genom en går den sönder och du får 2 extra poäng. De sitter uppe igen till nästa frispark.
+- Frisparken är slut vid mål, räddning, när bollen går ut eller studsar tillbaka, eller efter några sekunder.
+- Poäng: mål 3, i krysset 1 extra och genom en tavla 2 extra. Rekordet sparas per nivå.
+- Vibration (om den är på): mål, stolpe, ribba och tavlan känns olika.
 - Efter varje mål kommer en repris i slow motion; tryck för att hoppa över den.
-- Med tangentbord: mellanslag passar, S skjuter.
+- Med tangentbord: S eller mellanslag skjuter.
 
 ## Inställningar
 - Ljud och Intro vid start. Ljudet kan också slås av och på inne i spelen: i startrutan (Ljud På/Av), under ⋯ och i pausrutan.

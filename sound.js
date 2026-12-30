@@ -55,6 +55,7 @@ export const SFX = {
   groan: () => { noise(0.9, 0.16, 380, 0.6, 0, (k) => Math.sin(Math.PI * k)); clap(18, 0.9, 0.25); },
   // Ytterfot: sparken, stolpen, nätet, block (tackling, räddning), studs och visslan
   kick: () => { knock(160, 0.12, 1.6); noise(0.08, 0.5, 1800, 0.8); knock(700, 0.04, 0.5); },
+  shatter: () => { knock(2400, 0.05, 1.3); noise(0.5, 0.55, 4200, 0.6, 0, (k) => (1 - k) * (1 - k)); [2900, 3700, 4600, 5300].forEach((f, i) => tone(f, 0.25 + i * 0.05, 0.02, 'sine', 0.02 + i * 0.035)); },   // tavlan går sönder
   post: () => { knock(1900, 0.05, 1.2); [1320, 1990, 2640].forEach((f, i) => tone(f, 0.9 - i * 0.2, 0.03 / (i + 1), 'sine')); },
   netSwish: () => noise(0.45, 0.4, 2600, 0.6, 0, (k) => Math.sin(Math.PI * Math.min(1, k * 2)) * (1 - k)),
   block: () => { knock(220, 0.1, 1.3); noise(0.12, 0.4, 600, 0.9); },

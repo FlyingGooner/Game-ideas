@@ -79,6 +79,11 @@ Användaren 2026-12-30: "Gör ett fotbolls spel baserat på tennis spelet istäl
   - Målvakten: läser skottet med ett fel efter nivån (större vid fladderskott och när muren skymmer, `screen`), reaktionstid 0,23/skicklighet s, och dyker så att händerna (rig.js, samma som ritas) når punkten – rotation och höftens plats söks fram (`diveP`). Räddningen avgörs av kontakten: handskarna (fånga om bollen träffar handflatorna och inte går för fort, annars boxa ut eller tippa över ribban eller runt stolpen) eller kroppen. Ingen tärning för om han räddar.
   - Spelarna byggs i kod (väg A i planen) i fas 5.
 - 0.8.3 (användaren: "samma fart på bollen som i tennis appen och 60 fps"): spelet går alltid i verklig fart som Matchboll – ingen inbromsning medan du sveper eller efter mål (reprisen är kvar i slow motion). 3D-ytan ligger direkt i spelet under 2D-lagret (`.tn-gl`) i stället för att kopieras dit varje bild (kopieringen fick grafikkretsen att vänta), och ritas i högst 1,6× upplösning; 2D-lagret är skarpt. Menyns demo kopierar som förut.
+- 0.8.4 (användaren 2026-12-30):
+  - Bara skott ("Jag vill inte kunna passa … bara skjuta på mål"): ditt lag är bara skytten, datorn bara mur och målvakt. Ett skott per frispark (svep mot målet), svep åt sidan och tryck gör ingenting; returen avslutar frisparken, annars nästa efter 3,5 s (INGET MÅL).
+  - Snabbare boll ("det ska vara liknande som i tennis spelet"): skott 23–38 m/s (förut 17–32), datorns skott 25–33. Kontakten med kropparna kollas i mellanlägen när bollen går fort, så att hårda skott inte smiter igenom muren.
+  - Tavlor i kryssen ("tavlor vid kryssen som går sönder när man träffar"): `TARGET` i frispark.js, 0,75 m, hänger i ribban strax bakom mållinjen. Mål genom en tavla krossar den (skärvor, skakning, ljudet `shatter`): 2 extra poäng (+1 för krysset och 3 för målet). Hela igen vid nästa frispark.
+  - Olika vibrationer (`BUZZ` i index.js): mål tre jublande stötar, stolpe en hård duns, ribba två korta, tavlan ett sprakande krasch och sedan målet.
 - Nivåer Lätt/Medel/Svår (fart, press, tackling, målvakt, precision). Inkast, hörnor, inspark automatiskt. 60 bilder/s som Matchboll.
 - 3D med WebGL2 (`gl3d.js` bygger på Matchbolls), 2D-reserv i `art.js`. Matchen sparas inte, bara val och resultat.
 

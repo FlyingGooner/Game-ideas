@@ -109,17 +109,16 @@ test('frisparken: ett skruvat skott runt muren mot bortre hörnet går in ibland
   }
   assert.ok(good >= 4, `bra skott ${good}/30`); assert.ok(bad <= 3, `skott i muren ${bad}/30`);
 });
-test('frisparken: passning ger fritt spel, mål efter passning ger 2 poäng', () => {
+test('frisparken: bara skott – svep åt sidan, tryck och ett andra skott gör ingenting', () => {
   const W = new FreeKick({ seed: 3, lvl: 0 }); W.update(0.3);
-  const m = W.team(0)[1], b = W.ball, dx = m.x - b.x, dz = m.z - b.z, l = Math.hypot(dx, dz);
-  assert.equal(W.userAct({ dir: [dx / l, dz / l], len: 0.05, pw: 0.3, side: 0 }), 'pass');
-  assert.equal(W.state, 'play');
-  for (let i = 0; i < 120 && W.owner !== m; i++) W.update(1 / 60);
-  assert.equal(W.owner, m);
-  W.kicks = 2; W.goal(0, 0, 1);
-  assert.equal(W.points, 2); assert.equal(W.state, 'goal');
-  for (let i = 0; i < 60 * 3.2; i++) W.update(1 / 60);
-  assert.equal(W.state, 'kickoff'); assert.equal(W.tryN, 1);
+  assert.equal(W.team(0).length, 1, 'bara skytten'); assert.ok(W.players.every((p) => p.t === 0 || p.role === 'gk' || p.role === 'wall'));
+  assert.equal(W.userAct({ dir: [1, 0], len: 0.05, pw: 0.3, side: 0 }), null); assert.equal(W.state, 'kickoff');
+  assert.equal(W.userTap(W.ball.x + 5, W.ball.z), null);
+  const b = W.ball, dx = -b.x, dz = -52.5 - b.z, l = Math.hypot(dx, dz);
+  assert.equal(W.userAct({ dir: [dx / l, dz / l], len: 0.3, pw: 0.6, side: 0 }), 'shot'); assert.equal(W.state, 'play');
+  assert.equal(W.userAct({ dir: [dx / l, dz / l], len: 0.3, pw: 0.6, side: 0 }), null);
+  for (let i = 0; i < 60 * 6 && W.tryN === 0; i++) { W.update(1 / 60); W.events.length = 0; }
+  assert.equal(W.tryN, 1, 'nästa frispark inom några sekunder');
 });
 
 // Bollens fysik (0.8.1)
@@ -180,4 +179,19 @@ test('målvakten: tar ett lösare skott på sig, når inte ett hårt skott i bor
     if (V.state === 'goal') far++;
   }
   assert.ok(caught >= 8, `fångade ${caught}/20`); assert.ok(far >= 10, `mål i bortre krysset ${far}/20`);
+});
+test('tavlorna: ett skott genom tavlan i krysset krossar den och ger 2 extra poäng; nästa frispark är den hel igen', async () => {
+  const { TARGET } = await import('../../games/fotboll/frispark.js');
+  let hits = 0;
+  for (let seed = 1; seed <= 10; seed++) {
+    const W = new FreeKick({ seed, lvl: 1 }); W.players = W.players.filter((p) => p.t === 0); W.update(0.3);
+    const p = W.owner, sx = W.ball.x > 0 ? -1 : 1, ev = [];
+    W.kick(p, shot(W.foot(p), sx * TARGET.x, TARGET.y, -52.5, 26, 0, 0), 'shot', null, { x: sx * TARGET.x, z: -52.5 });
+    for (let i = 0; i < 300 && W.state === 'play'; i++) { W.update(1 / 60); ev.push(...W.events); W.events.length = 0; }
+    const g = ev.find((e) => e.k === 'goal');
+    if (ev.some((e) => e.k === 'target') && g && g.target) { hits++; assert.equal(g.pts, 3 + 1 + 2); assert.ok(W.targets.some((t) => t.broken)); }
+    for (let i = 0; i < 300 && W.tryN === 0; i++) { W.update(1 / 60); W.events.length = 0; }
+    assert.ok(W.targets.every((t) => !t.broken), 'hel igen');
+  }
+  assert.ok(hits >= 8, `träffar ${hits}/10`);
 });

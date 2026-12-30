@@ -179,3 +179,13 @@ I18N.add({
 ]);
 // Ljud på/av i spelen (0.8.3)
 I18N.add({ 'På': 'On', 'Ljud av': 'Sound off', 'Ljud på': 'Sound on', 'Stäng av ljudet': 'Turn sound off', 'Sätt på ljudet': 'Turn sound on', 'NICK': 'HEADER' }, [[/^Fel i spelet: (.*)$/, 'Game error: $1']]);
+// Tavlorna och bara skott i frisparkarna (0.8.4)
+I18N.add({ 'INGET MÅL': 'NO GOAL', 'TAVLAN!': 'TARGET!', 'Tavlorna': 'Targets', 'Med tangentbord: S eller mellanslag skjuter.': 'With a keyboard: S or space shoots.',
+  'Frisparkar mot mur och målvakt: skruva runt muren, lyft över den och krossa tavlorna i kryssen.': 'Free kicks against a wall and a keeper: curl around the wall, lift it over and smash the targets in the top corners.',
+  'Fotbollsplanen. Svep mot målet för att skjuta.': 'The pitch. Swipe towards the goal to shoot.',
+  'Sikta på tavlorna i kryssen – de ger 2 extra poäng': 'Aim for the targets in the top corners – they give 2 extra points',
+  'I kryssen hänger två tavlor. Skjuter du genom en går den sönder och du får 2 extra poäng. De sitter uppe igen till nästa frispark.': 'Two targets hang in the top corners. Shoot through one and it breaks, giving you 2 extra points. They are back up for the next free kick.',
+  'Mål ger 3 poäng, i krysset 1 extra och genom en tavla 2 extra. Rekordet sparas per nivå.': 'A goal gives 3 points, 1 extra in the top corner and 2 extra through a target. The record is saved per level.' }, [
+  [/^(\d+) frisparkar runt straffområdet\. Mål ger 3 poäng, i krysset 1 extra och genom en tavla 2 extra\.$/, '$1 free kicks around the box. A goal gives 3 points, 1 extra in the top corner and 2 extra through a target.'],
+  [/^Du spelar i rött och tar (\d+) frisparkar från olika platser\. Datorn ställer upp en mur och en målvakt\. Svep mot målet för att skjuta – ett skott per frispark\.$/, 'You play in red and take $1 free kicks from different spots. The computer sets up a wall and a keeper. Swipe towards the goal to shoot – one shot per free kick.'],
+  [/^\+(\d+) TAVLAN!$/, '+$1 TARGET!']]);
