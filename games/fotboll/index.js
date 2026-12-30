@@ -249,7 +249,7 @@ function start(api) {
         if (i < 0) replay = null;
         else {
           const q = sn[i], R = replay.R;
-          Object.assign(R, { t: q.t, ball: q.ball, netAt: q.netAt, players: q.pl, shotBy: q.shotBy, cheer: q.cheer, _poses: q.poses });
+          Object.assign(R, { t: q.t, ball: q.ball, netAt: q.netAt, players: q.pl, shotBy: q.shotBy, cheer: q.cheer, _poses: q.poses, net: W.net ? { end: W.net.end, active: true, surfs: W.net.surfs.map((s, k) => ({ nu: s.nu, p: q.net ? q.net[k] : s.p0 })) } : null });
           ctx.fillStyle = '#05061a'; ctx.fillRect(0, 0, cw, ch);
           cam = draw(ctx, cw, ch, R, replay.fx, { gl: gl3d(), top: 60, bottom: 24, tip: 'Tryck för att hoppa över' });
           return;
@@ -267,7 +267,7 @@ function start(api) {
         prevState = W.state;
       }
       if (W && !gp && !replay && (W.state === 'play' || W.state === 'goal')) {   // spela in de senaste sekunderna för reprisen
-        const b = W.ball; rec.push({ t: W.t, poses: W.poses(), ball: { x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, rot: b.rot }, pl: W.players.map((p) => ({ t: p.t, x: p.x, z: p.z })), netAt: W.netAt, shotBy: W.shotBy, cheer: W.cheer });
+        const b = W.ball; rec.push({ t: W.t, poses: W.poses(), ball: { x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, rot: b.rot }, pl: W.players.map((p) => ({ t: p.t, x: p.x, z: p.z })), netAt: W.netAt, shotBy: W.shotBy, cheer: W.cheer, net: W.net && W.net.active ? W.net.surfs.map((s) => s.p.slice()) : null });
         while (rec.length && rec[0].t < W.t - 4.5) rec.shift();
       }
       if (replay) { dirty = true; }

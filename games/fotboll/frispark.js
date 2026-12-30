@@ -4,6 +4,8 @@
 // går ut. Bygger på Match i engine.js (samma fysik, svep, löpningar, tacklingar och målvakt).
 import { PITCH, GOAL, BOX, R, step, predict, shot, newBall } from './physics.js';
 import { Match, SPEED } from './engine.js';
+import { makeNet, netStep, G2 } from './net.js';
+import { capsules, hitBody } from './body.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -18,6 +20,7 @@ export const POINTS = { direct: 3, play: 2, corner: 1 };
 export class FreeKick extends Match {
   constructor(o = {}) {
     super({ ...o, len: 99 });
+    this.net = makeNet(GZ);
     this.fk = true; this.tries = TRIES; this.tryN = -1; this.points = 0; this.goals = 0; this.directs = 0; this.corners = 0;
     this.ref = { x: -30, z: 0, vx: 0, vz: 0, yaw: 0, ph: 0 };
     this.nextTry();
@@ -48,7 +51,7 @@ export class FreeKick extends Match {
     this.fkDist = Math.round(Math.hypot(bx, bz - GZ));
     this.state = 'kickoff'; this.stT = this.t; this.kicks = 0; this.kickT = 0; this.pass = null; this.queued = null; this.shotBy = null;
     this.netAt = null; this.scorer = null; this.runs = [null, null]; this.steer = null; this.pick = null; this.path = [];
-    Object.assign(this.ball, newBall(bx, bz));
+    Object.assign(this.ball, newBall(bx, bz)); this.net.touch = 0;
     const tg = { x: -bx, z: GZ - bz }, tl = Math.hypot(tg.x, tg.z), ux = tg.x / tl, uz = tg.z / tl;   // riktningen mot målet
     const yawTo = (p, x, z) => { p.yaw = Math.atan2(x - p.x, z - p.z); };
     const P = []; const put = (p, x, z) => { p.x = x; p.z = z; p.hx = x; p.hz = z; p.vx = p.vz = 0; p.act = null; p.cool = 0; p.tk = 0; p.jumpT = null; P.push(p); return p; };
@@ -111,7 +114,8 @@ export class FreeKick extends Match {
   }
   kick(p, v, kind, to, target) {
     const first = this.state === 'kickoff';
-    super.kick(p, v, kind, to, target);
+    this.screen = first && kind === 'shot' && this.players.some((q) => q.role === 'wall') ? 0.12 : 0;   // muren skymmer målvakten
+    super.kick(p, v, kind, to, target); this.screen = 0;
     this.kicks++;
     if (first) {
       this.state = 'play'; this.kickT = this.t; this.gotAt = this.t;
@@ -139,6 +143,7 @@ export class FreeKick extends Match {
     this.state = 'goal'; this.stT = this.t; this.cheer = this.t; this.owner = null; this.pass = null;
     this.netAt = { x: this.ball.x, y: this.ball.y, z: GZ, t: this.t, v: Math.hypot(this.ball.vx, this.ball.vz) };
     this.events.push({ k: 'goal', team: 0, pts, direct, corner });
+    this.texts = [];   // inga andra texter över målet
     this.say('MÅÅÅL!', { big: true, dur: 2.4, color: '#ffd23f' });
     this.say('+' + pts + (corner ? ' KRYSSET!' : direct ? ' DIREKT!' : ''), { dur: 2, delay: 0.45, y: 0.4, color: '#ffffff' });
   }
@@ -150,6 +155,7 @@ export class FreeKick extends Match {
     const pz = b.z, px = b.x, py = b.y;
     if (step(b) === 'bounce' && b.vy > 1.5) this.events.push({ k: 'bounce' });
     this.pathTick();
+    netStep(this.net, this.state === 'goal' ? b : null, 1 / 120);   // nätet tar emot bollen efter mål och svänger sedan ut
     if (this.state === 'goal') { this.inNet(); return; }
     if (this.state !== 'play') return;
     this.frame(px, py, pz);
@@ -166,20 +172,26 @@ export class FreeKick extends Match {
   }
   // Bollen träffar en försvarare i kroppen (muren, eller någon som står i vägen) och studsar.
   bodyBlock() {
-    const b = this.ball, sp = Math.hypot(b.vx, b.vz); if (sp < 8) return;
+    const b = this.ball, sp = Math.hypot(b.vx, b.vy, b.vz); if (sp < 3) return;
     for (const p of this.players) {
-      if (p.t !== 1 || p.role === 'gk' || (p.act && (p.act.k === 'down' || p.act.k === 'slide'))) continue;
-      const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz);
-      const jk = p.jumpT != null ? (this.t - p.jumpT) / 0.6 : -1, jy = jk >= 0 && jk < 1 ? Math.sin(Math.PI * jk) * 0.38 : 0;
-      if (d > 0.42 || b.y < 0.9 + jy * 0.6 || b.y > 1.85 + jy) continue;
-      const nx = dx / (d || 1), nz = dz / (d || 1), vn = b.vx * nx + b.vz * nz;
-      if (vn >= 0) continue;
-      b.vx = (b.vx - 1.6 * vn * nx) * 0.45 + (this.r() - 0.5) * 3; b.vz = (b.vz - 1.6 * vn * nz) * 0.45; b.vy = 1.5 + this.r() * 2.5; b.ax = b.az = 0; b.wx = b.wy = b.wz = 0; b.kn = 0;
-      this.last = 1; this.pass = null; this.shotBy = null; this.path = predict(b, 3);
-      this.events.push({ k: 'block' });
-      this.say(p.role === 'wall' ? 'I MUREN' : 'BLOCKERAD', { dur: 0.9, y: 0.3, color: '#9fb8ff' });
+      if (p === this.owner || p.role === 'gk' || (p.act && (p.act.k === 'down' || p.act.k === 'slide'))) continue;
+      if (p.t === 0 && (p === this.kicker && this.t - this.kickT < 0.4 || (this.pass && this.pass.to === p))) continue;   // skytten och mottagaren
+      if (Math.abs(b.x - p.x) > 1.4 || Math.abs(b.z - p.z) > 1.4) continue;
+      const jumping = p.jumpT != null && this.t - p.jumpT > 0 && this.t - p.jumpT < 0.6;
+      if (b.y < 0.95 && !jumping) continue;   // låga bollar tas eller blockeras med foten (pickup)
+      const part = hitBody(b, capsules(this.poseOf(p).P));
+      if (!part) continue;
+      this.last = p.t; this.pass = null; this.shotBy = null; this.path = predict(b, 3);
+      this.events.push({ k: 'block', part });
+      if (p.t === 1) this.say(p.role === 'wall' ? 'I MUREN' : part === 'head' ? 'NICK' : 'BLOCKERAD', { dur: 0.9, y: 0.3, color: '#9fb8ff' });
       return;
     }
+  }
+  // Nätet tar emot bollen (net.js); bara om något går snett hålls bollen inom nätets baksida.
+  inNet() {
+    const b = this.ball, back = -PITCH.hl - G2.back - 0.5;
+    if (b.z < back) { b.z = back; b.vz = Math.abs(b.vz) * 0.1; }
+    if (Math.abs(b.x) > GOAL.hw + 0.3 && b.z < -PITCH.hl) { b.x = Math.sign(b.x) * (GOAL.hw + 0.3); b.vx *= -0.2; }
   }
 
   /* ---------- Spelarna ---------- */

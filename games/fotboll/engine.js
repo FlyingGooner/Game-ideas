@@ -4,6 +4,8 @@
 // Bollen följer physics.js (samma fysik som Matchboll). Målvakterna läser skotten och dyker. Inkast, hörnor,
 // inspark, avspark, halvtid och klocka. Händelser till ljud och effekter i this.events.
 import { PITCH, GOAL, BOX, R, DT, newBall, step, predict, groundPass, loft, shot, crossing } from './physics.js';
+import { joints } from './rig.js';
+import { capsules, hitBody } from './body.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -303,6 +305,7 @@ export class Match {
     }
     if (a && a.k === 'down') { if (this.t - a.t0 > 0.55) p.act = null; else return; }
     if (a && a.k === 'kick' && this.t - a.t0 > 0.35) p.act = null;
+    if (a && a.k === 'trap' && this.t - a.t0 > 0.35) p.act = null;
     if (a && a.k === 'dive') { this.diveMove(p); return; }
     if (frozen || !p.goal) { p.vx *= 0.8; p.vz *= 0.8; if (this.owner !== p && !frozen) { p.x += p.vx * dt; p.z += p.vz * dt; } this.face(p, dt); this.carry(p); return; }
     const g = p.goal, dx = g.x - p.x, dz = g.z - p.z, d = Math.hypot(dx, dz);
@@ -413,7 +416,8 @@ export class Match {
     for (const p of this.players) {
       if (p.cool > 0 || (p.act && (p.act.k === 'down' || p.act.k === 'slide'))) continue;
       const gk = p.role === 'gk' && Math.abs(b.z - ownGoalZ(p.t)) < BOX.d && Math.abs(b.x) < BOX.hw;
-      const d = Math.hypot(b.x - p.x, b.z - p.z), reach = gk ? 1.0 : 0.7, hy = gk ? 2.3 : 0.95;
+      if (p.jumpT != null && this.t - p.jumpT > 0.04 && this.t - p.jumpT < 0.56) continue;   // i luften: tar inte bollen med fötterna
+      const d = Math.hypot(b.x - p.x, b.z - p.z), reach = gk ? 1.0 : 0.7, hy = gk ? 2.3 : this.pass && this.pass.to === p ? 1.75 : 0.95;   // mottagaren tar bollen med bröstet
       if (gk && sp > 12 && this.shotBy === 1 - p.t) continue;   // hårda skott: bara den planerade räddningen (saveCheck)
       if (d < reach && b.y < hy && (!best || d < best.d)) best = { p, d, gk };
     }
@@ -425,46 +429,74 @@ export class Match {
     }
     if (this.pass && this.pass.from.t === p.t && p !== this.pass.from) this.stats.done[p.t]++;
     if (this.pass && this.pass.from.t !== p.t && p.t === 0) this.say('BRUTEN', { dur: 0.9, y: 0.32, color: '#7cf29a' });
+    const hi = b.y;
     this.take(p);
     if (p.role === 'gk') { p.dec = this.t + 1.1; this.events.push({ k: 'catch' }); }
-    else this.events.push({ k: 'control' });
+    else { this.events.push({ k: 'control' }); if (hi > 0.6) p.act = { k: 'trap', t0: this.t, h: hi }; }
   }
 
   /* ---------- Målvakten ---------- */
   // När ett skott går iväg: var det når målvaktens linje, och om han hinner dit. Han dyker oavsett; räddningen
   // avgörs när bollen kommer fram.
+  // Målvakten läser skottet (med ett fel som beror på nivån; fladderskott läser han sämre), väntar sin reaktionstid och
+  // dyker så att händerna (lederna i rig.js, samma som ritas) når punkten där han tror att bollen kommer. Om det blir
+  // en räddning avgörs av kontakten i saveCheck: händerna, kroppen eller ingenting.
   planSave() {
-    const s = 1 - this.shotBy, k = this.keeper(s), gz = ownGoalZ(s), b = this.ball;
-    const c = crossing(b, k.z, 3), cg = crossing(b, gz, 3);
+    const s = 1 - this.shotBy, k = this.keeper(s), b = this.ball; if (!k) return;
+    const gz = ownGoalZ(s), c = crossing(b, k.z, 3), cg = crossing(b, gz, 3);
     if (!c || !cg || Math.abs(cg.x) > GOAL.hw + 1.2 || cg.y > GOAL.h + 0.8) return;
-    const skill = s === 1 ? this.L.keep : 0.86, react = 0.2 / skill;
-    const avail = c.t - react, dx = c.x - k.x, dy = c.y;
-    const reach = (1.2 + Math.max(0, avail) * 6.4) * skill, can = Math.abs(dx) <= Math.min(3.1, reach) && dy < 2.35 + 0.25 * skill;
-    const save = can && this.r() < Math.min(0.95, skill * 1.08) * (1 - Math.abs(dx) / 3.6 * 0.4) * (Math.hypot(b.vx, b.vz) > 26 ? 0.8 : 1);
-    const tx = save ? c.x : k.x + clamp(dx, -2.6, 2.6) * 0.9, ty = save ? c.y : Math.min(dy, 2.1);
-    k.act = { k: 'dive', t0: this.t + react, t1: this.t + Math.max(react + 0.15, c.t), x0: k.x, y0: 0, x1: tx, y1: ty, save, done: false, side: Math.sign(dx) || 1 };
+    const skill = s === 1 ? this.L.keep : 0.86, react = 0.23 / skill + (this.screen || 0), sig = (1.1 - skill) * 1.5 + (b.kn ? 0.45 : 0) + (this.screen || 0) * 2.5;   // screen: muren skymmer sikten
+    const rx = c.x + gauss(this.r) * sig, ry = clamp(c.y + gauss(this.r) * sig * 0.6, 0.12, 2.7);
+    const avail = c.t - react, maxMove = clamp((0.2 + Math.max(0, avail) * 4.6) * skill * skill, 0.2, 3.4 * skill - 1.0);
+    let best = null;
+    for (let roll = -1.55; roll <= 1.551; roll += 0.05) {
+      const J = joints(diveP(0, 0, 0.95, k.yaw, roll)), ox = (J.arms[0].ha[0] + J.arms[1].ha[0]) / 2, oy = (J.arms[0].ha[1] + J.arms[1].ha[1]) / 2 - 0.95;
+      const px = rx - ox, py = ry - oy, cost = Math.max(0, Math.abs(px - k.x) - maxMove) * 3 + Math.max(0, 0.3 - py) * 4 + Math.max(0, py - 1.75) * 4 + Math.abs(roll) * 0.05;
+      if (!best || cost < best.cost) best = { cost, roll, px, py };
+    }
+    const x1 = clamp(best.px, k.x - maxMove, k.x + maxMove), y1 = clamp(best.py, 0.3, 1.75);
+    k.act = { k: 'dive', t0: this.t + react, t1: this.t + Math.max(react + 0.15, c.t - 0.03), x0: k.x, x1, y1, roll: best.roll };
   }
   diveMove(k) {
-    const a = k.act, e = ease((this.t - a.t0) / Math.max(0.15, a.t1 - a.t0));
-    if (this.t < a.t0) return;
-    k.x = lerp(a.x0, a.x1, e); k.diveY = Math.max(0, lerp(0, a.y1 - 1, e)) + (Math.abs(a.x1 - a.x0) > 1 ? Math.sin(Math.PI * e) * 0.3 : 0);
-    k.roll = clamp((a.x1 - a.x0) * 0.6, -1.4, 1.4) * e;
+    const a = k.act; if (this.t < a.t0) return;
+    const e = ease((this.t - a.t0) / Math.max(0.15, a.t1 - a.t0));
+    k.x = lerp(a.x0, a.x1, e); k.diveY = lerp(0, a.y1 - 0.95, e); k.roll = a.roll * e;
     if (this.t > a.t1 + 1.1) { k.act = null; k.diveY = 0; k.roll = 0; }
   }
+  // Bollen mot målvakten: händerna (en kapsel mellan handskarna) eller kroppen. Fånga om bollen träffar handflatorna och
+  // inte går för fort, annars boxa ut från målet eller tippa över ribban.
   saveCheck() {
+    const b = this.ball, sp = Math.hypot(b.vx, b.vy, b.vz); if (sp < 4 || this.owner) return;
     for (const s of [0, 1]) {
-      const k = this.keeper(s), a = k && k.act; if (!a || a.k !== 'dive' || a.done || !a.save) continue;
-      const b = this.ball;
-      if (Math.abs(b.z - k.z) < 0.5 && this.t >= a.t1 - 0.06) {
-        a.done = true;
-        const sp = Math.hypot(b.vx, b.vy, b.vz), catchIt = sp < 21 && this.r() < 0.6 && b.y < 1.9 && Math.abs(a.x1 - a.x0) < 1.8;
-        this.say('RÄDDNING!', { dur: 1.1, y: 0.32, color: s === 0 ? '#7cf29a' : '#9fb8ff' });
-        this.events.push({ k: 'save', team: s });
-        if (catchIt) { this.take(k); k.dec = this.t + 1.3; return; }
-        const out = dirOf(s);
-        Object.assign(b, { vx: Math.sign(b.x - k.x + 0.01) * (3 + this.r() * 5), vy: 2.5 + this.r() * 2.5, vz: out * (3 + sp * 0.18), ax: 0, az: 0, wx: 0, wy: 0, wz: 0, kn: 0 });
-        this.last = s; this.path = predict(b, 3); this.pass = null;
+      const k = this.keeper(s); if (!k || (k.touchT && this.t - k.touchT < 0.25)) continue;
+      if (Math.abs(b.x - k.x) > 3.2 || Math.abs(b.z - k.z) > 2.5) continue;
+      const P = this.poseOf(k).P, J = joints(P), h0 = J.arms[0].ha, h1 = J.arms[1].ha, skill = s === 1 ? this.L.keep : 0.86, out = dirOf(s);
+      const vx = h1[0] - h0[0], vy = h1[1] - h0[1], vz = h1[2] - h0[2], l = vx * vx + vy * vy + vz * vz;
+      const u = l ? clamp(((b.x - h0[0]) * vx + (b.y - h0[1]) * vy + (b.z - h0[2]) * vz) / l, 0, 1) : 0.5;
+      const cx = h0[0] + vx * u, cy = h0[1] + vy * u, cz = h0[2] + vz * u, d = Math.hypot(b.x - cx, b.y - cy, b.z - cz);
+      let how = null;
+      if (d < R + 0.13) {
+        const central = Math.abs(u - 0.5) * 2 + Math.max(0, d - R - 0.06) * 8;
+        if (sp < 11 + 11 * skill && central < 0.8 && !b.kn && this.r() < 0.35 + 0.6 * skill) {
+          k.touchT = this.t; this.say('RÄDDNING!', { dur: 1.1, y: 0.32, color: s === 0 ? '#7cf29a' : '#9fb8ff' });
+          this.events.push({ k: 'save', team: s, how: 'catch' }); this.take(k); k.dec = this.t + 1.3; return;
+        }
+        const nx = (b.x - cx) / (d || 1), ny = (b.y - cy) / (d || 1), nz = (b.z - cz) / (d || 1), vn = b.vx * nx + b.vy * ny + b.vz * nz;
+        if (vn < 0) { b.vx -= 1.3 * vn * nx; b.vy -= 1.3 * vn * ny; b.vz -= 1.3 * vn * nz; }
+        b.vx *= 0.55; b.vy *= 0.55; b.vz *= 0.55;
+        if (b.vz * out < 1.5 + sp * 0.1) b.vz = out * (1.5 + sp * 0.1);   // ut från målet
+        if (b.y > GOAL.h - 0.5 && Math.abs(b.x) < GOAL.hw + 0.4) { b.vy = Math.max(b.vy, 3.5); how = 'tip'; }   // tippad över ribban
+        else if (Math.abs(b.x) > GOAL.hw - 0.9) { b.vx += Math.sign(b.x) * 2.5; how = 'tip'; }   // runt stolpen
+        else how = 'parry';
+        b.wx = b.wy = b.wz = 0; b.kn = 0; b.ax = b.az = 0;
+      } else {
+        const part = hitBody(b, capsules(P)); if (part) how = 'block';
       }
+      if (!how) continue;
+      k.touchT = this.t; this.last = s; this.pass = null; this.shotBy = null; this.path = predict(b, 3);
+      this.say('RÄDDNING!', { dur: 1.1, y: 0.32, color: s === 0 ? '#7cf29a' : '#9fb8ff' });
+      this.events.push({ k: 'save', team: s, how });
+      return;
     }
   }
 
@@ -590,37 +622,40 @@ export class Match {
   }
 
   /* ---------- Ställningar för ritningen (rig.js) ---------- */
-  poses() {
-    const out = [], sel = this.auto ? null : this.selected(), t = this.t;
-    for (const p of this.players) {
-      const sp = Math.hypot(p.vx, p.vz), a = p.act, run = Math.min(1, sp / 6.5), ph = p.ph;
-      let P = { x: p.x, z: p.z, yaw: p.yaw, lean: 0.05 + run * 0.18,
-        legs: [{ a: Math.sin(ph) * 0.8 * run + 0.05, b: 0.2 + Math.max(0, -Math.sin(ph)) * 1.2 * run, t: 0.1 }, { a: -Math.sin(ph) * 0.8 * run + 0.05, b: 0.2 + Math.max(0, Math.sin(ph)) * 1.2 * run, t: 0.1 }],
-        arms: [{ p: -Math.sin(ph) * 0.8 * run, s: 0.16, e: 0.4 + run }, { p: Math.sin(ph) * 0.8 * run, s: 0.16, e: 0.4 + run }] };
-      if (a && a.k === 'kick') {
-        const k = clamp((t - a.t0) / 0.3, 0, 1), sw = k < 0.4 ? -1.1 * (k / 0.4) : -1.1 + 2.5 * ((k - 0.4) / 0.6);
-        P.legs = [{ a: 0.15, b: 0.35 }, { a: sw, b: k < 0.4 ? 1.4 : 0.3, t: 0.4 }]; P.arms = [{ s: 1.1, p: 0.3, e: 0.3 }, { s: 0.6, p: -0.6, e: 0.5 }]; P.lean = 0.02; P.roll = -0.12;
-      } else if (a && a.k === 'slide') {
-        P.lean = -0.75; P.legs = [{ a: 1.45, b: 0.1, t: -0.3 }, { a: 1.1, b: 0.9 }]; P.arms = [{ s: 1.0, p: 0.9, e: 0.3 }, { s: 1.0, p: -0.4, e: 0.3 }]; P.roll = 0.25;
-      } else if (a && a.k === 'down') {
-        const k = clamp((t - a.t0) / 0.55, 0, 1); P.lean = lerp(-0.9, 0.3, k); P.legs = [{ a: lerp(1.4, 0.6, k), b: lerp(0.2, 1.6, k) }, { a: lerp(1.0, 0.3, k), b: lerp(0.8, 1.2, k) }]; P.arms = [{ s: 0.8, p: 0.4, e: 0.6 }, { s: 0.8, p: 0.4, e: 0.6 }];
-      } else if (p.role === 'gk' && a && a.k === 'dive' && t >= a.t0) {
-        P = { x: p.x, z: p.z, y: 0.95 + (p.diveY || 0), yaw: p.yaw, roll: p.roll || 0, lean: 0.1, ground: Math.abs(p.roll || 0) < 0.3 && (p.diveY || 0) < 0.1,
-          legs: [{ a: 0.15, b: 0.5, o: 0.15 }, { a: -0.1, b: 0.15, o: 0.05 }], arms: [{ p: Math.PI - 0.15, s: 0.15, e: 0.05 }, { p: Math.PI - 0.15, s: 0.15, e: 0.05 }] };
-      } else if (p.role === 'gk' && this.owner === p) {
-        P.arms = [{ s: 0.2, p: 1.2, e: 0.9 }, { s: 0.2, p: 1.2, e: 0.9 }];
-      } else if (p.role === 'gk' && run < 0.4) {
-        P.lean = 0.25; P.legs = [{ a: 0.35, b: 0.7, o: 0.18 }, { a: 0.35, b: 0.7, o: 0.18 }]; P.arms = [{ s: 0.9, p: 0.55, e: 0.7 }, { s: 0.9, p: 0.55, e: 0.7 }];
-      }
-      if (p.role === 'wall' && this.state === 'kickoff') { P.lean = 0.12; P.arms = [{ s: 0.1, p: 0.75, e: 1.9 }, { s: 0.1, p: 0.75, e: 1.9 }]; }   // muren skyddar sig
-      const jk = p.jumpT != null ? (t - p.jumpT) / 0.6 : -1;
-      if (jk >= 0 && jk < 1) { P.y = Math.sin(Math.PI * jk) * 0.5; P.legs = [{ a: 0.25, b: 0.9 * (1 - Math.sin(Math.PI * jk)) + 0.2 }, { a: 0.25, b: 0.9 * (1 - Math.sin(Math.PI * jk)) + 0.2 }]; P.arms = [{ s: 0.15, p: 0.5, e: 1.6 }, { s: 0.15, p: 0.5, e: 1.6 }]; }
-      if (this.state === 'goal' && t - this.stT < 3.2) {
-        if (p.t === this.scored) { const j = Math.max(0, Math.sin((t - this.stT) * 7 + p.i)) * 0.25; P.y = j; P.arms = [{ p: 2.9, s: 0.4, e: 0.1 }, { p: 2.9, s: 0.4, e: 0.1 }]; P.legs = [{ a: 0.2, b: j > 0.05 ? 0.8 : 0.3 }, { a: 0, b: 0.3 }]; }
-        else if (p.role !== 'gk') { P.lean = 0.35; P.arms = [{ p: 0.6, s: 0.25, e: 1.2 }, { p: 0.6, s: 0.25, e: 1.2 }]; }
-      }
-      out.push({ P, kit: p.kit, skin: p.skin, hair: p.hair, who: p.role === 'gk' ? 'keeper' : 'pl', team: p.t, sel: p === sel, num: p.num, style: (p.i * 7 + p.t * 3) % 5, boot: BOOTS[(p.i * 5 + p.t * 2) % BOOTS.length] });
+  // Ställningen för en spelare (rig.js), också för kropparna i body.js.
+  poseOf(p, sel = null) {
+    const t = this.t;
+    const sp = Math.hypot(p.vx, p.vz), a = p.act, run = Math.min(1, sp / 6.5), ph = p.ph;
+    let P = { x: p.x, z: p.z, yaw: p.yaw, lean: 0.05 + run * 0.18,
+      legs: [{ a: Math.sin(ph) * 0.8 * run + 0.05, b: 0.2 + Math.max(0, -Math.sin(ph)) * 1.2 * run, t: 0.1 }, { a: -Math.sin(ph) * 0.8 * run + 0.05, b: 0.2 + Math.max(0, Math.sin(ph)) * 1.2 * run, t: 0.1 }],
+      arms: [{ p: -Math.sin(ph) * 0.8 * run, s: 0.16, e: 0.4 + run }, { p: Math.sin(ph) * 0.8 * run, s: 0.16, e: 0.4 + run }] };
+    if (a && a.k === 'kick') {
+      const k = clamp((t - a.t0) / 0.3, 0, 1), sw = k < 0.4 ? -1.1 * (k / 0.4) : -1.1 + 2.5 * ((k - 0.4) / 0.6);
+      P.legs = [{ a: 0.15, b: 0.35 }, { a: sw, b: k < 0.4 ? 1.4 : 0.3, t: 0.4 }]; P.arms = [{ s: 1.1, p: 0.3, e: 0.3 }, { s: 0.6, p: -0.6, e: 0.5 }]; P.lean = 0.02; P.roll = -0.12;
+    } else if (a && a.k === 'slide') {
+      P.lean = -0.75; P.legs = [{ a: 1.45, b: 0.1, t: -0.3 }, { a: 1.1, b: 0.9 }]; P.arms = [{ s: 1.0, p: 0.9, e: 0.3 }, { s: 1.0, p: -0.4, e: 0.3 }]; P.roll = 0.25;
+    } else if (a && a.k === 'down') {
+      const k = clamp((t - a.t0) / 0.55, 0, 1); P.lean = lerp(-0.9, 0.3, k); P.legs = [{ a: lerp(1.4, 0.6, k), b: lerp(0.2, 1.6, k) }, { a: lerp(1.0, 0.3, k), b: lerp(0.8, 1.2, k) }]; P.arms = [{ s: 0.8, p: 0.4, e: 0.6 }, { s: 0.8, p: 0.4, e: 0.6 }];
+    } else if (p.role === 'gk' && a && a.k === 'dive' && t >= a.t0) {
+      P = diveP(p.x, p.z, 0.95 + (p.diveY || 0), p.yaw, p.roll || 0);
+    } else if (p.role === 'gk' && this.owner === p) {
+      P.arms = [{ s: 0.2, p: 1.2, e: 0.9 }, { s: 0.2, p: 1.2, e: 0.9 }];
+    } else if (p.role === 'gk' && run < 0.4) {
+      P.lean = 0.25; P.legs = [{ a: 0.35, b: 0.7, o: 0.18 }, { a: 0.35, b: 0.7, o: 0.18 }]; P.arms = [{ s: 0.9, p: 0.55, e: 0.7 }, { s: 0.9, p: 0.55, e: 0.7 }];
     }
+    if (a && a.k === 'trap') { const k = clamp((t - a.t0) / 0.35, 0, 1), c = Math.sin(Math.PI * k); if (a.h > 1.1) { P.lean = -0.3 * c; P.arms = [{ s: 0.9 * c, p: 0.3, e: 0.5 }, { s: 0.9 * c, p: 0.3, e: 0.5 }]; } else { P.legs[1] = { a: 1.0 * c, b: 1.2 * c, t: 0.2 }; } }   // mottagning: bröstet eller låret
+    if (p.role === 'wall' && this.state === 'kickoff') { P.lean = 0.12; P.arms = [{ s: 0.1, p: 0.75, e: 1.9 }, { s: 0.1, p: 0.75, e: 1.9 }]; }   // muren skyddar sig
+    const jk = p.jumpT != null ? (t - p.jumpT) / 0.6 : -1;
+    if (jk >= 0 && jk < 1) { P.y = Math.sin(Math.PI * jk) * 0.5; P.legs = [{ a: 0.25, b: 0.9 * (1 - Math.sin(Math.PI * jk)) + 0.2 }, { a: 0.25, b: 0.9 * (1 - Math.sin(Math.PI * jk)) + 0.2 }]; P.arms = [{ s: 0.15, p: 0.5, e: 1.6 }, { s: 0.15, p: 0.5, e: 1.6 }]; }
+    if (this.state === 'goal' && t - this.stT < 3.2) {
+      if (p.t === this.scored) { const j = Math.max(0, Math.sin((t - this.stT) * 7 + p.i)) * 0.25; P.y = j; P.arms = [{ p: 2.9, s: 0.4, e: 0.1 }, { p: 2.9, s: 0.4, e: 0.1 }]; P.legs = [{ a: 0.2, b: j > 0.05 ? 0.8 : 0.3 }, { a: 0, b: 0.3 }]; }
+      else if (p.role !== 'gk') { P.lean = 0.35; P.arms = [{ p: 0.6, s: 0.25, e: 1.2 }, { p: 0.6, s: 0.25, e: 1.2 }]; }
+    }
+    return ({ P, kit: p.kit, skin: p.skin, hair: p.hair, who: p.role === 'gk' ? 'keeper' : 'pl', team: p.t, sel: p === sel, num: p.num, style: (p.i * 7 + p.t * 3) % 5, boot: BOOTS[(p.i * 5 + p.t * 2) % BOOTS.length] });
+  }
+  poses() {
+    const out = [], sel = this.auto ? null : this.selected();
+    for (const p of this.players) out.push(this.poseOf(p, sel));
     const f = this.ref, run = Math.min(1, Math.hypot(f.vx, f.vz) / 6.5), ph = f.ph;
     out.push({ P: { x: f.x, z: f.z, yaw: f.yaw, lean: 0.05 + run * 0.15,
       legs: [{ a: Math.sin(ph) * 0.7 * run + 0.05, b: 0.2 + Math.max(0, -Math.sin(ph)) * run, t: 0.1 }, { a: -Math.sin(ph) * 0.7 * run + 0.05, b: 0.2 + Math.max(0, Math.sin(ph)) * run, t: 0.1 }],
@@ -628,6 +663,10 @@ export class Match {
       kit: REF_KIT, skin: '#c98f66', hair: '#1a1a1a', who: 'ref', team: -1, sel: false, num: 0 });
     return out;
   }
+}
+// Målvaktens ställning i dyket (samma i ritningen och när dyket räknas fram).
+export function diveP(x, z, y, yaw, roll) {
+  return { x, z, y, yaw, roll, lean: 0.1, ground: false, legs: [{ a: 0.15, b: 0.5, o: 0.15 }, { a: -0.1, b: 0.15, o: 0.05 }], arms: [{ p: Math.PI - 0.15, s: 0.15, e: 0.05 }, { p: Math.PI - 0.15, s: 0.15, e: 0.05 }] };
 }
 // Kortaste avståndet från punkten (px, pz) till sträckan (ax, az)–(bx, bz).
 export function segDist(px, pz, ax, az, bx, bz) {

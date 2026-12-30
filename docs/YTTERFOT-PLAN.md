@@ -2,7 +2,9 @@
 
 Användaren 2026-12-30: "Jag vill att du förbättrar fysiken och grafiken avsevärt. Skriv först en spec för hur man kan göra och vad som krävs."
 
-Det här är en plan, inget är byggt än. Den beskriver läget i 0.8.0, vad som begränsar det och vad som krävs för ett tydligt lyft. Ramarna i `CLAUDE.md` gäller:
+Läget: fas 1 (bollen) klar i 0.8.1, fas 2 (kontakter och nät) och 3 (målvakten) i 0.8.2. Spelarna byggs i kod (väg A).
+
+Det här var planen innan något var byggt. Den beskriver läget i 0.8.0, vad som begränsar det och vad som krävs för ett tydligt lyft. Ramarna i `CLAUDE.md` gäller:
 - inga bibliotek och inget byggsteg;
 - inget hämtas från nätet;
 - egen grafik ritad i kod, eller modeller som användaren själv lämnar (`.glb`);

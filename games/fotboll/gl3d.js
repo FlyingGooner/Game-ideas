@@ -5,6 +5,7 @@
 import { Mesh, G, hexCol, segment, oriented, basis, ID, normalMat, mmul, upload, program, texture, canvas, geoMesh, sphereGeo, VS, FS, SVS, SFS, add, mul, norm, cross, dot, sub, mix3 } from '../tennis/gl3d.js';
 import { PITCH, GOAL, BOX, R } from './physics.js';
 import { joints } from './rig.js';
+import { SURFS, G2, netPoint } from './net.js';
 import { rng } from './engine.js';
 import { glMatrices, P as project } from './art.js';
 
@@ -90,7 +91,7 @@ function person(m, x, y, z, r, rot, fan) {   // fan: lagets färg (halsdukar och
   m.shape(G.cube, basis([0.085 * ca, 0, -0.085 * sa], [0, 0.1, 0], [0.09 * sa, 0, 0.09 * ca], [x, y + 0.64 * hh, z]), hexCol(SKINC[Math.floor(r() * SKINC.length)]), [ph, 2]);
   if (fan && r() < 0.22) m.shape(G.cube, basis([0.36 * ca, 0, -0.36 * sa], [0, 0.04, 0], [0.02 * sa, 0, 0.02 * ca], [x, y + 0.98 * hh, z]), hexCol(fan), [ph, 2]);   // halsduk över huvudet
 }
-const G2 = { back: GOAL.back, roof: 1.5, top: 2.3 };
+
 function goalFrame(casters, e) {   // e = −1 bortre målet (z = −52,5), +1 det närmre; nätet går utåt
   const Z = (zl) => e * (PITCH.hl - zl), pr = GOAL.post, hw = GOAL.hw + pr, top = GOAL.h + pr, white = [0.97, 0.97, 0.97];
   for (const sx of [-1, 1]) {
@@ -162,21 +163,18 @@ function buildArena(gl) {
 }
 
 /* ---------- Näten: buktar ut där bollen tog vid mål ---------- */
-function netMesh(net, t) {
-  const m = new Mesh(), hw = GOAL.hw;
+function netMesh(net, t, sim) {   // sim: nätet från net.js (bara vid målet du anfaller i frisparkarna)
+  const m = new Mesh();
   for (const e of [-1, 1]) {
     const Z = (zl) => e * (PITCH.hl - zl), here = net && Math.sign(net.z) === e, k = here ? Math.min(0.8, net.v / 25) * Math.exp(-(t - net.t) * 2.2) * Math.cos((t - net.t) * 9) : 0;
     const bulge = (p, dir) => { if (!here || Math.abs(k) < 0.005) return p; const g = Math.exp(-((p[0] - net.x) ** 2 + (p[1] - net.y) ** 2) / 0.8); return add(p, mul(dir, k * g)); };
-    const surf = (fn, us, vs, dir) => {
-      for (let i = 0; i < us; i++) for (let j = 0; j < vs; j++) {
-        const L = (a, b) => fn(a / us, b / vs), W = (a, b) => { const p = L(a, b); return bulge([p[0], p[1], Z(p[2])], dir); }, s = 1 / 0.16;
-        const uv = (a0, b0) => { const p = L(a0, b0); return [(p[0] - p[2]) * s, (p[1] + p[2] * 0.3) * s]; };
-        m.quad(W(i, j), W(i + 1, j), W(i + 1, j + 1), W(i, j + 1), [1, 1, 1], [uv(i, j), uv(i + 1, j), uv(i + 1, j + 1), uv(i, j + 1)]);
-      }
-    };
-    surf((u, v) => [-hw + 2 * hw * u, G2.top * v, -G2.back + (G2.back - G2.roof) * v], 18, 7, [0, 0, e]);
-    surf((u, v) => [-hw + 2 * hw * u, GOAL.h - (GOAL.h - G2.top) * v, -G2.roof * v], 18, 4, [0, 0.4, e * 0.6]);
-    for (const sx of [-1, 1]) surf((u, v) => [sx * hw, v * (GOAL.h - (GOAL.h - G2.top) * u), -G2.back * u * (1 - v) - G2.roof * u * v], 6, 6, [sx, 0, 0]);
+    const live = sim && sim.end === e;
+    SURFS.forEach((S, si) => {
+      const dir = [S.dir[0], S.dir[1], S.dir[2] * e], s = 1 / 0.16;
+      const W = (a, b) => { if (live) return netPoint(sim, si, a, b); const p = S.fn(a / S.us, b / S.vs); return bulge([p[0], p[1], Z(p[2])], dir); };
+      const uv = (a, b) => { const p = S.fn(a / S.us, b / S.vs); return [(p[0] - p[2]) * s, (p[1] + p[2] * 0.3) * s]; };
+      for (let i = 0; i < S.us; i++) for (let j = 0; j < S.vs; j++) m.quad(W(i, j), W(i + 1, j), W(i + 1, j + 1), W(i, j + 1), [1, 1, 1], [uv(i, j), uv(i + 1, j), uv(i + 1, j + 1), uv(i, j + 1)]);
+    });
   }
   return m;
 }
@@ -296,8 +294,8 @@ export function gl3d() {
       const pw = Math.max(1, Math.round(w * dpr)), ph = Math.max(1, Math.round(h * dpr));
       if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
       const Mx = glMatrices(cam), VP = mmul(Mx.P, Mx.V), LV = lightVP(cam.eye[0], cam.eye[2] - 24);
-      const moving = W.netAt && W.t - W.netAt.t < 2.4;
-      if (moving || !netStill) { netBufs(netMesh(moving ? W.netAt : null, W.t)); netStill = !moving; }
+      const live = W.net && W.net.active, moving = live || (!W.net && W.netAt && W.t - W.netAt.t < 2.4);
+      if (moving || !netStill) { netBufs(netMesh(moving && !W.net ? W.netAt : null, W.t, W.net)); netStill = !moving; }
       // spelarna som syns (med marginal)
       const dyn = [];
       for (const p of W.poses()) {
