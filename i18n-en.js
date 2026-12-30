@@ -190,7 +190,6 @@ I18N.add({ 'INGET MÅL': 'NO GOAL', 'TAVLAN!': 'TARGET!', 'Tavlorna': 'Targets',
   [/^Du spelar i rött och tar (\d+) frisparkar från olika platser\. Datorn ställer upp en mur och en målvakt\. Svep mot målet för att skjuta – ett skott per frispark\.$/, 'You play in red and take $1 free kicks from different spots. The computer sets up a wall and a keeper. Swipe towards the goal to shoot – one shot per free kick.'],
   [/^\+(\d+) TAVLAN!$/, '+$1 TARGET!']]);
 I18N.add({ 'Böj svepet = skruv': 'Bend the swipe = curl', 'Svep uppåt mot målet – var som helst': 'Swipe up towards the goal – anywhere' });
-I18N.add({ 'SKRUV VÄNSTER': 'CURL LEFT', 'SKRUV HÖGER': 'CURL RIGHT', 'RAKT': 'STRAIGHT', 'Skruv åt vänster': 'Curl to the left', 'Skruv åt höger': 'Curl to the right', 'Böj svepet = skruv': 'Bend the swipe = curl' });
-I18N.add({ 'Pilarna ger skruv – eller böj svepet': 'The arrows give curl – or bend the swipe' });
-I18N.add({ 'Svep mot målet – pilarna längst ned ger skruv runt muren': 'Swipe towards the goal – the arrows at the bottom curl it round the wall' });
-I18N.add({ 'Tryck på pilknapparna längst ned före skottet: varje tryck ger mer skruv åt det hållet (tre steg). Bollen svänger runt muren eller bort från målvakten. En böj i svepet lägger till.': 'Tap the arrow buttons at the bottom before the shot: each tap adds curl in that direction (three steps). The ball swerves round the wall or away from the keeper. Bending the swipe adds more.' });
+I18N.add({ 'Böj svepet = skruv': 'Bend the swipe = curl' });
+I18N.add({ 'Svep mot målet – böj svepet så skruvar bollen runt muren': 'Swipe towards the goal – bend the swipe to curl it round the wall' });
+I18N.add({ 'Svep i en båge: bollen svänger åt samma håll som bågen, runt muren eller bort från målvakten. En lätt böj räcker.': 'Swipe in an arc: the ball swerves the same way as the arc, round the wall or away from the keeper. A slight bend is enough.' });

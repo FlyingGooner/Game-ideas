@@ -221,18 +221,19 @@ function bodyParts(p, near) {
     parts.push({ g: 'sphere', m: oriented(mix3(L.ankle, L.toe, 0.55), side, up, fd, [0.058, 0.048, 0.14]), c: col(p.boot || K.shoe) });
   }
   const P0 = J.pelvis, U = J.U;
-  ell(add(P0, mul(U, -0.02)), [0.2, 0.14, 0.14], K.shorts);
+  ell(add(P0, mul(U, -0.02)), [0.2, 0.14, 0.14], K.shorts, [J.RH || J.R, J.U, cross(J.RH || J.R, J.U)]);
   if (p.who === 'ref') ell(add(P0, mul(U, 0.27)), [0.2, 0.28, 0.13], K.shirt); else parts.push({ g: 'torso', m: oriented(add(P0, mul(U, 0.27)), J.R, J.U, J.F, [0.2, 0.28, 0.13]), c: [1, 1, 1], cell: [((p.num || 1) - 1) % KITC, K.row || 0] });
   ell(add(P0, mul(U, 0.45)), [0.225, 0.08, 0.12], K.shirt);
   seg(add(P0, mul(U, 0.5)), J.head, 0.052, p.skin);
   ball(J.head, 0.12, p.skin);
+  const HU = J.HU || U, HF = J.HF || J.F, HR = J.HR || J.R, HA = [HR, HU, HF];   // huvudets axlar (tittar mot bollen)
   const st = p.style || 0;   // frisyrer: vanlig, kort, lång, rakad, knut
-  if (st === 0 || st === 4) ell(add(add(J.head, mul(U, 0.035)), mul(J.F, -0.025)), [0.124, 0.105, 0.125], p.hair);
-  else if (st === 1) ell(add(add(J.head, mul(U, 0.05)), mul(J.F, -0.02)), [0.122, 0.085, 0.122], p.hair);
-  else if (st === 2) { ell(add(add(J.head, mul(U, 0.03)), mul(J.F, -0.03)), [0.128, 0.11, 0.13], p.hair); ell(add(add(J.head, mul(U, -0.06)), mul(J.F, -0.09)), [0.1, 0.12, 0.06], p.hair); }
-  else ell(add(add(J.head, mul(U, 0.045)), mul(J.F, -0.02)), [0.121, 0.08, 0.121], '#2a221c');
-  if (st === 4) ball(add(add(J.head, mul(U, 0.1)), mul(J.F, -0.1)), 0.045, p.hair);
-  if (near) for (const s of [-1, 1]) ball(add(add(J.head, mul(J.F, 0.11)), add(mul(J.R, s * 0.042), mul(U, 0.01))), 0.014, '#1a1a1a');
+  if (st === 0 || st === 4) ell(add(add(J.head, mul(HU, 0.035)), mul(HF, -0.025)), [0.124, 0.105, 0.125], p.hair, HA);
+  else if (st === 1) ell(add(add(J.head, mul(HU, 0.05)), mul(HF, -0.02)), [0.122, 0.085, 0.122], p.hair, HA);
+  else if (st === 2) { ell(add(add(J.head, mul(HU, 0.03)), mul(HF, -0.03)), [0.128, 0.11, 0.13], p.hair, HA); ell(add(add(J.head, mul(HU, -0.06)), mul(HF, -0.09)), [0.1, 0.12, 0.06], p.hair, HA); }
+  else ell(add(add(J.head, mul(HU, 0.045)), mul(HF, -0.02)), [0.121, 0.08, 0.121], '#2a221c', HA);
+  if (st === 4) ball(add(add(J.head, mul(HU, 0.1)), mul(HF, -0.1)), 0.045, p.hair);
+  if (near) for (const s of [-1, 1]) ball(add(add(J.head, mul(HF, 0.11)), add(mul(HR, s * 0.042), mul(HU, 0.01))), 0.014, '#1a1a1a');
   for (const A of J.arms) {
     const gl = !!K.gloves, mid = mix3(A.sh, A.el, gl ? 1 : 0.55);
     seg(A.sh, mid, 0.062, K.sleeve, 0.056); if (!gl) seg(mid, A.el, 0.05, p.skin);

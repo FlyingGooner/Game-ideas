@@ -6,6 +6,7 @@
 import { PITCH, GOAL, BOX, R, DT, newBall, step, predict, groundPass, loft, shot, crossing } from './physics.js';
 import { joints } from './rig.js';
 import { capsules, hitBody } from './body.js';
+import * as A from './anim.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -136,6 +137,7 @@ export class Match {
     // bollen (fasta steg)
     this.acc += dt;
     while (this.acc >= DT) { this.acc -= DT; this.ballStep(); }
+    this.animate(dt);
   }
   // Vem jagar bollen när ingen har den: den i laget som hinner först till en punkt på banan.
   chaser(s) {
@@ -304,7 +306,7 @@ export class Match {
       p.act = { k: 'down', t0: this.t }; p.vx = p.vz = 0;
     }
     if (a && a.k === 'down') { if (this.t - a.t0 > 0.55) p.act = null; else return; }
-    if (a && a.k === 'kick' && this.t - a.t0 > 0.35) p.act = null;
+    if (a && a.k === 'kick' && this.t - a.t0 > (a.ru ? 0.6 : 0.35)) p.act = null;
     if (a && a.k === 'trap' && this.t - a.t0 > 0.35) p.act = null;
     if (a && a.k === 'dive') { this.diveMove(p); return; }
     if (frozen || !p.goal) { p.vx *= 0.8; p.vz *= 0.8; if (this.owner !== p && !frozen) { p.x += p.vx * dt; p.z += p.vz * dt; } this.face(p, dt); this.carry(p); return; }
@@ -470,7 +472,7 @@ export class Match {
     for (const s of [0, 1]) {
       const k = this.keeper(s); if (!k || (k.touchT && this.t - k.touchT < 0.25)) continue;
       if (Math.abs(b.x - k.x) > 3.2 || Math.abs(b.z - k.z) > 2.5) continue;
-      const P = this.poseOf(k).P, J = joints(P), h0 = J.arms[0].ha, h1 = J.arms[1].ha, skill = s === 1 ? this.L.keep : 0.86, out = dirOf(s);
+      const P = this.targetPose(k).P, J = joints(P), h0 = J.arms[0].ha, h1 = J.arms[1].ha, skill = s === 1 ? this.L.keep : 0.86, out = dirOf(s);
       const vx = h1[0] - h0[0], vy = h1[1] - h0[1], vz = h1[2] - h0[2], l = vx * vx + vy * vy + vz * vz;
       const u = l ? clamp(((b.x - h0[0]) * vx + (b.y - h0[1]) * vy + (b.z - h0[2]) * vz) / l, 0, 1) : 0.5;
       const cx = h0[0] + vx * u, cy = h0[1] + vy * u, cz = h0[2] + vz * u, d = Math.hypot(b.x - cx, b.y - cy, b.z - cz);
@@ -623,43 +625,61 @@ export class Match {
 
   /* ---------- Ställningar för ritningen (rig.js) ---------- */
   // Ställningen för en spelare (rig.js), också för kropparna i body.js.
-  poseOf(p, sel = null) {
-    const t = this.t;
-    const sp = Math.hypot(p.vx, p.vz), a = p.act, run = Math.min(1, sp / 6.5), ph = p.ph;
-    let P = { x: p.x, z: p.z, yaw: p.yaw, lean: 0.05 + run * 0.18,
-      legs: [{ a: Math.sin(ph) * 0.8 * run + 0.05, b: 0.2 + Math.max(0, -Math.sin(ph)) * 1.2 * run, t: 0.1 }, { a: -Math.sin(ph) * 0.8 * run + 0.05, b: 0.2 + Math.max(0, Math.sin(ph)) * 1.2 * run, t: 0.1 }],
-      arms: [{ p: -Math.sin(ph) * 0.8 * run, s: 0.16, e: 0.4 + run }, { p: Math.sin(ph) * 0.8 * run, s: 0.16, e: 0.4 + run }] };
-    if (a && a.k === 'kick') {
-      const k = clamp((t - a.t0) / 0.3, 0, 1), sw = k < 0.4 ? -1.1 * (k / 0.4) : -1.1 + 2.5 * ((k - 0.4) / 0.6);
-      P.legs = [{ a: 0.15, b: 0.35 }, { a: sw, b: k < 0.4 ? 1.4 : 0.3, t: 0.4 }]; P.arms = [{ s: 1.1, p: 0.3, e: 0.3 }, { s: 0.6, p: -0.6, e: 0.5 }]; P.lean = 0.02; P.roll = -0.12;
-    } else if (a && a.k === 'slide') {
-      P.lean = -0.75; P.legs = [{ a: 1.45, b: 0.1, t: -0.3 }, { a: 1.1, b: 0.9 }]; P.arms = [{ s: 1.0, p: 0.9, e: 0.3 }, { s: 1.0, p: -0.4, e: 0.3 }]; P.roll = 0.25;
+  // Ställningen spelaren ska ha nu (klippen i anim.js), utan utjämning: används för kontakterna (kroppar, målvaktens
+  // händer) och som mål för animate(). rate: hur fort ställningen glider dit (högre = skarpare).
+  targetPose(p) {
+    const t = this.t, sp = Math.hypot(p.vx, p.vz), a = p.act, rn = Math.min(1, sp / 6.5), ph = p.ph, seed = p.i * 1.3 + p.t * 0.7, b = this.ball;
+    let P = null, rate = 10, lookAt = true;
+    if (a && a.k === 'runup') { P = A.kick(t - a.t0, a.curl || 0, a.hard ?? 0.6); rate = t - a.t0 < 0.08 ? 22 : 90; }
+    else if (a && a.k === 'kick') { P = a.ru ? A.kick(A.RU - 0.025 + (t - a.t0), a.curl || 0, a.hard ?? 0.6) : A.quickKick(t - a.t0); rate = a.ru ? 90 : 30; lookAt = false; }
+    else if (a && a.k === 'slide') {
+      P = { lean: -0.75, roll: 0.25, legs: [{ a: 1.45, b: 0.1, t: -0.3 }, { a: 1.1, b: 0.9 }], arms: [{ s: 1.0, p: 0.9, e: 0.3 }, { s: 1.0, p: -0.4, e: 0.3 }] }; rate = 18;
     } else if (a && a.k === 'down') {
-      const k = clamp((t - a.t0) / 0.55, 0, 1); P.lean = lerp(-0.9, 0.3, k); P.legs = [{ a: lerp(1.4, 0.6, k), b: lerp(0.2, 1.6, k) }, { a: lerp(1.0, 0.3, k), b: lerp(0.8, 1.2, k) }]; P.arms = [{ s: 0.8, p: 0.4, e: 0.6 }, { s: 0.8, p: 0.4, e: 0.6 }];
-    } else if (p.role === 'gk' && a && a.k === 'dive' && t >= a.t0) {
-      P = diveP(p.x, p.z, 0.95 + (p.diveY || 0), p.yaw, p.roll || 0);
-    } else if (p.role === 'gk' && this.owner === p) {
-      P.arms = [{ s: 0.2, p: 1.2, e: 0.9 }, { s: 0.2, p: 1.2, e: 0.9 }];
-    } else if (p.role === 'gk' && run < 0.4) {
-      P.lean = 0.25; P.legs = [{ a: 0.35, b: 0.7, o: 0.18 }, { a: 0.35, b: 0.7, o: 0.18 }]; P.arms = [{ s: 0.9, p: 0.55, e: 0.7 }, { s: 0.9, p: 0.55, e: 0.7 }];
+      const k = clamp((t - a.t0) / 0.55, 0, 1); P = { lean: lerp(-0.9, 0.3, k), legs: [{ a: lerp(1.4, 0.6, k), b: lerp(0.2, 1.6, k) }, { a: lerp(1.0, 0.3, k), b: lerp(0.8, 1.2, k) }], arms: [{ s: 0.8, p: 0.4, e: 0.6 }, { s: 0.8, p: 0.4, e: 0.6 }] };
+    } else if (p.role === 'gk' && a && a.k === 'dive') {
+      const side = Math.sign(a.x1 - a.x0) || 1;
+      if (t < a.t0) { P = A.divePrep(clamp(1 - (a.t0 - t) / 0.2, 0, 1), side); rate = 22; }
+      else {
+        P = diveP(p.x, p.z, 0.95 + (p.diveY || 0), p.yaw, p.roll || 0); rate = 45; lookAt = false;
+        const land = (t - a.t1 - 0.12) / 0.3; if (land > 0) { P = A.diveLand(P, Math.min(1, land)); rate = 14; }
+      }
+    } else if (p.role === 'gk' && this.owner === p) { P = A.keeperHold(t); rate = 12; }
+    else if (p.role === 'gk' && rn < 0.55) {
+      const set = this.kicker && this.kicker.act && this.kicker.act.k === 'runup' ? 1 : 0, rx = -Math.cos(p.yaw), rz = Math.sin(p.yaw), lat = (p.vx * rx + p.vz * rz) / Math.max(0.01, sp);
+      P = sp > 0.5 ? A.shuffle(ph, Math.sign(lat), Math.min(1, sp / 3)) : A.keeperReady(t, seed, set); rate = 12;
+    } else if (p.role === 'wall' && (this.state === 'kickoff' || (p.jumpT != null && t - p.jumpT < 0.7))) {
+      P = A.wall(t, seed, p.jumpT != null && t >= p.jumpT ? (t - p.jumpT) / 0.7 : -1); rate = 20;
     }
-    if (a && a.k === 'trap') { const k = clamp((t - a.t0) / 0.35, 0, 1), c = Math.sin(Math.PI * k); if (a.h > 1.1) { P.lean = -0.3 * c; P.arms = [{ s: 0.9 * c, p: 0.3, e: 0.5 }, { s: 0.9 * c, p: 0.3, e: 0.5 }]; } else { P.legs[1] = { a: 1.0 * c, b: 1.2 * c, t: 0.2 }; } }   // mottagning: bröstet eller låret
-    if (p.role === 'wall' && this.state === 'kickoff') { P.lean = 0.12; P.arms = [{ s: 0.1, p: 0.75, e: 1.9 }, { s: 0.1, p: 0.75, e: 1.9 }]; }   // muren skyddar sig
-    const jk = p.jumpT != null ? (t - p.jumpT) / 0.6 : -1;
-    if (jk >= 0 && jk < 1) { P.y = Math.sin(Math.PI * jk) * 0.5; P.legs = [{ a: 0.25, b: 0.9 * (1 - Math.sin(Math.PI * jk)) + 0.2 }, { a: 0.25, b: 0.9 * (1 - Math.sin(Math.PI * jk)) + 0.2 }]; P.arms = [{ s: 0.15, p: 0.5, e: 1.6 }, { s: 0.15, p: 0.5, e: 1.6 }]; }
-    if (this.state === 'goal' && t - this.stT < 3.2) {
-      if (p.t === this.scored) { const j = Math.max(0, Math.sin((t - this.stT) * 7 + p.i)) * 0.25; P.y = j; P.arms = [{ p: 2.9, s: 0.4, e: 0.1 }, { p: 2.9, s: 0.4, e: 0.1 }]; P.legs = [{ a: 0.2, b: j > 0.05 ? 0.8 : 0.3 }, { a: 0, b: 0.3 }]; }
-      else if (p.role !== 'gk') { P.lean = 0.35; P.arms = [{ p: 0.6, s: 0.25, e: 1.2 }, { p: 0.6, s: 0.25, e: 1.2 }]; }
+    if (!P) P = A.run(ph, rn, t, seed);
+    if (a && a.k === 'trap') { const k = clamp((t - a.t0) / 0.35, 0, 1), c = Math.sin(Math.PI * k); if (a.h > 1.1) { P.lean = -0.3 * c; P.arms = [{ s: 0.9 * c, p: 0.3, e: 0.5 }, { s: 0.9 * c, p: 0.3, e: 0.5 }]; } else { P.legs[1] = { a: 1.0 * c, b: 1.2 * c, t: 0.2 }; } rate = 20; }   // mottagning: bröstet eller låret
+    // efter målet: skytten jublar, försvararna och målvakten är besvikna; efter en miss tar skytten sig för huvudet
+    const u = t - this.stT;
+    if (this.state === 'goal' && u < 3.4 && !(a && a.k === 'dive')) {
+      if (p.t === this.scored && (!this.fk || p === this.kicker || !this.kicker)) { P = A.celebrate(u, ((this.tryN || 0) + p.i) % 3, ph); lookAt = false; rate = 10; }
+      else if (p.t !== this.scored && u > 0.35) { P = A.dejected(t, p.role === 'gk' ? 2 : (p.i + (this.tryN || 0)) % 3, seed); lookAt = false; rate = 6; }
+    } else if (this.state === 'after' && p === this.kicker && p.t === 0 && u > 0.2 && !(a && (a.k === 'kick' || a.k === 'runup'))) { P = A.dejected(t, this.endWhy === 'save' ? 1 : 0, seed); lookAt = false; rate = 6; }
+    if (lookAt) { const L = A.look(b.x, b.y, b.z, p.x, p.z, p.yaw, P.tw || 0); P.hy = L.hy; P.hp = (P.hp || 0) + L.hp; }
+    return { P: { x: p.x, z: p.z, yaw: p.yaw, ground: P.ground !== false, ...P }, rate };
+  }
+  // Utjämningen (anropas varje bild från update): varje spelare glider mot sin ställning.
+  animate(dt) {
+    if (!(dt > 0)) return;
+    for (const p of this.players) {
+      const T = this.targetPose(p), v = A.toV(T.P), g = T.P.ground !== false;
+      if (p.anim && p.animG !== g) p.anim[5] += g ? -0.95 : 0.95;   // dyket (y absolut) ↔ på fötterna (y från marken)
+      p.anim = A.smooth(p.anim, v, dt, T.rate); p.animG = g;
     }
+  }
+  poseOf(p, sel = null) {
+    const T = this.targetPose(p), P = p.anim ? A.fromV(p.anim, T.P) : T.P;
     return ({ P, kit: p.kit, skin: p.skin, hair: p.hair, who: p.role === 'gk' ? 'keeper' : 'pl', team: p.t, sel: p === sel, num: p.num, style: (p.i * 7 + p.t * 3) % 5, boot: BOOTS[(p.i * 5 + p.t * 2) % BOOTS.length] });
   }
   poses() {
     const out = [], sel = this.auto ? null : this.selected();
     for (const p of this.players) out.push(this.poseOf(p, sel));
     const f = this.ref, run = Math.min(1, Math.hypot(f.vx, f.vz) / 6.5), ph = f.ph;
-    out.push({ P: { x: f.x, z: f.z, yaw: f.yaw, lean: 0.05 + run * 0.15,
-      legs: [{ a: Math.sin(ph) * 0.7 * run + 0.05, b: 0.2 + Math.max(0, -Math.sin(ph)) * run, t: 0.1 }, { a: -Math.sin(ph) * 0.7 * run + 0.05, b: 0.2 + Math.max(0, Math.sin(ph)) * run, t: 0.1 }],
-      arms: [{ p: -Math.sin(ph) * 0.7 * run, s: 0.16, e: 0.5 + run }, { p: Math.sin(ph) * 0.7 * run, s: 0.16, e: 0.5 + run }] },
+    const RP = A.run(ph, run * 0.85, this.t, 3), L = A.look(this.ball.x, this.ball.y, this.ball.z, f.x, f.z, f.yaw, RP.tw);
+    out.push({ P: { x: f.x, z: f.z, yaw: f.yaw, ...RP, hy: L.hy, hp: L.hp },
       kit: REF_KIT, skin: '#c98f66', hair: '#1a1a1a', who: 'ref', team: -1, sel: false, num: 0 });
     return out;
   }

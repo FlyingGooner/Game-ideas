@@ -29,10 +29,7 @@ function start(api) {
   const panel = el('div', { class: 'tn-panel fb', hidden: true });
   root.replaceChildren(el('div', { class: 'tn fb' }, cv,
     el('button', { type: 'button', class: 'tn-icon tn-exit', 'data-fb': 'exit', 'aria-label': 'Till menyn' }, '‹'),
-    el('button', { type: 'button', class: 'tn-icon tn-more', 'data-fb': 'more', 'aria-label': 'Meny' }, '⋯'),
-    el('button', { type: 'button', class: 'tn-icon fb-curl l', 'data-fb': 'curl', 'data-v': '1', 'aria-label': 'Skruv åt vänster', hidden: true }, '↶'),
-    el('button', { type: 'button', class: 'tn-icon fb-curl r', 'data-fb': 'curl', 'data-v': '-1', 'aria-label': 'Skruv åt höger', hidden: true }, '↷')), panel);
-  const curlBtns = [...root.querySelectorAll('.fb-curl')];
+    el('button', { type: 'button', class: 'tn-icon tn-more', 'data-fb': 'more', 'aria-label': 'Meny' }, '⋯')), panel);
   // 3D-ytan läggs direkt i spelet under 2D-lagret (texter, siktet, poängen): ingen kopiering per bild, så att 60 bilder/s
   // håller på telefonen. Menyns demo kopierar fortfarande bilden (den ritas bara när inget spel är öppet).
   const glc = () => { const g = gl3d(); if (g && g.canvas && g.canvas.parentNode !== cv.parentNode) { g.canvas.className = 'tn-gl'; cv.parentNode.insertBefore(g.canvas, cv); } return g; };
@@ -81,18 +78,13 @@ function start(api) {
   }
   function tip() {
     if (!W || (D.tips || 0) > 3 || W.tryN > 2) return null;
-    if (W.state === 'kickoff') return W.tryN === 0 ? 'Svep mot målet – pilarna längst ned ger skruv runt muren' : W.tryN === 1 ? 'Längre svep går högre – över muren' : 'Sikta på tavlorna i kryssen – de ger 2 extra poäng';
+    if (W.state === 'kickoff') return W.tryN === 0 ? 'Svep mot målet – böj svepet så skruvar bollen runt muren' : W.tryN === 1 ? 'Längre svep går högre – över muren' : 'Sikta på tavlorna i kryssen – de ger 2 extra poäng';
     if (W.owner && W.owner.t === 0) return 'Svep mot målet för att skjuta';
     return null;
   }
 
   /* --- Svep --- */
   let sw = null, trail = null, live = null;
-  // Skruvknapparna (användaren: "två små runda pil knappar där man ändrar vinkel istället så kan man svepa överallt"):
-  // före skottet, längst ned till vänster och höger. Varje tryck = ett steg skruv åt det hållet (−3…3); pilen åt vänster
-  // = bollen svänger åt vänster. En böj i svepet lägger till. Nollställs vid nästa frispark.
-  let spin = { x: 0, key: null };
-  const spinOn = () => W && W.fk && W.state === 'kickoff' && !W.auto && !api.panelKind();
   const at = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, e.timeStamp || now()]; };
   function readSwipe(pts) {
     const [x0, y0, t0] = pts[0], [x1, y1, t1] = pts[pts.length - 1], dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1;
@@ -105,8 +97,9 @@ function start(api) {
       const dt = pts[i][2] - pts[j][2]; if (dt >= 24) vmax = Math.max(vmax, Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]) / dt);
     }
     const v = vmax || L / Math.max(1, t1 - t0), pw = clamp((v * 1000 / ch - 1.1) / 3.4, 0, 1), s = sd / L;
-    const bend = Math.abs(s) < 0.02 ? 0 : clamp((s - Math.sign(s) * 0.02) / 0.1, -1, 1);   // 0.8.5: en tydlig båge (12 % av svepet) = full skruv (förut 23 %)
-    const side = clamp(bend * (spin.x ? 0.5 : 1) + spin.x, -1, 1);   // skruvrutan först, en böj i svepet lägger till
+    // Skruven bara ur svepets böj (0.8.6, skruvknapparna borttagna – användaren: "gör det enklare att skruva bara när man sveper"):
+    // liten dödzon (1,5 % av svepet), en båge på 8 % = full skruv, och kurvan är brantast i början så att en lätt böj märks.
+    const a = Math.abs(s), bend = a < 0.015 ? 0 : Math.sign(s) * Math.pow(clamp((a - 0.015) / 0.065, 0, 1), 0.7), side = bend;
     // riktningen på planen: från bollen på skärmen i svepets riktning
     const b = P(cam, W.ball.x, 0, W.ball.z), g0 = ground(cam, b[0], b[1]), g1 = ground(cam, b[0] + dx, b[1] + dy);
     const ox = g1[0] - g0[0], oz = g1[1] - g0[1], ol = Math.hypot(ox, oz) || 1;
@@ -210,7 +203,7 @@ function start(api) {
         el('p', { class: 'muted', text: `Du spelar i rött och tar ${TRIES} frisparkar från olika platser. Datorn ställer upp en mur och en målvakt. Svep mot målet för att skjuta – ett skott per frispark.` }),
         el('ul', { class: 'tn-list' },
           li('Skjut', 'Svep mot målet. Längre svep går högre, snabbare svep hårdare men mindre exakt. Ringen visar ungefär var bollen tar.'),
-          li('Skruv', 'Tryck på pilknapparna längst ned före skottet: varje tryck ger mer skruv åt det hållet (tre steg). Bollen svänger runt muren eller bort från målvakten. En böj i svepet lägger till.'),
+          li('Skruv', 'Svep i en båge: bollen svänger åt samma håll som bågen, runt muren eller bort från målvakten. En lätt böj räcker.'),
           li('Muren', 'Muren hoppar när du skjuter. Ett hårt skott rakt på den fastnar; lyft bollen över med ett mjukare, längre svep eller skruva runt.'),
           li('Tavlorna', 'I kryssen hänger två tavlor. Skjuter du genom en går den sönder och du får 2 extra poäng. De sitter uppe igen till nästa frispark.'),
           li('Poäng', 'Mål ger 3 poäng, i krysset 1 extra och genom en tavla 2 extra. Rekordet sparas per nivå.'),
@@ -243,7 +236,6 @@ function start(api) {
     else if (a === 'close') api.panel(null);
     else if (a === 'help') { if (api.panelKind()) api.panel(null); setTimeout(() => api.panel({ kind: 'help' }), 0); }
     else if (a === 'new') { if (api.panelKind()) api.panel(null); setTimeout(() => api.panel({ kind: 'setup' }), 0); }
-    else if (a === 'curl') { if (spinOn()) { spin.x = clamp(Math.round(spin.x * 3) + Number(b.dataset.v), -3, 3) / 3; api.sound('touch'); dirty = true; } }
     else if (a === 'sound') { api.setSound(!api.soundOn()); sync(); }
     else if (a === 'opt' && b.dataset.k === 'sound') { api.setSound(b.dataset.v === '1'); sync(); }
     else if (a === 'opt') { const k = b.dataset.k, v = b.dataset.v; D.opt[k] = k === 'vib' ? v === '1' : Number(v); api.save(); sync(); }
@@ -274,8 +266,6 @@ function start(api) {
           return;
         }
       }
-      if (W && spin.key !== W.tryN + ':' + W.stT && W.state === 'kickoff') spin = { x: 0, key: W.tryN + ':' + W.stT };
-      { const on = !!spinOn(); for (const c of curlBtns) if (c.hidden === on) c.hidden = !on; }
       steerTick(t);
       if (W && !gp && W.state !== prevState) {   // efter målet: visa reprisen innan avsparken
         if (prevState === 'goal' && W.state === 'kickoff' && rec.length > 30) {
@@ -302,7 +292,7 @@ function start(api) {
       dirty = false;
       if (!W) { ctx.fillStyle = '#05061a'; ctx.fillRect(0, 0, cw, ch); if (demoW) draw(ctx, cw, ch, demoW, demoFx, { gl: glc(), layer: true, dpr: GL_DPR, preview: true }); return; }
       if (trail && !trail.live && t - trail.end > 450) trail = null;
-      cam = draw(ctx, cw, ch, W, fx, { gl: glc(), layer: true, dpr: GL_DPR, top: 60, bottom: 24, tip: tip(), guide: W.state === 'kickoff' && !sw && !W.auto && W.t - W.stT > 1.4 ? t / 1000 : null, spin: spinOn() ? spin.x : null, plan: live, stick: sw && sw.steer ? { x: sw.steer.x, y: sw.steer.y, px: sw.pts[sw.pts.length - 1][0], py: sw.pts[sw.pts.length - 1][1] } : null, swipe: trail && { ...trail, age: trail.live ? 0 : (t - trail.end) / 450 } });
+      cam = draw(ctx, cw, ch, W, fx, { gl: glc(), layer: true, dpr: GL_DPR, top: 60, bottom: 24, tip: tip(), guide: W.state === 'kickoff' && !sw && !W.auto && W.t - W.stT > 1.4 ? t / 1000 : null, plan: live, stick: sw && sw.steer ? { x: sw.steer.x, y: sw.steer.y, px: sw.pts[sw.pts.length - 1][0], py: sw.pts[sw.pts.length - 1][1] } : null, swipe: trail && { ...trail, age: trail.live ? 0 : (t - trail.end) / 450 } });
     },
     sync() { if (!W && api.panelKind()) asked = true; if (!W && asked && !api.panelKind()) { api.exit(); return; } sync(); dirty = true; },
     hide() { if (W && !W.over && !api.panelKind()) api.panel({ kind: 'pause' }); api.save(); },

@@ -141,7 +141,7 @@ export function draw(ctx, w, h, W, fx, o = {}) {
   ctx.restore();
   if (fx.flash && W.t - fx.flash < 0.25) { ctx.fillStyle = 'rgba(255,255,240,' + (0.3 * (1 - (W.t - fx.flash) / 0.25)).toFixed(3) + ')'; ctx.fillRect(0, 0, w, h); }
   texts(ctx, w, h, W, o);
-  if (!o.preview) { hud(ctx, w, h, W, o); if (!W.fk) mini(ctx, w, h, W, o); if (o.spin != null) spinPanel(ctx, w, h, o.spin); if (o.guide != null) guide(ctx, w, h, o.guide); swipeOverlay(ctx, w, h, o); }
+  if (!o.preview) { hud(ctx, w, h, W, o); if (!W.fk) mini(ctx, w, h, W, o); if (o.guide != null) guide(ctx, w, h, o.guide); swipeOverlay(ctx, w, h, o); }
   return c;
 }
 function ring(ctx, c, x, z, r, col, lw = 2, fill = null) {
@@ -340,23 +340,8 @@ function guide(ctx, w, h, t) {
   const [fx, fy] = at(ease); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(fx, fy, 13, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = 'rgba(5,6,26,0.6)'; ctx.lineWidth = 2; ctx.stroke();
   const fs = Math.round(clamp(w * 0.036, 12, 15)); ctx.font = '800 ' + fs + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  const txt = tr(bend ? 'Pilarna ger skruv – eller böj svepet' : 'Svep uppåt mot målet – var som helst');
+  const txt = tr(bend ? 'Böj svepet = skruv' : 'Svep uppåt mot målet – var som helst');
   ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(5,6,26,0.8)'; ctx.strokeText(txt, w / 2, y0 + 18); ctx.fillStyle = '#ffffff'; ctx.fillText(txt, w / 2, y0 + 18);
-  ctx.restore();
-}
-
-// Skruven före skottet, mellan skruvknapparna längst ned: pilar åt det håll bollen svänger (0–3) eller RAKT. x: −1…1
-function spinPanel(ctx, w, h, x) {
-  const n = Math.round(Math.abs(x) * 3), dir = x > 0 ? -1 : 1, cy = h - 22 - 27, fs = Math.round(clamp(w * 0.034, 11, 14));
-  const txt = n ? tr(dir < 0 ? 'SKRUV VÄNSTER' : 'SKRUV HÖGER') : tr('RAKT'), pw = Math.min(w - 170, 190), px = w / 2 - pw / 2;
-  ctx.save();
-  ctx.fillStyle = 'rgba(5,6,26,0.6)'; ctx.strokeStyle = 'rgba(61,220,132,0.55)'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(px, cy - 22, pw, 44, 22) : ctx.rect(px, cy - 22, pw, 44); ctx.fill(); ctx.stroke();
-  ctx.font = '900 ' + fs + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = n ? '#ffd23f' : '#eaffef'; ctx.fillText(txt, w / 2, cy - 8);
-  for (let i = -3; i <= 3; i++) {   // sju prickar: mitten = rakt
-    const on = i === 0 ? !n : Math.sign(i) === dir && Math.abs(i) <= n;
-    ctx.fillStyle = on ? (i ? '#ffd23f' : '#7cf29a') : 'rgba(255,255,255,0.22)'; ctx.beginPath(); ctx.arc(w / 2 + i * 15, cy + 10, i ? 4 : 5, 0, Math.PI * 2); ctx.fill();
-  }
   ctx.restore();
 }
 

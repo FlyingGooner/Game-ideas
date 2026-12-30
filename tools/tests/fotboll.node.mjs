@@ -115,7 +115,10 @@ test('frisparken: bara skott – svep åt sidan, tryck och ett andra skott gör 
   assert.equal(W.userAct({ dir: [1, 0], len: 0.05, pw: 0.3, side: 0 }), null); assert.equal(W.state, 'kickoff');
   assert.equal(W.userTap(W.ball.x + 5, W.ball.z), null);
   const b = W.ball, dx = -b.x, dz = -52.5 - b.z, l = Math.hypot(dx, dz);
-  assert.equal(W.userAct({ dir: [dx / l, dz / l], len: 0.3, pw: 0.6, side: 0 }), 'shot'); assert.equal(W.state, 'play');
+  assert.equal(W.userAct({ dir: [dx / l, dz / l], len: 0.3, pw: 0.6, side: 0 }), 'shot'); assert.equal(W.state, 'kickoff', 'ansatsen först');
+  assert.equal(W.userAct({ dir: [dx / l, dz / l], len: 0.3, pw: 0.6, side: 0 }), null, 'inget andra skott under ansatsen');
+  for (let i = 0; i < 30; i++) { W.update(1 / 60); W.events.length = 0; }
+  assert.equal(W.state, 'play', 'skottet gick när foten träffade bollen');
   assert.equal(W.userAct({ dir: [dx / l, dz / l], len: 0.3, pw: 0.6, side: 0 }), null);
   for (let i = 0; i < 60 * 6 && W.tryN === 0; i++) { W.update(1 / 60); W.events.length = 0; }
   assert.equal(W.tryN, 1, 'nästa frispark inom några sekunder');
@@ -194,4 +197,33 @@ test('tavlorna: ett skott genom tavlan i krysset krossar den och ger 2 extra po�
     assert.ok(W.targets.every((t) => !t.broken), 'hel igen');
   }
   assert.ok(hits >= 8, `träffar ${hits}/10`);
+});
+
+// Animationerna (0.8.6)
+test('animationerna: ställningarna är rimliga, glider mjukt och fötterna står på marken', async () => {
+  const A = await import('../../games/fotboll/anim.js');
+  const { joints } = await import('../../games/fotboll/rig.js');
+  for (const P of [A.run(0.7, 1), A.run(2, 0.4, 1, 2), A.run(0, 0, 3, 1), A.kick(0.1), A.kick(A.RU), A.kick(A.RU + 0.1), A.wall(0, 1, 0.4), A.keeperReady(0), A.shuffle(1, 1, 1), A.celebrate(0.5, 1, 0), A.dejected(0, 0)]) {
+    const v = A.toV(P); assert.equal(v.length, A.CH.length); assert.ok(v.every(Number.isFinite));
+    const J = joints({ x: 0, z: 0, yaw: 0, ...P }), lo = Math.min(...J.legs.map((L) => Math.min(L.ankle[1], L.toe[1])));
+    assert.ok(lo > -0.05 && lo < 0.6, 'fötterna nära marken ' + lo.toFixed(2)); assert.ok(J.head[1] > J.pelvis[1], 'huvudet över bäckenet');
+  }
+  // utjämningen: inget hopp i ställningen mellan två bilder
+  let cur = null; const a = A.toV(A.run(0, 0)), b = A.toV(A.kick(A.RU));
+  cur = A.smooth(cur, a, 1 / 60, 10); const before = cur.slice(); A.smooth(cur, b, 1 / 60, 10);
+  assert.ok(cur.every((x, i) => Math.abs(x - before[i]) < 0.25));
+  // huvudet tittar mot bollen
+  const L = A.look(5, 1.65, 0, 0, 0, 0, 0); assert.ok(Math.abs(Math.abs(L.hy) - Math.PI / 2) < 0.4 || Math.abs(L.hy) === 1.25);
+});
+test('animationerna: skytten tar ansats och sparkar när foten når bollen; en hel serie animeras utan fel', () => {
+  const W = new FreeKick({ seed: 2, lvl: 1 }); W.update(0.3);
+  const k = W.owner, b = W.ball, d0 = Math.hypot(k.x - b.x, k.z - b.z), dx = -b.x, dz = -52.5 - b.z, l = Math.hypot(dx, dz);
+  W.userAct({ dir: [dx / l, dz / l], len: 0.3, pw: 0.6, side: 0.5 });
+  for (let i = 0; i < 20; i++) W.update(1 / 60);
+  assert.ok(Math.hypot(k.x - b.x, k.z - b.z) < d0, 'skytten närmar sig bollen'); assert.equal(W.state, 'kickoff');
+  for (let i = 0; i < 15; i++) W.update(1 / 60);
+  assert.equal(W.state, 'play'); assert.ok(Math.hypot(k.x - b.x, k.z - b.z) > 0.3);
+  const V = new FreeKick({ auto: true, seed: 9, lvl: 1 });
+  for (let i = 0; i < 60 * 120 && !V.over; i++) { V.update(1 / 60); V.events.length = 0; for (const p of V.poses()) assert.ok(Number.isFinite(p.P.lean) && Number.isFinite(p.P.legs[0].b)); }
+  assert.ok(V.over);
 });

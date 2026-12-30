@@ -5,6 +5,7 @@ import { PITCH, GOAL, BOX, R, step, predict, shot, newBall } from './physics.js'
 import { Match, SPEED } from './engine.js';
 import { makeNet, netStep, G2 } from './net.js';
 import { capsules, hitBody } from './body.js';
+import { RU } from './anim.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -53,7 +54,7 @@ export class FreeKick extends Match {
       if (bz > GZ + BOX.d + 1 || Math.abs(bx) > BOX.hw + 1) break;
     }
     this.fkDist = Math.round(Math.hypot(bx, bz - GZ));
-    this.state = 'kickoff'; this.stT = this.t; this.kicks = 0; this.kickT = 0; this.pass = null; this.queued = null; this.shotBy = null;
+    this.state = 'kickoff'; this.stT = this.t; this.pending = null; this.endWhy = null; this.kicks = 0; this.kickT = 0; this.pass = null; this.queued = null; this.shotBy = null;
     this.netAt = null; this.scorer = null; this.runs = [null, null]; this.steer = null; this.pick = null; this.path = [];
     Object.assign(this.ball, newBall(bx, bz)); this.net.touch = 0;
     const tg = { x: -bx, z: GZ - bz }, tl = Math.hypot(tg.x, tg.z), ux = tg.x / tl, uz = tg.z / tl;   // riktningen mot målet
@@ -61,7 +62,8 @@ export class FreeKick extends Match {
     const P = []; const put = (p, x, z) => { p.x = x; p.z = z; p.hx = x; p.hz = z; p.vx = p.vz = 0; p.act = null; p.cool = 0; p.tk = 0; p.jumpT = null; P.push(p); return p; };
     // ditt lag: bara skytten bakom bollen (användaren 2026-12-30: inga passningar, bara skott på mål)
     const side = bx > 2 ? -1 : bx < -2 ? 1 : r() < 0.5 ? -1 : 1;
-    const k = put(this.mkP(0, 10, 'fwd'), bx - ux * 1.8 + uz * side * 1.0, bz - uz * 1.8 - ux * side * 1.0); yawTo(k, bx, bz);   // snett bakom bollen, ansatsen
+    // högerfotad: ansatsen snett bakifrån från stödbenets sida (R = (−fz, fx) pekar mot sparkbenet, se rig.js)
+    const k = put(this.mkP(0, 10, 'fwd'), bx - ux * 2.3 + uz * 1.3, bz - uz * 2.3 - ux * 1.3); yawTo(k, bx, bz);
     // datorn: målvakt och mur
     const gk = put(this.mkP(1, 0, 'gk'), clamp(-bx * 0.08 + (bx > 0 ? -0.5 : 0.5), -2, 2), GZ + 0.6); yawTo(gk, bx, bz);
     const n = Math.max(2, (d < 21 ? 5 : d < 25 ? 4 : d < 29 ? 3 : 2) + (this.lvl === 2 && d < 28 ? 1 : 0) - (this.lvl === 0 && d > 21 ? 1 : 0));
@@ -82,7 +84,12 @@ export class FreeKick extends Match {
     this.t += dt;
     if (this.over) return;
     const st = this.state;
-    if (st === 'kickoff' && this.auto && this.owner && this.t - this.stT > 1.5) this.demoKick();
+    if (st === 'kickoff' && this.auto && this.owner && !this.pending && this.t - this.stT > 1.5) this.demoKick();
+    if (this.pending && this.t >= this.pending.t && this.state === 'kickoff') {   // foten träffar bollen
+      const pd = this.pending; pd.fire(); const q = pd.p;
+      if (q.act && q.act.k === 'kick') Object.assign(q.act, { ru: true, curl: pd.curl, hard: pd.hard });
+      this.pending = null;
+    }
     if (st === 'play' && this.t - this.kickT > LIVE) this.endTry('time');
     if (st === 'goal' && this.t - this.stT > 3.0) this.nextTry();
     if (st === 'after' && this.t - this.stT > 1.7) this.nextTry();
@@ -96,16 +103,41 @@ export class FreeKick extends Match {
       const sp = Math.hypot(f.vx, f.vz); f.yaw = sp > 0.4 ? Math.atan2(f.vx, f.vz) : Math.atan2(b.x - f.x, b.z - f.z); f.ph += dt * (4 + sp * 1.4); }
     this.acc += dt;
     while (this.acc >= 1 / 120) { this.acc -= 1 / 120; this.ballStep(); }
+    this.animate(dt);
   }
   // Demon i menyn: datorn tar frisparken själv.
   // Bara skott: ett svep mot målet från frisparken, inget annat (inga passningar, inga tryck, inga tacklingar).
-  planUser(g) { if (this.state !== 'kickoff') return null; const pl = super.planUser(g); return pl && pl.kind === 'shot' ? pl : null; }
-  userAct(g) { return this.planUser(g) ? super.userAct(g) : null; }
+  planUser(g) { if (this.state !== 'kickoff' || this.pending) return null; const pl = super.planUser(g); return pl && pl.kind === 'shot' ? pl : null; }
+  // Svepet väljer skottet; skytten tar sin ansats (två steg, anim.js RU) och skottet går när foten träffar bollen.
+  userAct(g) {
+    if (!this.planUser(g)) return null;
+    this.runUp(this.owner, g.dir, g.side, g.pw, () => { this.pending = null; super.userAct(g); });
+    return 'shot';
+  }
+  runUp(p, dir, curl, hard, fire) {
+    const b = this.ball, l = Math.hypot(dir[0], dir[1]) || 1, fx = dir[0] / l, fz = dir[1] / l, rx = -fz, rz = fx;
+    const to = { x: b.x - fx * 0.12 - rx * 0.2, z: b.z - fz * 0.12 - rz * 0.2 };   // stödfoten bredvid bollen, sparkfoten når den
+    p.act = { k: 'runup', t0: this.t, from: { x: p.x, z: p.z }, to, yaw: Math.atan2(fx, fz), curl, hard };
+    this.pending = { t: this.t + RU - 0.025, fire, p, curl, hard };   // när tån passerar bollen
+  }
+  // ansatsen: från startplatsen till stödfotens plats, vänder sig mot skottet
+  move(p, dt, frozen) {
+    const a = p.act;
+    if (a && a.k === 'runup') {
+      const k = Math.min(1, (this.t - a.t0) / (RU - 0.06)), e = k * k * (3 - 2 * k) * 0.35 + k * 0.65, ox = p.x, oz = p.z;
+      p.x = a.from.x + (a.to.x - a.from.x) * e; p.z = a.from.z + (a.to.z - a.from.z) * e;
+      p.vx = (p.x - ox) / Math.max(dt, 1e-3); p.vz = (p.z - oz) / Math.max(dt, 1e-3);
+      let dy = a.yaw - p.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); p.yaw += dy * Math.min(1, dt * 14);
+      return;
+    }
+    super.move(p, dt, frozen);
+  }
   userTap() { return null; }
   demoKick() {
     const p = this.owner, r = this.r;
     const side = this.ball.x > 0 ? -1 : 1, tx = side * (1.8 + r() * 1.5), ty = 1.5 + r() * 0.8;
-    this.kick(p, shot(this.foot(p), tx, ty, GZ, 25 + r() * 5, -side * (2 + r() * 3)), 'shot', null, { x: tx, z: GZ });
+    const dx = tx - this.ball.x, dz = GZ - this.ball.z, l = Math.hypot(dx, dz), curl = -side * (2 + r() * 3);
+    this.runUp(p, [dx / l, dz / l], -curl / 9.5, 0.7, () => { this.pending = null; this.kick(p, shot(this.foot(p), tx, ty, GZ, 25 + r() * 5, curl), 'shot', null, { x: tx, z: GZ }); });
   }
   kick(p, v, kind, to, target) {
     const first = this.state === 'kickoff';
@@ -125,6 +157,7 @@ export class FreeKick extends Match {
   carry(p) { if (this.state === 'kickoff') return; super.carry(p); }   // bollen ligger still på platsen tills frisparken tas
   endTry(why) {
     if (this.state !== 'play') return;
+    this.endWhy = why;
     this.state = 'after'; this.stT = this.t; this.pass = null; this.queued = null;
     const T = { save: ['RÄDDAD', '#9fb8ff'], clear: ['RENSAD', '#9fb8ff'], miss: ['UTANFÖR', '#ffffff'], time: ['INGET MÅL', '#ffffff'] }[why];
     if (!(why === 'save' && this.texts.some((m) => m.text === 'RÄDDNING!' && this.t - m.t0 < 0.6))) this.say(T[0], { dur: 1.4, y: 0.3, color: T[1] });   // inte två texter om samma räddning
@@ -178,7 +211,7 @@ export class FreeKick extends Match {
       const jumping = p.jumpT != null && this.t - p.jumpT > 0 && this.t - p.jumpT < 0.6;
       if (b.y < 0.95 && !jumping) continue;   // låga bollar tas eller blockeras med foten (pickup)
       // fort boll: kolla också mellanlägen i steget, så att ett hårt skott inte smiter igenom ett ben (38 m/s = 32 cm per steg)
-      const caps = capsules(this.poseOf(p).P), n = sp > 15 ? 3 : 1; let part = null;
+      const caps = capsules(this.targetPose(p).P), n = sp > 15 ? 3 : 1; let part = null;
       for (let k = n - 1; k >= 0 && !part; k--) {
         const q = k ? { ...b, x: b.x - b.vx * k / n / 120, y: b.y - b.vy * k / n / 120, z: b.z - b.vz * k / n / 120 } : b;
         part = hitBody(q, caps); if (part && q !== b) Object.assign(b, q);
