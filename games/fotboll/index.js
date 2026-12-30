@@ -21,7 +21,7 @@ export const YTTERFOT = {
 function start(api) {
   const D = api.data();   // { opt: { lvl, len, vib }, stats: { '0': [v, o, f] … }, tips }
   const root = api.root;
-  let W = null, fx = makeFx(), last = 0, dirty = true, overAt = 0, asked = false, lastKind = null, cam = null, result = null;
+  let W = null, fx = makeFx(), last = 0, murT = 0, dirty = true, overAt = 0, asked = false, lastKind = null, cam = null, result = null;
 
   const cv = el('canvas', { class: 'tn-cv', 'aria-label': 'Fotbollsplanen. Svep för att passa och skjuta.' });
   const ctx = cv.getContext('2d');
@@ -63,7 +63,7 @@ function start(api) {
   }
   function tip() {
     if (!W || (D.tips || 0) > 3 || W.clock > 900) return null;
-    if (W.owner && W.owner.t === 0) return W.clock < 300 ? 'Svep mot en lagkamrat för att passa' : 'Svep mot målet för att skjuta';
+    if (W.owner && W.owner.t === 0) return W.owner.z < -22 ? 'Svep mot målet för att skjuta' : 'Svep mot en lagkamrat för att passa';
     if (W.owner && W.owner.t === 1) return 'Svep för att tackla';
     if (W.pass && W.pass.from.t === 1) return 'Svep för att bryta passningen';
     if (W.pass && W.pass.from.t === 0 && !W.queued) return 'Svep nu så spelar han bollen direkt';
@@ -207,6 +207,9 @@ function start(api) {
       const gp = api.panelKind(), k = gp ? gp.kind : null;
       if (k !== lastKind) { lastKind = k; dirty = true; }
       if (W && !gp) { W.update(dt * (W.state === 'goal' && W.t - W.stT < 1.1 ? 0.3 : sw && sw.pts.length > 2 ? 0.55 : 1)); events(); dirty = true; }   // målet i slow motion; medan du sveper går tiden långsammare så att du hinner sikta
+      if (W && !gp && W.state === 'play' && t - murT > 2300) {   // publikens sorl, starkare när du närmar dig målet
+        murT = t; api.sound(W.ball.z < -30 && W.last === 0 ? 'murmur2' : 'murmur');
+      }
       if (overAt && t - overAt > 2600 && !gp) { overAt = 0; api.panel({ kind: 'end' }); }
       if (!dirty) return;
       dirty = false;

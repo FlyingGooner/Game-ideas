@@ -59,6 +59,8 @@ export const SFX = {
   netSwish: () => noise(0.45, 0.4, 2600, 0.6, 0, (k) => Math.sin(Math.PI * Math.min(1, k * 2)) * (1 - k)),
   block: () => { knock(220, 0.1, 1.3); noise(0.12, 0.4, 600, 0.9); },
   thud: () => knock(240, 0.06, 0.6),
+  murmur: () => noise(2.6, 0.035, 650, 0.35, 0, (k) => Math.sin(Math.PI * k)),   // publikens sorl, svagt
+  murmur2: () => { noise(2.6, 0.075, 820, 0.4, 0, (k) => Math.sin(Math.PI * k)); clap(6, 2.2, 0.08); },   // sorlet växer nära målet
   whistle: () => { tone(2300, 0.35, 0.05, 'sine', 0, 2380); tone(2250, 0.5, 0.05, 'sine', 0.42, 2350); },
   // startackordet: en egen svävande dur-treklang med ett glitter ovanpå
   start: () => {
