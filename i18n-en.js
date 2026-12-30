@@ -129,6 +129,7 @@ I18N.add({
   'Du spelar i rött och anfaller uppåt. Den som har bollen dribblar själv – du bestämmer när och vart bollen ska.': 'You play in red and attack up the screen. The player on the ball dribbles by himself – you decide when and where the ball goes.',
   'Passa': 'Pass', 'Skruv': 'Curl', 'Skjut': 'Shoot', 'Försvara': 'Defend', 'Siktet': 'The aim',
   'Svep mot en lagkamrat. Ett kort svep blir en passning längs marken, ett långt svep en luftboll. Snabbare svep = hårdare.': 'Swipe towards a teammate. A short swipe is a pass along the ground, a long swipe a ball in the air. A faster swipe = harder.',
+  'Tryck': 'Tap', 'Tryck på en lagkamrat för en snabb passning. I försvar: tryck nära en spelare för att byta till honom.': 'Tap a teammate for a quick pass. When defending: tap near a player to switch to him.',
   'Böj svepet så svänger luftbollen.': 'Bend the swipe and the ball in the air curls.',
   'Svep mot målet. Längre svep går högre, snabbare svep hårdare men mindre exakt. Ringen visar ungefär var bollen tar.': 'Swipe towards the goal. A longer swipe goes higher, a faster swipe harder but less accurate. The ring shows roughly where the ball ends up.',
   'När datorn har bollen: svep så glidtacklar din spelare (gul ring). Svep medan datorn passar så spurtar han in och bryter.': 'When the CPU has the ball: swipe and your player (yellow ring) slide tackles. Swipe while the CPU passes and he sprints in to cut it out.',

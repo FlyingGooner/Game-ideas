@@ -15,9 +15,11 @@ const TEAM_COL = ['#ff5a6e', '#6fa0ff'];
 export function camera(W, w, h, o = {}) {
   const b = W.ball, cs = W._cam || (W._cam = { x: b.x, z: b.z, t: W.t });
   const dt = clamp(W.t - cs.t, 0, 0.1); cs.t = W.t;
-  const tx = clamp(b.x * 0.75, -PITCH.hw + 12, PITCH.hw - 12), tz = clamp(b.z, -PITCH.hl - 4, PITCH.hl + 8), k = dt ? 1 - Math.exp(-dt * 3.2) : 1;
+  const sc = W.state === 'goal' && W.scorer, fz = sc ? sc.z : b.z, fx = sc ? sc.x : b.x;   // vid mål: kameran följer målskytten
+  const tx = clamp(fx * (sc ? 1 : 0.75), -PITCH.hw + 12, PITCH.hw - 12), tz = clamp(fz, -PITCH.hl + (sc ? 8 : 13), PITCH.hl + 4), k = dt ? 1 - Math.exp(-dt * (sc ? 5 : 3.2)) : 1;
   cs.x += (tx - cs.x) * k; cs.z += (tz - cs.z) * k;
-  const look = [cs.x, 0, cs.z - 7], hi = o.preview ? 15 : 11.5, back = o.preview ? 18 : 13.5;
+  const end = clamp((-28 - cs.z) / 12, 0, 1), look = [cs.x, 0, cs.z - (sc ? 3 : 7) + end * 2], hi0 = (o.preview ? 15 : 11.5) + end * 4, back0 = (o.preview ? 18 : 13.5) - end * 1.5;
+  const gz = W.state === 'goal' ? Math.min(1, (W.t - W.stT) / 0.6) * Math.min(1, Math.max(0, 3.2 - (W.t - W.stT)) / 0.8) : 0, zm = 1 - 0.38 * gz * gz * (3 - 2 * gz), hi = hi0 * zm, back = back0 * zm;   // zoom in vid mål   // nära målet: högre och brantare, så att målet syns och inte läktaren
   const eye = [look[0], hi, look[2] + back];
   const th = Math.atan2(hi, back);
   const c = { eye, yaw: Math.PI, th, F: Math.min(w * 1.25, h * 0.68), cx: w / 2, cy: h * (o.preview ? 0.5 : 0.46), w, h };
@@ -111,6 +113,19 @@ function markers(ctx, c, W) {
     if (!mine && !W.auto) { const p = W.selected(); if (p && p.boost > t) ring(ctx, c, p.x, p.z, 1.1, '#7cf29a', 2); }
   }
   if (W.owner && W.owner.t === 1 && !W.auto) ring(ctx, c, W.owner.x, W.owner.z, 0.8, 'rgba(111,160,255,0.85)', 2);
+  // lagkamrater utanför bild: en liten pil i kanten åt det hållet (när du har bollen)
+  if (!W.auto && W.owner && W.owner.t === 0) {
+    const m = 14, top = 70, bot = c.h - 70, cx = c.w / 2, cy = c.h / 2;
+    for (const p of W.team(0)) {
+      if (p === W.owner || p.role === 'gk' || p.z > W.owner.z + 6) continue;   // inte backarna långt bakom
+      const q = P(c, p.x, 1, p.z);
+      if (q[2] > 0.5 && q[0] > -4 && q[0] < c.w + 4 && q[1] > top - 30 && q[1] < c.h + 4) continue;
+      let dx = q[0] - cx, dy = q[1] - cy; if (q[2] <= 0.5) { dx = -dx; dy = Math.abs(dy) + 1e3; }
+      const k = Math.min((cx - m) / Math.max(1e-3, Math.abs(dx)), ((dy > 0 ? bot - cy : cy - top)) / Math.max(1e-3, Math.abs(dy))), x = cx + dx * k, y = cy + dy * k, a = Math.atan2(dy, dx);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillStyle = 'rgba(232,52,74,0.85)'; ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(-5, -6); ctx.lineTo(-5, 6); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    }
+  }
 }
 // Siktet som i Matchboll: prickar längs bollens bana (samma fysik) och en pulserande ring där den landar/når målet.
 function aimGuide(ctx, c, W, pl) {

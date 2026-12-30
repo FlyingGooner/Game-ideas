@@ -89,7 +89,7 @@ function start(api) {
     const ox = g1[0] - g0[0], oz = g1[1] - g0[1], ol = Math.hypot(ox, oz) || 1;
     return { dir: [ox / ol, oz / ol], len: L / ch, pw, side };
   }
-  const label = (pl, g) => !pl ? (W && W.pass && W.pass.from.t === 1 ? 'BRYT' : 'TACKLA') : pl.kind === 'shot' ? (pl.ahead ? 'DIREKTSKOTT ' : 'SKOTT ') + Math.round(pl.speed * 3.6) + ' km/h' : pl.ahead ? 'DIREKTPASS' : pl.kind === 'loft' ? (g.side ? 'LYFT MED SKRUV' : 'LYFT') : 'PASS';
+  const label = (pl, g) => !pl ? (W && (W.state !== 'play' || (W.owner && W.owner.t === 0) || (W.pass && W.pass.from.t === 0)) ? null : W && W.pass && W.pass.from.t === 1 ? 'BRYT' : 'TACKLA') : pl.kind === 'shot' ? (pl.ahead ? 'DIREKTSKOTT ' : 'SKOTT ') + Math.round(pl.speed * 3.6) + ' km/h' : pl.ahead ? 'DIREKTPASS' : pl.kind === 'loft' ? (g.side ? 'LYFT MED SKRUV' : 'LYFT') : 'PASS';
   cv.addEventListener('pointerdown', (e) => {
     api.unlock(); if (sw) return;
     sw = { id: e.pointerId, pts: [at(e)] }; trail = { pts: sw.pts, live: true };
@@ -108,6 +108,10 @@ function start(api) {
     const g = readSwipe(s.pts);
     trail = { pts: s.pts, live: false, label: g ? label(W.planUser(g), g) : null, end: now() };
     if (g) W.userAct(g);
+    else if (s.pts.length < 30 && cam) {   // tryck: passa till den du trycker på, eller byt försvarare
+      const [x, y] = s.pts[0], q = ground(cam, x, y);
+      if (q && W.userTap(q[0], q[1]) === 'pick') api.sound('thud');
+    }
   });
   cv.addEventListener('pointercancel', () => { sw = null; trail = null; live = null; });
   function onKey(e) {   // tangentbord: mellanslag passar (eller tacklar), S skjuter
@@ -151,6 +155,7 @@ function start(api) {
         el('p', { class: 'muted', text: 'Du spelar i rött och anfaller uppåt. Den som har bollen dribblar själv – du bestämmer när och vart bollen ska.' }),
         el('ul', { class: 'tn-list' },
           li('Passa', 'Svep mot en lagkamrat. Ett kort svep blir en passning längs marken, ett långt svep en luftboll. Snabbare svep = hårdare.'),
+          li('Tryck', 'Tryck på en lagkamrat för en snabb passning. I försvar: tryck nära en spelare för att byta till honom.'),
           li('Skruv', 'Böj svepet så svänger luftbollen.'),
           li('Skjut', 'Svep mot målet. Längre svep går högre, snabbare svep hårdare men mindre exakt. Ringen visar ungefär var bollen tar.'),
           li('Direkt', 'Svep medan passningen är på väg, så spelar mottagaren bollen direkt när den kommer – motståndarna hinner mindre.'),
@@ -200,7 +205,7 @@ function start(api) {
       if (!cw) resize();
       const gp = api.panelKind(), k = gp ? gp.kind : null;
       if (k !== lastKind) { lastKind = k; dirty = true; }
-      if (W && !gp) { W.update(dt); events(); dirty = true; }
+      if (W && !gp) { W.update(dt * (W.state === 'goal' && W.t - W.stT < 1.1 ? 0.3 : sw && sw.pts.length > 2 ? 0.55 : 1)); events(); dirty = true; }   // målet i slow motion; medan du sveper går tiden långsammare så att du hinner sikta
       if (overAt && t - overAt > 2600 && !gp) { overAt = 0; api.panel({ kind: 'end' }); }
       if (!dirty) return;
       dirty = false;

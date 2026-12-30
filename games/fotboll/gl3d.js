@@ -19,12 +19,13 @@ function pitchTex() {
   const X = (m) => ((m + M.x) / (2 * M.x)) * W, Z = (m) => ((m + M.z) / (2 * M.z)) * H;
   x.fillStyle = '#2f5f22'; x.fillRect(0, 0, W, H);
   for (let z = -PITCH.hl, i = 0; z < PITCH.hl - 0.01; z += 105 / 18, i++) { x.fillStyle = i % 2 ? '#418230' : '#3a7629'; x.fillRect(X(-PITCH.hw - 2), Z(z), X(PITCH.hw + 2) - X(-PITCH.hw - 2), Z(z + 105 / 18) - Z(z) + 1); }
+  for (let xx = -PITCH.hw, i = 0; xx < PITCH.hw - 0.01; xx += 68 / 8, i++) { x.fillStyle = i % 2 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.035)'; x.fillRect(X(xx), Z(-PITCH.hl), X(xx + 68 / 8) - X(xx), Z(PITCH.hl) - Z(-PITCH.hl)); }   // klippt i rutor
   const img = x.getImageData(0, 0, W, H), d = img.data;
   for (let i = 0; i < d.length; i += 4) { const n = (r() - 0.5) * 14; d[i] += n; d[i + 1] += n * 1.2; d[i + 2] += n * 0.6; }
   x.putImageData(img, 0, 0);
   for (let i = 0; i < 900; i++) {   // slitage i målområdena och mitten
     const e = i % 3 === 0 ? 0 : i % 3 === 1 ? -1 : 1, mx = (r() - 0.5) * (e ? 10 : 6), mz = e ? e * (PITCH.hl - r() * r() * 7) : (r() - 0.5) * 6, rr = 1 + r() * 4;
-    x.fillStyle = 'rgba(120,96,52,' + (0.03 + r() * 0.07).toFixed(3) + ')'; x.beginPath(); x.ellipse(X(mx), Z(mz), rr * 1.3, rr * 2, 0, 0, Math.PI * 2); x.fill();
+    x.fillStyle = 'rgba(' + (e ? '110,100,58,' : '70,92,40,') + (0.02 + r() * (e ? 0.06 : 0.03)).toFixed(3) + ')'; x.beginPath(); x.ellipse(X(mx), Z(mz), rr * 1.3, rr * 2, 0, 0, Math.PI * 2); x.fill();
   }
   return cv;
 }

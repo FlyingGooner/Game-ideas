@@ -35,7 +35,9 @@
   - Swipe towards a teammate: pass. A short swipe goes along the ground, a long swipe in the air. Faster = harder. Bend the swipe to curl a ball in the air.
   - Swipe towards the goal: shot. The aim goes up to the goal: dots show the path and the ring in the goal roughly where the ball ends up (red = off target). A longer swipe goes higher, faster is harder but less accurate.
   - Swipe while a pass is on its way to your player: he plays it first time when it arrives (FIRST-TIME PASS, FIRST-TIME SHOT), so the opponents get less time. Slightly less accurate.
-- Defending: when the CPU has the ball your team moves by itself and one player presses. Swipe and he slide tackles. Swipe while the CPU passes and he sprints in to cut it out.
+- Tap a teammate: a quick pass to him. While you swipe, time slows down a little so you have time to aim. Red arrows at the edge show teammates off screen.
+- Defending: when the CPU has the ball your team moves by itself and one player presses. Swipe and he slide tackles. Swipe while the CPU passes and he sprints in to cut it out. Tap near another player to switch to him.
+- Goals are shown in slow motion, and the camera follows the scorer as he celebrates.
 - Throw-ins, corners and goal kicks are taken automatically. With a keyboard: space passes or tackles, S shoots.
 
 ## Settings

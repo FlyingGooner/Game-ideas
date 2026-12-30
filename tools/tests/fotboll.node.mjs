@@ -49,3 +49,13 @@ test('svep innan du får bollen: mottagaren spelar den direkt', () => {
   for (let i = 0; i < 400 && kicks < 1; i++) { W.update(1 / 60); kicks += W.events.filter((e) => e.k === 'kick' && e.team === 0).length; W.events.length = 0; if (W.owner && W.owner.t === 1) break; }
   assert.ok(kicks === 1 || (W.owner && W.owner.t === 1), 'direktpassningen gick iväg (eller datorn bröt)');
 });
+test('tryck: på en lagkamrat passar, i försvar byter spelare', () => {
+  const W = new Match({ lvl: 1, seed: 2 });
+  for (let i = 0; i < 90; i++) W.update(1 / 60);
+  const o = W.owner, q = W.team(0).find((p) => p.role === 'mid' && p !== o && Math.hypot(p.x - o.x, p.z - o.z) < 30);
+  assert.ok(['pass', 'loft'].includes(W.userTap(q.x, q.z))); assert.equal(W.pass && W.pass.to, q);
+  const V = new Match({ lvl: 1, seed: 3 });
+  for (let i = 0; i < 2000 && !(V.owner && V.owner.t === 1 && V.state === 'play'); i++) V.update(1 / 60);
+  const far = V.team(0).filter((p) => p.role !== 'gk').sort((a, b) => Math.hypot(b.x - V.ball.x, b.z - V.ball.z) - Math.hypot(a.x - V.ball.x, a.z - V.ball.z))[0];
+  assert.equal(V.userTap(far.x, far.z), 'pick'); assert.equal(V.selected(), far);
+});
