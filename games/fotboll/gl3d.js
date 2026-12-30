@@ -43,7 +43,8 @@ function adTex() {
 }
 function netTex() {
   const cv = canvas(64, 64), x = cv.getContext('2d');
-  x.strokeStyle = 'rgba(245,245,250,0.95)'; x.lineWidth = 3.5;
+  x.fillStyle = 'rgba(255,255,255,0.1)'; x.fillRect(0, 0, 64, 64);   // svag ton så att nätet syns på avstånd
+  x.strokeStyle = 'rgba(245,245,250,1)'; x.lineWidth = 5;
   x.beginPath(); x.moveTo(0, 32); x.lineTo(32, 0); x.lineTo(64, 32); x.lineTo(32, 64); x.closePath(); x.stroke();
   return cv;
 }
@@ -202,7 +203,7 @@ function bodyParts(p, near) {
     seg(L.hip, mid, 0.09, K.shorts, 0.082); seg(mid, L.knee, 0.072, p.skin, 0.062);
     seg(L.knee, L.ankle, 0.064, K.socks, 0.05);
     const fd = norm(sub(L.toe, L.ankle)), side = norm(cross(fd, [0, 1, 0])), up = cross(side, fd);
-    parts.push({ g: 'sphere', m: oriented(mix3(L.ankle, L.toe, 0.55), side, up, fd, [0.058, 0.048, 0.14]), c: col(K.shoe) });
+    parts.push({ g: 'sphere', m: oriented(mix3(L.ankle, L.toe, 0.55), side, up, fd, [0.058, 0.048, 0.14]), c: col(p.boot || K.shoe) });
   }
   const P0 = J.pelvis, U = J.U;
   ell(add(P0, mul(U, -0.02)), [0.2, 0.14, 0.14], K.shorts);
@@ -210,7 +211,12 @@ function bodyParts(p, near) {
   ell(add(P0, mul(U, 0.45)), [0.225, 0.08, 0.12], K.shirt);
   seg(add(P0, mul(U, 0.5)), J.head, 0.052, p.skin);
   ball(J.head, 0.12, p.skin);
-  ell(add(add(J.head, mul(U, 0.035)), mul(J.F, -0.025)), [0.124, 0.105, 0.125], p.hair);
+  const st = p.style || 0;   // frisyrer: vanlig, kort, lång, rakad, knut
+  if (st === 0 || st === 4) ell(add(add(J.head, mul(U, 0.035)), mul(J.F, -0.025)), [0.124, 0.105, 0.125], p.hair);
+  else if (st === 1) ell(add(add(J.head, mul(U, 0.05)), mul(J.F, -0.02)), [0.122, 0.085, 0.122], p.hair);
+  else if (st === 2) { ell(add(add(J.head, mul(U, 0.03)), mul(J.F, -0.03)), [0.128, 0.11, 0.13], p.hair); ell(add(add(J.head, mul(U, -0.06)), mul(J.F, -0.09)), [0.1, 0.12, 0.06], p.hair); }
+  else ell(add(add(J.head, mul(U, 0.045)), mul(J.F, -0.02)), [0.121, 0.08, 0.121], '#2a221c');
+  if (st === 4) ball(add(add(J.head, mul(U, 0.1)), mul(J.F, -0.1)), 0.045, p.hair);
   if (near) for (const s of [-1, 1]) ball(add(add(J.head, mul(J.F, 0.11)), add(mul(J.R, s * 0.042), mul(U, 0.01))), 0.014, '#1a1a1a');
   for (const A of J.arms) {
     const gl = !!K.gloves, mid = mix3(A.sh, A.el, gl ? 1 : 0.55);

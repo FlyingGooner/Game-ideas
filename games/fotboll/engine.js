@@ -24,6 +24,7 @@ export const KITS = [
   { row: 0, shirt: '#e8344a', sleeve: '#e8344a', shorts: '#f4f4f4', socks: '#e8344a', shoe: '#1a1a1a' },
   { row: 1, shirt: '#2f6fe0', sleeve: '#2f6fe0', shorts: '#14204a', socks: '#2f6fe0', shoe: '#f4f4f4' },
 ];
+const BOOTS = ['#1a1a1a', '#f4f4f4', '#ff5a2e', '#36d6e7', '#c8f03c', '#1a1a1a', '#ffd23f'];
 export const REF_KIT = { shirt: '#16161c', sleeve: '#16161c', shorts: '#16161c', socks: '#16161c', shoe: '#1a1a1a' };
 export const GK_KITS = [
   { row: 2, shirt: '#c8f03c', sleeve: '#c8f03c', shorts: '#1a1a1a', socks: '#c8f03c', shoe: '#1a1a1a', gloves: '#f4f4f4' },
@@ -600,7 +601,7 @@ export class Match {
         if (p.t === this.scored) { const j = Math.max(0, Math.sin((t - this.stT) * 7 + p.i)) * 0.25; P.y = j; P.arms = [{ p: 2.9, s: 0.4, e: 0.1 }, { p: 2.9, s: 0.4, e: 0.1 }]; P.legs = [{ a: 0.2, b: j > 0.05 ? 0.8 : 0.3 }, { a: 0, b: 0.3 }]; }
         else if (p.role !== 'gk') { P.lean = 0.35; P.arms = [{ p: 0.6, s: 0.25, e: 1.2 }, { p: 0.6, s: 0.25, e: 1.2 }]; }
       }
-      out.push({ P, kit: p.kit, skin: p.skin, hair: p.hair, who: p.role === 'gk' ? 'keeper' : 'pl', team: p.t, sel: p === sel, num: p.num });
+      out.push({ P, kit: p.kit, skin: p.skin, hair: p.hair, who: p.role === 'gk' ? 'keeper' : 'pl', team: p.t, sel: p === sel, num: p.num, style: (p.i * 7 + p.t * 3) % 5, boot: BOOTS[(p.i * 5 + p.t * 2) % BOOTS.length] });
     }
     const f = this.ref, run = Math.min(1, Math.hypot(f.vx, f.vz) / 6.5), ph = f.ph;
     out.push({ P: { x: f.x, z: f.z, yaw: f.yaw, lean: 0.05 + run * 0.15,
