@@ -53,6 +53,13 @@ export const SFX = {
   fault: () => tone(1250, 0.22, 0.04, 'square'),
   cheer: () => { clap(70, 1.4, 0.5); noise(1.6, 0.18, 1100, 0.5, 0, (k) => Math.sin(Math.PI * k)); },
   groan: () => { noise(0.9, 0.16, 380, 0.6, 0, (k) => Math.sin(Math.PI * k)); clap(18, 0.9, 0.25); },
+  // Ytterfot: sparken, stolpen, nätet, block (tackling, räddning), studs och visslan
+  kick: () => { knock(160, 0.12, 1.6); noise(0.08, 0.5, 1800, 0.8); knock(700, 0.04, 0.5); },
+  post: () => { knock(1900, 0.05, 1.2); [1320, 1990, 2640].forEach((f, i) => tone(f, 0.9 - i * 0.2, 0.03 / (i + 1), 'sine')); },
+  netSwish: () => noise(0.45, 0.4, 2600, 0.6, 0, (k) => Math.sin(Math.PI * Math.min(1, k * 2)) * (1 - k)),
+  block: () => { knock(220, 0.1, 1.3); noise(0.12, 0.4, 600, 0.9); },
+  thud: () => knock(240, 0.06, 0.6),
+  whistle: () => { tone(2300, 0.35, 0.05, 'sine', 0, 2380); tone(2250, 0.5, 0.05, 'sine', 0.42, 2350); },
   // startackordet: en egen svävande dur-treklang med ett glitter ovanpå
   start: () => {
     [[262, 0], [330, 0.08], [392, 0.16], [523, 0.24]].forEach(([f, at]) => { tone(f, 2.2, 0.07, 'triangle', at); tone(f * 1.005, 2.2, 0.04, 'sine', at); });

@@ -1,5 +1,5 @@
 // store.js – sparning i Game ideas (gi.data): inställningar, valt fack, spelet som pågick (cur), Kungsdrag (partiet, val,
-// resultat per nivå) och Matchboll (val, resultat, ställningen), export/import (U5). Ingen DOM; testas i Node. Allt som läses in går igenom validate().
+// resultat per nivå) och Matchboll (val, resultat, ställningen) och Ytterfot (val, resultat), export/import (U5). Ingen DOM; testas i Node. Allt som läses in går igenom validate().
 export const KEY = 'gi.data';
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -46,9 +46,16 @@ function tennisStats(o) {
   for (let i = 0; i < 3; i++) { const r = o[i]; if (Array.isArray(r)) out[i] = [int(r[0], 0, 1e6, 0), int(r[1], 0, 1e6, 0)]; }
   return out;
 }
+// Ytterfot (fotboll, 0.7.0): val (nivå, matchlängd, vibration), vinster/oavgjorda/förluster per nivå, tips.
+function fotboll(o) {
+  const f = isObj(o) ? o : {}, op = isObj(f.opt) ? f.opt : {}, st = isObj(f.stats) ? f.stats : {}, stats = {};
+  for (let i = 0; i < 3; i++) { const r = st[i]; if (Array.isArray(r)) stats[i] = [int(r[0], 0, 1e6, 0), int(r[1], 0, 1e6, 0), int(r[2], 0, 1e6, 0)]; }
+  return { opt: { lvl: int(op.lvl, 0, 2, 1), len: int(op.len, 0, 2, 1), vib: op.vib !== false }, stats, tips: int(f.tips, 0, 99, 0) };
+}
 export const defaults = () => ({ settings: { sound: true, intro: true, backup: { last: null, asked: null, remind: 'month' } }, sel: 0, cur: null,
   chess: { game: null, opt: chessOpt({}), stats: {} },
-  tennis: { opt: tennisOpt({}), stats: {}, match: null, tips: 0, tour: tennisTour(null) } });
+  tennis: { opt: tennisOpt({}), stats: {}, match: null, tips: 0, tour: tennisTour(null) },
+  fotboll: fotboll(null) });
 export function validate(o) {
   const d = defaults();
   if (!isObj(o)) return d;
@@ -61,11 +68,13 @@ export function validate(o) {
   d.chess = { game: chessGame(c.game), opt: chessOpt(isObj(c.opt) ? c.opt : {}), stats: chessStats(c.stats) };
   const tn = isObj(o.tennis) ? o.tennis : {};
   d.tennis = { opt: tennisOpt(isObj(tn.opt) ? tn.opt : {}), stats: tennisStats(tn.stats), match: tennisMatch(tn.match), tips: int(tn.tips, 0, 99, 0), tour: tennisTour(tn.tour) };
+  d.fotboll = fotboll(o.fotboll);
   return d;
 }
 // Spelade partier och matcher mot datorn (för backup-påminnelsen och importrutan).
 export const plays = (d) => Object.values(d.chess.stats).reduce((n, r) => n + r[0] + r[1] + r[2], 0)
-  + Object.values(d.tennis.stats).reduce((n, r) => n + r[0] + r[1], 0);
+  + Object.values(d.tennis.stats).reduce((n, r) => n + r[0] + r[1], 0)
+  + Object.values(d.fotboll.stats).reduce((n, r) => n + r[0] + r[1] + r[2], 0);
 
 // Nycklar som 0.2–0.3.35 lämnade kvar: tas bort vid start (0.3.36, appen började om utan spel). gi.pwd = koden till backup-filerna (0.4.0).
 export const KEEP = ['gi.data', 'gi.lang', 'gi.install', 'gi.pwd'];

@@ -4,7 +4,7 @@ Allt sparas i `localStorage` på enheten:
 - `gi.data` – JSON, läses alltid via `validate()` i `store.js`:
   - `settings`: `sound`, `intro` (bool); `backup`: `{last, asked}` (datum `ÅÅÅÅ-MM-DD` eller null), `remind` (`week` | `month` | `off`). `crt` och `pixel` (scanlines, retropixlar) togs bort 0.4.0 och rensas vid inläsning.
   - `sel`: valt fack (heltal 0–99)
-  - `cur`: id för spelet som var öppet (`schack`, `tennis`) eller null – öppnas igen vid start
+  - `cur`: id för spelet som var öppet (`schack`, `tennis`, `fotboll`) eller null – öppnas igen vid start
   - `chess` (Kungsdrag):
     - `game`: partiet eller null: `mode` (`ai` | `two`), `lvl` (0–7), `me` (0 vit, 1 svart), `clock` (0–5, se SPEC), `flip` (bool), `moves` (drag som `e2e4`/`e7e8q`, högst 1000; spelas om från start och slutar vid första ogiltiga), `t` (ms kvar för vit och svart), `started` (bool), `over` (null eller `{res: '1-0' | '0-1' | '½-½', why: 'mate' | 'stalemate' | 'fifty' | 'rep' | 'material' | 'time' | 'resign' | 'agree'}`)
     - `opt`: senaste val för nytt parti: `mode`, `lvl`, `color` (0 vit, 1 svart, 2 slump), `clock`, `flip`
@@ -15,6 +15,10 @@ Allt sparas i `localStorage` på enheten:
     - `stats`: per nivå `"0"`–`"2"`: `[vinster, förluster]`
     - `tips`: antal startade matcher (0–99); tipsen på banan visas de första gångerna
     - `tour` (0.5.4): turneringen `{r: omgången du är på 0–3, best: bästa omgång du nått 0–4, cups: vunna turneringar}`
+  - `fotboll` (Ytterfot, 0.7.0):
+    - `opt`: senaste val för ny match: `lvl` (0–2), `len` (0–2 = 3, 5 eller 8 minuter), `vib` (vibration, bool)
+    - `stats`: per nivå `"0"`–`"2"`: `[vinster, oavgjorda, förluster]`
+    - `tips`: antal startade matcher (0–99). En pågående match sparas inte.
 - `gi.pwd` – koden till backup-filerna (skapas av appen, eller egen).
 - `gi.lang` – valt språk. `gi.install` – installationsradens läge (`install.js`).
 - `sessionStorage` `gi.bootfix` – bara startskyddets flagga.

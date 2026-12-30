@@ -1,0 +1,283 @@
+// games/fotboll/gl3d.js – Ytterfot i 3D med WebGL2 (samma grund som Matchboll: games/tennis/gl3d.js). Hela planen i
+// kvällsljus med klippta ränder och alla linjer, två mål med nät (buktar ut vid mål), reklamskyltar runt om, läktare på
+// alla fyra sidor med publik som jublar, strålkastarmaster. Spelarna är mjuka former på leder (rig.js), bollen har egen
+// dekor och snurrar. Skuggkartan följer kameran. Saknas WebGL2 returnerar gl3d() null och art.js ritar i 2D.
+import { Mesh, G, hexCol, segment, oriented, basis, ID, normalMat, mmul, upload, program, texture, canvas, geoMesh, sphereGeo, VS, FS, SVS, SFS, add, mul, norm, cross, dot, sub, mix3 } from '../tennis/gl3d.js';
+import { PITCH, GOAL, BOX, R } from './physics.js';
+import { joints } from './rig.js';
+import { rng } from './engine.js';
+import { glMatrices, P as project } from './art.js';
+
+const M = { x: 46, z: 64 };   // gräset utanför linjerna
+const BRANDS = ['YTTERFOT', 'GAME IDEAS', 'MATCHBOLL', 'KUNGSDRAG', 'PASSA & SKJUT', 'SVEP'];
+const CROWD = ['#e8e4dc', '#d6d0c4', '#8d96a8', '#5d6b85', '#e8344a', '#b42a3a', '#2f4a7a', '#e0b84c', '#f2f2f2', '#3a3a40', '#2f6fe0', '#36d6e7', '#e8344a', '#2f6fe0'];
+const SKINC = ['#e8b890', '#c98f66', '#8a5a3c', '#f0c8a0', '#a06a4a', '#d8a882'];
+
+/* ---------- Texturer ---------- */
+function pitchTex() {
+  const W = 1024, H = 2048, cv = canvas(W, H), x = cv.getContext('2d'), r = rng(3);
+  const X = (m) => ((m + M.x) / (2 * M.x)) * W, Z = (m) => ((m + M.z) / (2 * M.z)) * H;
+  x.fillStyle = '#2f5f22'; x.fillRect(0, 0, W, H);
+  for (let z = -PITCH.hl, i = 0; z < PITCH.hl - 0.01; z += 105 / 18, i++) { x.fillStyle = i % 2 ? '#418230' : '#3a7629'; x.fillRect(X(-PITCH.hw - 2), Z(z), X(PITCH.hw + 2) - X(-PITCH.hw - 2), Z(z + 105 / 18) - Z(z) + 1); }
+  const img = x.getImageData(0, 0, W, H), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const n = (r() - 0.5) * 14; d[i] += n; d[i + 1] += n * 1.2; d[i + 2] += n * 0.6; }
+  x.putImageData(img, 0, 0);
+  for (let i = 0; i < 900; i++) {   // slitage i målområdena och mitten
+    const e = i % 3 === 0 ? 0 : i % 3 === 1 ? -1 : 1, mx = (r() - 0.5) * (e ? 10 : 6), mz = e ? e * (PITCH.hl - r() * r() * 7) : (r() - 0.5) * 6, rr = 1 + r() * 4;
+    x.fillStyle = 'rgba(120,96,52,' + (0.03 + r() * 0.07).toFixed(3) + ')'; x.beginPath(); x.ellipse(X(mx), Z(mz), rr * 1.3, rr * 2, 0, 0, Math.PI * 2); x.fill();
+  }
+  return cv;
+}
+function adTex() {
+  const cv = canvas(1024, 1024), x = cv.getContext('2d');
+  BRANDS.forEach((t, i) => {
+    const y = i * 160, g = x.createLinearGradient(0, y, 0, y + 160);
+    const c = [['#0a2a12', '#2e8a3a'], ['#3a0b14', '#b42a3a'], ['#0b1a4a', '#1d3f9e'], ['#2a1a05', '#c77a12'], ['#071f2a', '#1f8aa8'], ['#1a0a2a', '#6a2ab4']][i % 6];
+    g.addColorStop(0, c[0]); g.addColorStop(0.5, c[1]); g.addColorStop(1, c[0]); x.fillStyle = g; x.fillRect(0, y, 1024, 160);
+    x.font = 'italic 900 104px system-ui, -apple-system, "Segoe UI", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillText(t, 516, y + 86); x.fillStyle = '#ffffff'; x.fillText(t, 512, y + 82);
+    x.fillStyle = 'rgba(255,255,255,0.08)'; for (let k = 0; k < 160; k += 4) x.fillRect(0, y + k, 1024, 1);
+  });
+  return cv;
+}
+function netTex() {
+  const cv = canvas(64, 64), x = cv.getContext('2d');
+  x.strokeStyle = 'rgba(245,245,250,0.95)'; x.lineWidth = 3.5;
+  x.beginPath(); x.moveTo(0, 32); x.lineTo(32, 0); x.lineTo(64, 32); x.lineTo(32, 64); x.closePath(); x.stroke();
+  return cv;
+}
+
+/* ---------- Arenan (ritas en gång) ---------- */
+function person(m, x, y, z, r, rot) {
+  const c = hexCol(CROWD[Math.floor(r() * CROWD.length)]), ph = r() * 6.28, ca = Math.cos(rot), sa = Math.sin(rot);
+  m.shape(G.cube, basis([0.2 * ca, 0, -0.2 * sa], [0, 0.27, 0], [0.13 * sa, 0, 0.13 * ca], [x, y + 0.29, z]), c, [ph, 2]);
+  m.shape(G.cube, basis([0.1 * ca, 0, -0.1 * sa], [0, 0.11, 0], [0.1 * sa, 0, 0.1 * ca], [x, y + 0.68, z]), hexCol(SKINC[Math.floor(r() * SKINC.length)]), [ph, 2]);
+}
+const G2 = { back: GOAL.back, roof: 1.5, top: 2.3 };
+function goalFrame(casters, e) {   // e = −1 bortre målet (z = −52,5), +1 det närmre; nätet går utåt
+  const Z = (zl) => e * (PITCH.hl - zl), pr = GOAL.post, hw = GOAL.hw + pr, top = GOAL.h + pr, white = [0.97, 0.97, 0.97];
+  for (const sx of [-1, 1]) {
+    casters.shape(G.cyl, segment([sx * hw, 0, Z(0)], [sx * hw, top + pr, Z(0)], pr).m, white);
+    casters.shape(G.cylLo, segment([sx * hw, top, Z(-0.02)], [sx * GOAL.hw, G2.top, Z(-G2.roof)], 0.025).m, white);
+    casters.shape(G.cylLo, segment([sx * GOAL.hw, G2.top, Z(-G2.roof)], [sx * GOAL.hw, 0, Z(-G2.back)], 0.025).m, white);
+  }
+  casters.shape(G.cyl, segment([-hw - pr, top, Z(0)], [hw + pr, top, Z(0)], pr).m, white);
+  casters.shape(G.cylLo, segment([-GOAL.hw, 0.02, Z(-G2.back)], [GOAL.hw, 0.02, Z(-G2.back)], 0.025).m, white);
+}
+function buildArena(gl) {
+  const r = rng(21), m = new Mesh(), crowd = new Mesh(), ground = new Mesh(), lines = new Mesh(), casters = new Mesh(), glow = new Mesh(), ads = new Mesh();
+  ground.quad([-M.x, 0, M.z], [M.x, 0, M.z], [M.x, 0, -M.z], [-M.x, 0, -M.z], [1, 1, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  m.quad([-160, -0.02, 160], [160, -0.02, 160], [160, -0.02, -160], [-160, -0.02, -160], hexCol('#1d2a1a'));
+  // linjerna
+  const y = 0.006, wc = [0.96, 0.97, 0.98], lw = 0.12, X = PITCH.hw, Zl = PITCH.hl;
+  const hx = (z, x0, x1) => lines.quad([x0, y, z + lw / 2], [x1, y, z + lw / 2], [x1, y, z - lw / 2], [x0, y, z - lw / 2], wc);
+  const vz = (x, z0, z1) => lines.quad([x - lw / 2, y, z1], [x + lw / 2, y, z1], [x + lw / 2, y, z0], [x - lw / 2, y, z0], wc);
+  const arc = (cx, cz, rad, a0, a1, n) => { for (let i = 0; i < n; i++) { const t0 = a0 + (a1 - a0) * i / n, t1 = a0 + (a1 - a0) * (i + 1) / n; const p = (t, rr) => [cx + Math.cos(t) * rr, y, cz + Math.sin(t) * rr]; lines.quad(p(t0, rad - lw / 2), p(t1, rad - lw / 2), p(t1, rad + lw / 2), p(t0, rad + lw / 2), wc); } };
+  hx(-Zl, -X, X); hx(Zl, -X, X); vz(-X, -Zl, Zl); vz(X, -Zl, Zl); hx(0, -X, X);
+  arc(0, 0, 9.15, 0, Math.PI * 2, 48); arc(0, 0, 0.15, 0, Math.PI * 2, 10);
+  for (const e of [-1, 1]) {
+    const zl = e * Zl, zb = zl - e * BOX.d, zs = zl - e * BOX.sd, sp = zl - e * BOX.spot;
+    hx(zb, -BOX.hw, BOX.hw); vz(-BOX.hw, Math.min(zl, zb), Math.max(zl, zb)); vz(BOX.hw, Math.min(zl, zb), Math.max(zl, zb));
+    hx(zs, -BOX.shw, BOX.shw); vz(-BOX.shw, Math.min(zl, zs), Math.max(zl, zs)); vz(BOX.shw, Math.min(zl, zs), Math.max(zl, zs));
+    arc(0, sp, 0.12, 0, Math.PI * 2, 10);
+    const da = Math.acos((BOX.d - BOX.spot) / 9.15), mid = e < 0 ? Math.PI / 2 : -Math.PI / 2; arc(0, sp, 9.15, mid - (Math.PI / 2 - da), mid + (Math.PI / 2 - da), 24);
+    for (const sx of [-1, 1]) { const a0 = Math.atan2(-e, -sx); arc(sx * X, zl, 1, a0 - Math.PI / 4, a0 + Math.PI / 4, 8); }
+    goalFrame(casters, e);
+    for (const sx of [-1, 1]) { casters.shape(G.cylLo, segment([sx * X, 0, zl], [sx * X, 1.5, zl], 0.02).m, [0.95, 0.95, 0.95]); casters.quad([sx * X, 1.5, zl], [sx * X, 1.2, zl], [sx * X, 1.2, zl - e * 0.45], [sx * X, 1.5, zl - e * 0.45], hexCol('#ffd23f')); }
+  }
+  // reklamskyltarna runt planen (lyser lite)
+  const row = (i) => { const v0 = 1 - ((i % BRANDS.length) * 160 + 156) / 1024, v1 = 1 - ((i % BRANDS.length) * 160 + 4) / 1024; return [[0, v0], [1, v0], [1, v1], [0, v1]]; };
+  for (const e of [-1, 1]) for (let i = 0; i < 10; i++) { const x0 = -40 + i * 8, x1 = x0 + 8, z = e * (Zl + 4); ads.quad([e < 0 ? x0 : x1, 0, z], [e < 0 ? x1 : x0, 0, z], [e < 0 ? x1 : x0, 0.95, z + e * 0.15], [e < 0 ? x0 : x1, 0.95, z + e * 0.15], [1, 1, 1], row(i + (e > 0 ? 3 : 0))); }
+  for (const sx of [-1, 1]) for (let i = 0; i < 14; i++) { const z0 = -56 + i * 8, z1 = z0 + 8, xx = sx * (X + 4); if (sx < 0) ads.quad([xx, 0, z1], [xx, 0, z0], [xx - 0.15, 0.95, z0], [xx - 0.15, 0.95, z1], [1, 1, 1], row(i + 2)); else ads.quad([xx, 0, z0], [xx, 0, z1], [xx + 0.15, 0.95, z1], [xx + 0.15, 0.95, z0], [1, 1, 1], row(i + 1)); }
+  // läktarna: trappsteg med publik på alla fyra sidor
+  const ROWS = 12, RISE = 0.8, DEP = 0.95;
+  for (const e of [-1, 1]) {   // kortsidorna
+    const z0 = e * (Zl + 6);
+    for (let i = 0; i < ROWS; i++) {
+      const za = z0 + e * i * DEP, ya = 1.2 + i * RISE;
+      m.box([0, ya / 2, za + e * DEP / 2], [44, ya / 2, DEP / 2], hexCol(i % 2 ? '#3d3640' : '#38323b'));
+      for (let x = -43; x < 43; x += 0.95) { if (r() > 0.88 || Math.abs(((x + 43) % 17) - 8.5) < 0.5) continue; person(crowd, x + r() * 0.1, ya, za + e * DEP * 0.5, r, e < 0 ? 0 : Math.PI); }
+    }
+    m.box([0, 1.2 + ROWS * RISE + 4, z0 + e * (ROWS * DEP + 3)], [46, 0.4, 4], hexCol('#1a161c'));
+  }
+  for (const sx of [-1, 1]) {  // långsidorna
+    const x0 = sx * (X + 6);
+    for (let i = 0; i < ROWS; i++) {
+      const xa = x0 + sx * i * DEP, ya = 1.2 + i * RISE;
+      m.box([xa + sx * DEP / 2, ya / 2, 0], [DEP / 2, ya / 2, 60], hexCol(i % 2 ? '#3d3640' : '#38323b'));
+      for (let z = -59; z < 59; z += 0.95) { if (r() > 0.88 || Math.abs(((z + 59) % 19) - 9.5) < 0.5) continue; person(crowd, xa + sx * DEP * 0.5, ya, z + r() * 0.1, r, sx < 0 ? Math.PI / 2 : -Math.PI / 2); }
+    }
+    m.box([x0 + sx * (ROWS * DEP + 3), 1.2 + ROWS * RISE + 4, 0], [4, 0.4, 62], hexCol('#1a161c'));
+    for (let i = 0; i < 12; i++) glow.box([x0 + sx * (ROWS * DEP + 0.9), 1.2 + ROWS * RISE + 3.5, -55 + i * 10], [0.05, 0.22, 1.8], [1, 0.97, 0.88], 0, [0, 3]);
+  }
+  // strålkastarmaster i hörnen
+  for (const sx of [-1, 1]) for (const e of [-1, 1]) {
+    const bx = sx * (X + 20), bz = e * (Zl + 18);
+    casters.shape(G.cylLo, segment([bx, 0, bz], [bx, 34, bz], 0.5).m, hexCol('#2a2a32'));
+    m.box([bx, 35, bz], [3.4, 1.6, 0.4], hexCol('#1a1a20'), Math.atan2(-bx, -bz));
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const a = Math.atan2(-bx, -bz), ox = (i - 1.5) * 1.5, oy = (j - 0.5) * 1.4; glow.box([bx + Math.cos(a) * ox + Math.sin(a) * 0.45, 35 + oy, bz - Math.sin(a) * ox + Math.cos(a) * 0.45], [0.6, 0.5, 0.05], [1, 0.97, 0.88], a, [0, 3]); }
+  }
+  // avbytarbänkar
+  for (const z of [-8, 8]) { casters.box([-(X + 2.6), 0.6, z], [0.6, 0.6, 3], hexCol('#2a3050')); casters.box([-(X + 2.2), 1.25, z], [0.9, 0.06, 3.2], hexCol('#9fb8ff')); }
+  return { m: upload(gl, m), crowd: upload(gl, crowd), ground: upload(gl, ground), lines: upload(gl, lines), casters: upload(gl, casters), glow: upload(gl, glow), ads: upload(gl, ads) };
+}
+
+/* ---------- Näten: buktar ut där bollen tog vid mål ---------- */
+function netMesh(net, t) {
+  const m = new Mesh(), hw = GOAL.hw;
+  for (const e of [-1, 1]) {
+    const Z = (zl) => e * (PITCH.hl - zl), here = net && Math.sign(net.z) === e, k = here ? Math.min(0.8, net.v / 25) * Math.exp(-(t - net.t) * 2.2) * Math.cos((t - net.t) * 9) : 0;
+    const bulge = (p, dir) => { if (!here || Math.abs(k) < 0.005) return p; const g = Math.exp(-((p[0] - net.x) ** 2 + (p[1] - net.y) ** 2) / 0.8); return add(p, mul(dir, k * g)); };
+    const surf = (fn, us, vs, dir) => {
+      for (let i = 0; i < us; i++) for (let j = 0; j < vs; j++) {
+        const L = (a, b) => fn(a / us, b / vs), W = (a, b) => { const p = L(a, b); return bulge([p[0], p[1], Z(p[2])], dir); }, s = 1 / 0.16;
+        const uv = (a0, b0) => { const p = L(a0, b0); return [(p[0] - p[2]) * s, (p[1] + p[2] * 0.3) * s]; };
+        m.quad(W(i, j), W(i + 1, j), W(i + 1, j + 1), W(i, j + 1), [1, 1, 1], [uv(i, j), uv(i + 1, j), uv(i + 1, j + 1), uv(i, j + 1)]);
+      }
+    };
+    surf((u, v) => [-hw + 2 * hw * u, G2.top * v, -G2.back + (G2.back - G2.roof) * v], 18, 7, [0, 0, e]);
+    surf((u, v) => [-hw + 2 * hw * u, GOAL.h - (GOAL.h - G2.top) * v, -G2.roof * v], 18, 4, [0, 0.4, e * 0.6]);
+    for (const sx of [-1, 1]) surf((u, v) => [sx * hw, v * (GOAL.h - (GOAL.h - G2.top) * u), -G2.back * u * (1 - v) - G2.roof * u * v], 6, 6, [sx, 0, 0]);
+  }
+  return m;
+}
+
+/* ---------- Bollen ---------- */
+function ballMesh(gl) {
+  const geo = sphereGeo(24, 16), m = new Mesh(), ph = (1 + Math.sqrt(5)) / 2;
+  const ico = [[-1, ph, 0], [1, ph, 0], [-1, -ph, 0], [1, -ph, 0], [0, -1, ph], [0, 1, ph], [0, -1, -ph], [0, 1, -ph], [ph, 0, -1], [ph, 0, 1], [-ph, 0, -1], [-ph, 0, 1]].map(norm);
+  for (let i = 0; i < geo.pos.length; i += 3) {
+    const n = [geo.nor[i], geo.nor[i + 1], geo.nor[i + 2]], best = Math.max(...ico.map((v) => dot(v, n)));
+    m.vert([geo.pos[i], geo.pos[i + 1], geo.pos[i + 2]], n, best > 0.955 ? [0.12, 0.14, 0.22] : best > 0.94 ? [0.2, 0.75, 0.4] : [0.97, 0.97, 0.96]);
+  }
+  return upload(gl, m);
+}
+
+/* ---------- Spelarna ---------- */
+function bodyParts(p, near) {
+  const J = joints(p.P), K = p.kit, parts = [], col = (h) => hexCol(h);
+  const seg = (a, b, r, c, r2) => parts.push({ g: 'cyl', m: segment(a, b, r, r2 || r).m, c: col(c) });
+  const ell = (c, s, cl, ax = [J.R, J.U, J.F]) => parts.push({ g: 'sphere', m: oriented(c, ax[0], ax[1], ax[2], s), c: col(cl) });
+  const ball = (c, r, cl) => ell(c, [r, r, r], cl, [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+  for (const L of J.legs) {
+    const mid = mix3(L.hip, L.knee, 0.5);
+    seg(L.hip, mid, 0.09, K.shorts, 0.082); seg(mid, L.knee, 0.072, p.skin, 0.062);
+    seg(L.knee, L.ankle, 0.064, K.socks, 0.05);
+    const fd = norm(sub(L.toe, L.ankle)), side = norm(cross(fd, [0, 1, 0])), up = cross(side, fd);
+    parts.push({ g: 'sphere', m: oriented(mix3(L.ankle, L.toe, 0.55), side, up, fd, [0.058, 0.048, 0.14]), c: col(K.shoe) });
+  }
+  const P0 = J.pelvis, U = J.U;
+  ell(add(P0, mul(U, -0.02)), [0.2, 0.14, 0.14], K.shorts);
+  ell(add(P0, mul(U, 0.27)), [0.2, 0.28, 0.13], K.shirt);
+  ell(add(P0, mul(U, 0.45)), [0.225, 0.08, 0.12], K.shirt);
+  seg(add(P0, mul(U, 0.5)), J.head, 0.052, p.skin);
+  ball(J.head, 0.12, p.skin);
+  ell(add(add(J.head, mul(U, 0.035)), mul(J.F, -0.025)), [0.124, 0.105, 0.125], p.hair);
+  if (near) for (const s of [-1, 1]) ball(add(add(J.head, mul(J.F, 0.11)), add(mul(J.R, s * 0.042), mul(U, 0.01))), 0.014, '#1a1a1a');
+  for (const A of J.arms) {
+    const gl = !!K.gloves, mid = mix3(A.sh, A.el, gl ? 1 : 0.55);
+    seg(A.sh, mid, 0.062, K.sleeve, 0.056); if (!gl) seg(mid, A.el, 0.05, p.skin);
+    seg(A.el, A.ha, 0.046, gl ? K.sleeve : p.skin);
+    ball(A.ha, gl ? 0.07 : 0.048, gl ? K.gloves : p.skin);
+  }
+  return parts;
+}
+
+/* ---------- Ljuset: skuggkartan runt det kameran ser ---------- */
+const LD = norm([0.35, 1, -0.45]);
+function lightVP(cx, cz) {
+  const eye = add([cx, 0, cz], mul(LD, 80)), Z = LD, X = norm(cross([0, 1, 0.0001], Z)), Y = cross(Z, X);
+  const V = new Float32Array([X[0], Y[0], Z[0], 0, X[1], Y[1], Z[1], 0, X[2], Y[2], Z[2], 0, -dot(X, eye), -dot(Y, eye), -dot(Z, eye), 1]);
+  let l = 1e9, r = -1e9, b = 1e9, t = -1e9, n = 1e9, f = -1e9;
+  for (const x of [cx - 30, cx + 30]) for (const y of [0, 4]) for (const z of [cz - 40, cz + 25]) {
+    const p = [x - eye[0], y - eye[1], z - eye[2]], a = dot(X, p), c = dot(Y, p), d = -dot(Z, p);
+    l = Math.min(l, a); r = Math.max(r, a); b = Math.min(b, c); t = Math.max(t, c); n = Math.min(n, d); f = Math.max(f, d);
+  }
+  n -= 5; f += 5;
+  const O = new Float32Array([2 / (r - l), 0, 0, 0, 0, 2 / (t - b), 0, 0, 0, 0, -2 / (f - n), 0, -(r + l) / (r - l), -(t + b) / (t - b), -(f + n) / (f - n), 1]);
+  return mmul(O, V);
+}
+
+/* ---------- Ritaren ---------- */
+let RD = null, failed = false;
+export function gl3d() {
+  if (RD || failed) return RD;
+  try {
+    const cv = document.createElement('canvas');
+    const gl = cv.getContext('webgl2', { antialias: true, alpha: false, premultipliedAlpha: false, powerPreference: 'high-performance' });
+    if (!gl) { failed = true; return null; }
+    const PR = program(gl, VS, FS), SP = program(gl, SVS, SFS);
+    const prim = { sphere: geoMesh(gl, G.sphere), cyl: geoMesh(gl, G.cyl) }, BALL = ballMesh(gl);
+    const white = texture(gl, (() => { const c = canvas(2, 2), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 2, 2); return c; })());
+    const pitch = texture(gl, pitchTex()), adsT = texture(gl, adTex()), netT = texture(gl, netTex(), { repeat: true });
+    const SM = 2048, depth = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, depth);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SM, SM);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    const fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
+    gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('fbo');
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const AR = buildArena(gl);
+    let netGeo = upload(gl, netMesh(null, 0)), netStill = true;
+    const netBufs = (mesh) => { for (const [i, data] of [[0, mesh.pos], [1, mesh.nor], [2, mesh.col], [3, mesh.uv]]) { gl.bindBuffer(gl.ARRAY_BUFFER, netGeo.bufs[i]); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW); } netGeo.n = mesh.count; };
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); failed = true; RD = null; });
+
+    const draw = (W, cam, w, h, dpr) => {
+      const pw = Math.max(1, Math.round(w * dpr)), ph = Math.max(1, Math.round(h * dpr));
+      if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+      const Mx = glMatrices(cam), VP = mmul(Mx.P, Mx.V), LV = lightVP(cam.eye[0], cam.eye[2] - 24);
+      const moving = W.netAt && W.t - W.netAt.t < 2.4;
+      if (moving || !netStill) { netBufs(netMesh(moving ? W.netAt : null, W.t)); netStill = !moving; }
+      // spelarna som syns (med marginal)
+      const dyn = [];
+      for (const p of W.poses()) {
+        const q = project(cam, p.P.x, 1, p.P.z);
+        if (q[2] < 0.5 || q[0] < -80 || q[0] > w + 80 || q[1] < -120 || q[1] > h + 120) continue;
+        dyn.push(...bodyParts(p, q[2] < 18));
+      }
+      const b = W.ball, v = [b.vx, 0, b.vz], vl = Math.hypot(b.vx, b.vz), ax = vl > 0.2 ? norm(cross([0, 1, 0], v)) : [1, 0, 0];
+      const c = Math.cos(b.rot), s = Math.sin(b.rot), rot = (u) => add(add(mul(u, c), mul(cross(ax, u), s)), mul(ax, dot(ax, u) * (1 - c)));
+      const ballM = basis(mul(rot([1, 0, 0]), R), mul(rot([0, 1, 0]), R), mul(rot([0, 0, 1]), R), [b.x, b.y, b.z]);
+      gl.enable(gl.DEPTH_TEST);
+      // 1) skuggkartan
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, SM, SM); gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(SP.p); gl.uniformMatrix4fv(SP.u.uLVP, false, LV); gl.disable(gl.CULL_FACE);
+      gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 4);
+      gl.uniformMatrix4fv(SP.u.uM, false, ID); gl.bindVertexArray(AR.casters.vao); gl.drawArrays(gl.TRIANGLES, 0, AR.casters.n);
+      for (const d of dyn) { gl.uniformMatrix4fv(SP.u.uM, false, d.m); const g = prim[d.g]; gl.bindVertexArray(g.vao); gl.drawArrays(gl.TRIANGLES, 0, g.n); }
+      gl.uniformMatrix4fv(SP.u.uM, false, ballM); gl.bindVertexArray(BALL.vao); gl.drawArrays(gl.TRIANGLES, 0, BALL.n);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      // 2) bilden
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, pw, ph);
+      gl.clearColor(0.03, 0.035, 0.09, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(PR.p); const u = PR.u;
+      gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniformMatrix4fv(u.uLVP, false, LV); gl.uniform3fv(u.uLight, LD); gl.uniform3fv(u.uEye, cam.eye);
+      gl.uniform1f(u.uT, W.t); gl.uniform1f(u.uCheer, Math.max(0, 1 - (W.t - W.cheer) / 3));
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, depth); gl.uniform1i(u.uShadow, 1);
+      gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.uTex, 0);
+      const put = (mesh, m, tex, col = [1, 1, 1], o = {}) => {
+        gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniformMatrix4fv(u.uM, false, m); gl.uniformMatrix3fv(u.uNM, false, normalMat(m));
+        gl.uniform3fv(u.uColor, col); gl.uniform1f(u.uAlpha, o.alpha ?? 1); gl.uniform1f(u.uEm, o.em || 0); gl.uniform1f(u.uSpec, o.spec ?? 0.25);
+        gl.bindVertexArray(mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, mesh.n);
+      };
+      gl.disable(gl.CULL_FACE);
+      put(AR.ground, ID, pitch, [1, 1, 1], { spec: 0.06 });
+      put(AR.lines, ID, white, [1, 1, 1], { spec: 0.05 });
+      put(AR.m, ID, white, [1, 1, 1], { spec: 0.05 });
+      put(AR.ads, ID, adsT, [1, 1, 1], { em: 0.9, spec: 0.2 });
+      put(AR.casters, ID, white, [1, 1, 1], { spec: 0.5 });
+      put(AR.crowd, ID, white, [1, 1, 1], { spec: 0.04 });
+      put(AR.glow, ID, white);
+      gl.enable(gl.CULL_FACE);
+      for (const d of dyn) put(prim[d.g], d.m, white, d.c, { spec: 0.3 });
+      put(BALL, ballM, white, [1, 1, 1], { spec: 0.7, em: 0.15 });
+      // 3) genomskinliga nät
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+      put(netGeo, ID, netT, [1, 1, 1], { spec: 0, alpha: 0.9 });
+      gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null);
+      return cv;
+    };
+    RD = { draw, canvas: cv };
+  } catch (e) { failed = true; RD = null; }
+  return RD;
+}

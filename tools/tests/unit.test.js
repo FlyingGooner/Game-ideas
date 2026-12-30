@@ -50,3 +50,8 @@ T.test('spelen följer gränssnittet', () => {
   for (const g of GAMES) for (const k of ['id', 'name', 'genre', 'blurb', 'preview', 'start']) T.ok(k in g, g.id + ': ' + k);
 });
 T.test('ikosaedern: 12 hörn och 30 kanter', () => { T.eq(VERTS.length, 12); T.eq(EDGES.length, 30); });
+T.test('Ytterfot: val och resultat valideras', () => {
+  const d = validate({ fotboll: { opt: { lvl: 9, len: 'x', vib: false }, stats: { 0: [3, 1, 'a'], 7: [1, 1, 1] }, tips: 500 } });
+  T.eq(d.fotboll.opt.lvl, 2); T.eq(d.fotboll.opt.len, 1); T.eq(d.fotboll.opt.vib, false);
+  T.eq(JSON.stringify(d.fotboll.stats), '{"0":[3,1,0]}'); T.eq(d.fotboll.tips, 99);
+});

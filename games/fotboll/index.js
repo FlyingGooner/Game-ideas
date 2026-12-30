@@ -1,0 +1,227 @@
+// games/fotboll/index.js – Ytterfot (fack 3): fotboll 11 mot 11, byggt som Matchboll. Du anfaller uppåt; den som har
+// bollen dribblar själv. Svep mot en lagkamrat = passning (kort svep längs marken, långt svep = luftboll, böjt svep =
+// skruv), svep mot målet = skott (längre = högre, snabbare = hårdare). När datorn har bollen: svep så tacklar din
+// spelare eller spurtar in i passningen. Siktet visar bollens bana medan du sveper. Lager ovanpå = S.gp.
+import { el } from '../../ui.js';
+import { Match, LEVELS, LENGTHS } from './engine.js';
+import { draw, makeFx, fxEvent, ground, P } from './art.js';
+import { gl3d } from './gl3d.js';
+
+const FPS = 60;   // som Matchboll
+const now = () => performance.now();
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+export const YTTERFOT = {
+  id: 'fotboll', data: 'fotboll', name: 'Ytterfot', genre: 'Fotboll', color: '#3ddc84',
+  blurb: 'Fotboll 11 mot 11: svep för att passa runt bollen i laget och skjut när läget kommer.',
+  preview,
+  start,
+};
+
+function start(api) {
+  const D = api.data();   // { opt: { lvl, len, vib }, stats: { '0': [v, o, f] … }, tips }
+  const root = api.root;
+  let W = null, fx = makeFx(), last = 0, dirty = true, overAt = 0, asked = false, lastKind = null, cam = null, result = null;
+
+  const cv = el('canvas', { class: 'tn-cv', 'aria-label': 'Fotbollsplanen. Svep för att passa och skjuta.' });
+  const ctx = cv.getContext('2d');
+  const panel = el('div', { class: 'tn-panel fb', hidden: true });
+  root.replaceChildren(el('div', { class: 'tn fb' }, cv,
+    el('button', { type: 'button', class: 'tn-icon tn-exit', 'data-fb': 'exit', 'aria-label': 'Till menyn' }, '‹'),
+    el('button', { type: 'button', class: 'tn-icon tn-more', 'data-fb': 'more', 'aria-label': 'Meny' }, '⋯')), panel);
+  let cw = 0, ch = 0;
+  function resize() {
+    const r = cv.getBoundingClientRect(), dpr = Math.min(2, self.devicePixelRatio || 1);
+    cw = Math.max(1, Math.round(r.width)); ch = Math.max(1, Math.round(r.height));
+    cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); dirty = true;
+  }
+
+  /* --- Matchen --- */
+  function begin() {
+    D.tips = Math.min(99, (D.tips || 0) + 1); api.save();
+    W = new Match({ lvl: D.opt.lvl, len: LENGTHS[D.opt.len] }); fx = makeFx(); overAt = 0; dirty = true; result = null;
+  }
+  function finished() {
+    const [a, b] = W.score, k = a > b ? 0 : a === b ? 1 : 2, st = D.stats[W.lvl] || (D.stats[W.lvl] = [0, 0, 0]);
+    st[k]++; api.save();
+    result = { a, b, k, shots: W.stats.shots, pass: W.stats.passes[0] ? Math.round(100 * W.stats.done[0] / W.stats.passes[0]) : 0 };
+    overAt = now();
+  }
+  function events() {
+    for (const e of W.events) {
+      fxEvent(fx, W, e);
+      if (e.k === 'kick') { api.sound('kick'); if (e.team === 0 && D.opt.vib && navigator.vibrate) try { navigator.vibrate(e.kind === 'shot' ? 18 : 10); } catch { /* ok */ } }
+      else if (e.k === 'post') api.sound('post');
+      else if (e.k === 'goal') { api.sound('netSwish'); api.sound(e.team === 0 ? 'cheer' : 'groan'); }
+      else if (e.k === 'save' || e.k === 'block' || e.k === 'tackle') api.sound('block');
+      else if (e.k === 'bounce' || e.k === 'catch' || e.k === 'slide') api.sound('thud');
+      else if (e.k === 'whistle') api.sound('whistle');
+      else if (e.k === 'over') finished();
+    }
+    W.events.length = 0;
+  }
+  function tip() {
+    if (!W || (D.tips || 0) > 3 || W.clock > 900) return null;
+    if (W.owner && W.owner.t === 0) return W.clock < 300 ? 'Svep mot en lagkamrat för att passa' : 'Svep mot målet för att skjuta';
+    if (W.owner && W.owner.t === 1) return 'Svep för att tackla';
+    if (W.pass && W.pass.from.t === 1) return 'Svep för att bryta passningen';
+    if (W.pass && W.pass.from.t === 0 && !W.queued) return 'Svep nu så spelar han bollen direkt';
+    return null;
+  }
+
+  /* --- Svep --- */
+  let sw = null, trail = null, live = null;
+  const at = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, e.timeStamp || now()]; };
+  function readSwipe(pts) {
+    const [x0, y0, t0] = pts[0], [x1, y1, t1] = pts[pts.length - 1], dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1;
+    if (L < 24 || !W || !cam) return null;
+    let sd = 0;
+    for (const [x, y] of pts) { const d = ((x - x0) * -dy + (y - y0) * dx) / L; if (Math.abs(d) > Math.abs(sd)) sd = d; }
+    let vmax = 0;
+    for (let i = pts.length - 1, j = i; i > 0 && t1 - pts[i][2] < 140; i--) {
+      while (j > 0 && pts[i][2] - pts[j][2] < 24) j--;
+      const dt = pts[i][2] - pts[j][2]; if (dt >= 24) vmax = Math.max(vmax, Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]) / dt);
+    }
+    const v = vmax || L / Math.max(1, t1 - t0), pw = clamp((v * 1000 / ch - 1.1) / 3.4, 0, 1), s = sd / L;
+    const side = Math.abs(s) < 0.035 ? 0 : clamp((s - Math.sign(s) * 0.035) / 0.2, -1, 1);
+    // riktningen på planen: från bollen på skärmen i svepets riktning
+    const b = P(cam, W.ball.x, 0, W.ball.z), g0 = ground(cam, b[0], b[1]), g1 = ground(cam, b[0] + dx, b[1] + dy);
+    const ox = g1[0] - g0[0], oz = g1[1] - g0[1], ol = Math.hypot(ox, oz) || 1;
+    return { dir: [ox / ol, oz / ol], len: L / ch, pw, side };
+  }
+  const label = (pl, g) => !pl ? (W && W.pass && W.pass.from.t === 1 ? 'BRYT' : 'TACKLA') : pl.kind === 'shot' ? (pl.ahead ? 'DIREKTSKOTT ' : 'SKOTT ') + Math.round(pl.speed * 3.6) + ' km/h' : pl.ahead ? 'DIREKTPASS' : pl.kind === 'loft' ? (g.side ? 'LYFT MED SKRUV' : 'LYFT') : 'PASS';
+  cv.addEventListener('pointerdown', (e) => {
+    api.unlock(); if (sw) return;
+    sw = { id: e.pointerId, pts: [at(e)] }; trail = { pts: sw.pts, live: true };
+    try { cv.setPointerCapture(e.pointerId); } catch { /* ok */ }
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!sw || e.pointerId !== sw.id || sw.pts.length > 400) return;
+    for (const c of (e.getCoalescedEvents ? e.getCoalescedEvents() : null) || [e]) sw.pts.push(at(c));
+    const g = readSwipe(sw.pts), pl = g && W ? W.planUser(g) : null;
+    live = pl; trail.label = g ? label(pl, g) : null;
+  });
+  cv.addEventListener('pointerup', (e) => {
+    if (!sw || e.pointerId !== sw.id) return;
+    const s = sw; sw = null; s.pts.push(at(e)); live = null;
+    if (!W || api.panelKind()) { trail = null; return; }
+    const g = readSwipe(s.pts);
+    trail = { pts: s.pts, live: false, label: g ? label(W.planUser(g), g) : null, end: now() };
+    if (g) W.userAct(g);
+  });
+  cv.addEventListener('pointercancel', () => { sw = null; trail = null; live = null; });
+  function onKey(e) {   // tangentbord: mellanslag passar (eller tacklar), S skjuter
+    if (!W || api.panelKind() || document.querySelector('dialog[open]') || e.type !== 'keydown' || e.repeat) return;
+    const k = e.key.toLowerCase(); if (k !== ' ' && k !== 's') return;
+    e.preventDefault(); api.unlock();
+    const o = W.owner;
+    if (o && o.t === 0) {
+      if (k === 's') { const dx = -o.x, dz = -52.5 - o.z, l = Math.hypot(dx, dz); W.userAct({ dir: [dx / l, dz / l], len: 0.25, pw: 0.6, side: 0 }); }
+      else { const T = W.bestPass(o); if (T) { const dx = T.x - o.x, dz = T.z - o.z, l = Math.hypot(dx, dz); W.userAct({ dir: [dx / l, dz / l], len: (l - 8) / 70, pw: 0.4, side: 0 }); } }
+    } else W.userAct({ dir: [0, -1], len: 0.2, pw: 0.5, side: 0 });
+  }
+  addEventListener('keydown', onKey);
+
+  /* --- Lager --- */
+  const btn = (a, text, cls = '') => el('button', { type: 'button', class: 'tn-btn ' + cls, 'data-fb': a, text });
+  const item = (a, text, cls = '') => el('button', { type: 'button', class: 'tn-item ' + cls, 'data-fb': a, text });
+  function sync() {
+    const gp = api.panelKind(); panel.hidden = !gp;
+    if (!gp) { panel.replaceChildren(); return; }
+    const k = gp.kind, card = (...c) => el('div', { class: 'tn-card' }, ...c), o = D.opt, running = W && !W.over;
+    if (k === 'setup') {
+      const seg = (lab, key, list, cur) => el('div', { class: 'tn-field' }, el('p', { class: 'tn-label', text: lab }),
+        el('div', { class: 'tn-seg' }, ...list.map(([t, v]) => el('button', { type: 'button', class: 'tn-chip' + (cur === v ? ' on' : ''), 'data-fb': 'opt', 'data-k': key, 'data-v': String(v), text: t }))));
+      const st = D.stats[o.lvl] || [0, 0, 0];
+      panel.replaceChildren(card(el('h2', { text: 'Ny match' }),
+        seg('Motståndare', 'lvl', LEVELS.map((l, i) => [l.name, i]), o.lvl),
+        el('p', { class: 'tn-stat', text: `Vinster ${st[0]} · Oavgjort ${st[1]} · Förluster ${st[2]}` }),
+        seg('Matchlängd', 'len', LENGTHS.map((m, i) => [`${m} min`, i]), o.len),
+        navigator.vibrate ? seg('Vibration', 'vib', [['Ja', 1], ['Nej', 0]], o.vib ? 1 : 0) : null,
+        el('div', { class: 'tn-row' }, running ? btn('close', 'Avbryt') : null, btn('help', 'Så spelar du'), btn('go', 'Avspark', 'hi'))));
+    } else if (k === 'more') {
+      panel.replaceChildren(card(el('h2', { text: 'Meny' }),
+        item('new', 'Ny match'), item('help', 'Så spelar du'),
+        running ? item('quitq', 'Avsluta matchen', 'danger') : null,
+        item('exit', 'Till menyn'),
+        el('div', { class: 'tn-row' }, btn('close', 'Stäng'))));
+    } else if (k === 'help') {
+      const li = (a, b) => el('li', {}, el('b', { text: a }), el('span', { text: b }));
+      panel.replaceChildren(card(el('h2', { text: 'Så spelar du' }),
+        el('p', { class: 'muted', text: 'Du spelar i rött och anfaller uppåt. Den som har bollen dribblar själv – du bestämmer när och vart bollen ska.' }),
+        el('ul', { class: 'tn-list' },
+          li('Passa', 'Svep mot en lagkamrat. Ett kort svep blir en passning längs marken, ett långt svep en luftboll. Snabbare svep = hårdare.'),
+          li('Skruv', 'Böj svepet så svänger luftbollen.'),
+          li('Skjut', 'Svep mot målet. Längre svep går högre, snabbare svep hårdare men mindre exakt. Ringen visar ungefär var bollen tar.'),
+          li('Direkt', 'Svep medan passningen är på väg, så spelar mottagaren bollen direkt när den kommer – motståndarna hinner mindre.'),
+          li('Försvara', 'När datorn har bollen: svep så glidtacklar din spelare (gul ring). Svep medan datorn passar så spurtar han in och bryter.'),
+          li('Siktet', 'Medan du sveper visar prickar vart bollen tar vägen, som i Matchboll.')),
+        el('p', { class: 'muted', text: 'Med tangentbord: mellanslag passar eller tacklar, S skjuter.' }),
+        el('div', { class: 'tn-row' }, btn('close', 'Stäng', 'hi'))));
+    } else if (k === 'pause') {
+      panel.replaceChildren(card(el('h2', { text: 'Paus' }),
+        W ? el('p', { class: 'tn-big', 'data-no-tr': '', text: W.score[0] + ' – ' + W.score[1] }) : null,
+        el('p', { class: 'muted', text: W ? `${W.minute}:e minuten · ${LEVELS[W.lvl].name}` : '' }),
+        el('div', { class: 'tn-row' }, btn('exit', 'Till menyn'), btn('close', 'Fortsätt', 'hi'))));
+    } else if (k === 'quit') {
+      panel.replaceChildren(card(el('h2', { text: 'Avsluta matchen?' }), el('p', { class: 'muted', text: 'Matchen räknas inte.' }),
+        el('div', { class: 'tn-row' }, btn('close', 'Avbryt'), btn('quit', 'Avsluta', 'hi'))));
+    } else if (k === 'end') {
+      const r = result || { a: 0, b: 0, k: 1, shots: [0, 0], pass: 0 };
+      panel.replaceChildren(card(el('p', { class: 'tn-trophy', 'aria-hidden': 'true', text: r.k === 0 ? '🏆' : '⚽' }),
+        el('h2', { class: 'tn-big', text: r.k === 0 ? 'Seger!' : r.k === 1 ? 'Oavgjort' : 'Förlust' }),
+        el('p', { class: 'tn-big', 'data-no-tr': '', text: r.a + ' – ' + r.b }),
+        el('p', { class: 'muted', text: `Skott ${r.shots[0]}–${r.shots[1]} · Passningar som gick fram: ${r.pass} %` }),
+        el('div', { class: 'tn-row' }, btn('exit', 'Till menyn'), btn('again', 'Ny match', 'hi'))));
+    }
+  }
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-fb]'); if (!b || !root.contains(b)) return;
+    const a = b.dataset.fb; api.unlock();
+    if (a === 'exit') api.exit();
+    else if (a === 'more') api.panel({ kind: 'more' });
+    else if (a === 'close') api.panel(null);
+    else if (a === 'help') { if (api.panelKind()) api.panel(null); setTimeout(() => api.panel({ kind: 'help' }), 0); }
+    else if (a === 'new') { if (api.panelKind()) api.panel(null); setTimeout(() => api.panel({ kind: 'setup' }), 0); }
+    else if (a === 'opt') { const k = b.dataset.k, v = b.dataset.v; D.opt[k] = k === 'vib' ? v === '1' : Number(v); api.save(); sync(); }
+    else if (a === 'go' || a === 'again') { begin(); api.panel(null); }
+    else if (a === 'quitq') { api.panel(null); setTimeout(() => api.panel({ kind: 'quit' }), 0); }
+    else if (a === 'quit') { api.panel(null); W = null; setTimeout(() => api.panel({ kind: 'setup' }), 0); }
+  });
+
+  setTimeout(() => api.panel({ kind: 'setup' }), 0);
+  requestAnimationFrame(resize);
+
+  return {
+    draw() {
+      const t = now();
+      if (t - last < 1000 / FPS - 2) return;
+      const dt = last ? Math.min(0.1, (t - last) / 1000) : 0; last = t;
+      if (!cw) resize();
+      const gp = api.panelKind(), k = gp ? gp.kind : null;
+      if (k !== lastKind) { lastKind = k; dirty = true; }
+      if (W && !gp) { W.update(dt); events(); dirty = true; }
+      if (overAt && t - overAt > 2600 && !gp) { overAt = 0; api.panel({ kind: 'end' }); }
+      if (!dirty) return;
+      dirty = false;
+      if (!W) { ctx.fillStyle = '#05061a'; ctx.fillRect(0, 0, cw, ch); if (demoW) draw(ctx, cw, ch, demoW, demoFx, { gl: gl3d(), preview: true }); return; }
+      if (trail && !trail.live && t - trail.end > 450) trail = null;
+      cam = draw(ctx, cw, ch, W, fx, { gl: gl3d(), top: 60, bottom: 24, tip: tip(), plan: live, swipe: trail && { ...trail, age: trail.live ? 0 : (t - trail.end) / 450 } });
+    },
+    sync() { if (!W && api.panelKind()) asked = true; if (!W && asked && !api.panelKind()) { api.exit(); return; } sync(); dirty = true; },
+    hide() { if (W && !W.over && !api.panelKind()) api.panel({ kind: 'pause' }); api.save(); },
+    resize() { resize(); },
+    stop() { removeEventListener('keydown', onKey); },
+  };
+}
+
+/* ---------- Demon i menyn: datorn spelar mot sig själv ---------- */
+let demoW = null, demoFx = makeFx(), demoT = 0;
+function preview(ctx, w, h, t) {
+  if (!demoW || demoW.over) { demoW = new Match({ auto: true, lvl: 1, len: 8 }); demoFx = makeFx(); }
+  const dt = demoT ? Math.min(0.1, Math.max(0, t - demoT)) : 0; demoT = t;
+  demoW.update(dt);
+  for (const e of demoW.events) fxEvent(demoFx, demoW, e);
+  demoW.events.length = 0;
+  draw(ctx, w, h, demoW, demoFx, { gl: gl3d(), preview: true });
+}

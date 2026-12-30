@@ -1,0 +1,562 @@
+// games/fotboll/engine.js – Ytterfot: en match 11 mot 11 utan DOM. Båda lagen spelar 4-4-2 och flyttar sig efter
+// bollen; den som har bollen dribblar själv framåt. Du (lag 0, anfaller mot z = -52,5) passar och skjuter med svep
+// (planUser/userAct) och tacklar med svep när datorn har bollen. Datorn (lag 1) passar, dribblar och skjuter själv.
+// Bollen följer physics.js (samma fysik som Matchboll). Målvakterna läser skotten och dyker. Inkast, hörnor,
+// inspark, avspark, halvtid och klocka. Händelser till ljud och effekter i this.events.
+import { PITCH, GOAL, BOX, R, DT, newBall, step, predict, groundPass, loft, shot, crossing } from './physics.js';
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = (k) => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
+export function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const gauss = (r) => (r() + r() + r() - 1.5) * 1.15;
+
+// spd: datorns löpfart, press: hur hårt den pressar, tackle: chans att vinna bollen av dig, icpt: chans att ta en
+// passning, keep: målvaktens skicklighet, shoot: lust att skjuta, err: datorns fel, steal: din tacklings chans.
+export const LEVELS = [
+  { name: 'Lätt', spd: 0.86, press: 0.7, tackle: 0.22, icpt: 0.45, keep: 0.72, shoot: 0.45, err: 1.5, steal: 0.82 },
+  { name: 'Medel', spd: 0.95, press: 0.88, tackle: 0.36, icpt: 0.65, keep: 0.86, shoot: 0.6, err: 1.0, steal: 0.7 },
+  { name: 'Svår', spd: 1.03, press: 1, tackle: 0.5, icpt: 0.82, keep: 0.97, shoot: 0.75, err: 0.65, steal: 0.58 },
+];
+export const LENGTHS = [3, 5, 8];   // riktiga minuter per match (90 matchminuter)
+export const CURL = 6;              // m/s² skruv vid fullt böjt svep
+export const KITS = [
+  { shirt: '#e8344a', sleeve: '#e8344a', shorts: '#f4f4f4', socks: '#e8344a', shoe: '#1a1a1a' },
+  { shirt: '#2f6fe0', sleeve: '#2f6fe0', shorts: '#14204a', socks: '#2f6fe0', shoe: '#f4f4f4' },
+];
+export const GK_KITS = [
+  { shirt: '#c8f03c', sleeve: '#c8f03c', shorts: '#1a1a1a', socks: '#c8f03c', shoe: '#1a1a1a', gloves: '#f4f4f4' },
+  { shirt: '#ff8a3d', sleeve: '#ff8a3d', shorts: '#1a1a1a', socks: '#ff8a3d', shoe: '#1a1a1a', gloves: '#f4f4f4' },
+];
+const SKINS = ['#e8b890', '#c98f66', '#8a5a3c', '#f0c8a0', '#a06a4a', '#d8a882', '#6e4a32'];
+const HAIRS = ['#2a1d14', '#1a1a1a', '#6b4a2a', '#c9a060', '#3a2a1a', '#8a3a1a'];
+// 4-4-2: roll, x (−1…1 av bredden), djup (0 = egen mållinje, 1 = motståndarens)
+const FORM = [['gk', 0, 0.015], ['def', -0.7, 0.19], ['def', -0.24, 0.16], ['def', 0.24, 0.16], ['def', 0.7, 0.19],
+  ['mid', -0.74, 0.4], ['mid', -0.24, 0.36], ['mid', 0.24, 0.36], ['mid', 0.74, 0.4], ['fwd', -0.2, 0.58], ['fwd', 0.22, 0.6]];
+const NUMS = [1, 2, 4, 5, 3, 7, 8, 6, 11, 9, 10];
+const L2 = PITCH.hl * 2;
+export const dirOf = (s) => (s === 0 ? -1 : 1);            // anfallsriktning i z
+export const ownGoalZ = (s) => -dirOf(s) * PITCH.hl;        // egna målets mållinje
+const RUN = 7.2, JOG = 5, DRIB = 6.3, MYDRIB = 4.2;
+
+export class Match {
+  constructor(o = {}) {
+    this.lvl = clamp(o.lvl | 0, 0, 2); this.L = LEVELS[this.lvl]; this.len = o.len || 5; this.auto = !!o.auto;
+    this.r = rng(o.seed || ((Math.random() * 1e9) | 0));
+    this.t = 0; this.clock = 0; this.half = 1; this.score = [0, 0]; this.events = []; this.texts = []; this.over = false;
+    this.ball = newBall(); this.owner = null; this.last = 0; this.pass = null; this.path = []; this.acc = 0; this.cheer = -9;
+    this.stats = { shots: [0, 0], passes: [0, 0], done: [0, 0] };
+    this.players = [];
+    for (const s of [0, 1]) FORM.forEach(([role, x, d], i) => this.players.push({
+      t: s, i, role, bx: x, bd: d, x: 0, z: 0, vx: 0, vz: 0, yaw: s === 0 ? Math.PI : 0, ph: this.r() * 6, act: null, cool: 0, tk: 0, dec: 0, num: NUMS[i],
+      kit: role === 'gk' ? GK_KITS[s] : KITS[s], skin: SKINS[(i * 3 + s * 5) % SKINS.length], hair: HAIRS[(i * 2 + s) % HAIRS.length],
+    }));
+    this.kickoff(0);
+  }
+  team(s) { return this.players.filter((p) => p.t === s); }
+  keeper(s) { return this.players[s * 11]; }
+  say(text, o = {}) { this.texts.push({ text, t0: this.t + (o.delay || 0), dur: o.dur || 1.6, big: !!o.big, color: o.color || '#ffffff', y: o.y ?? 0.3 }); this.texts = this.texts.filter((m) => this.t - m.t0 < m.dur + 0.5); }
+  get minute() { return Math.min(90, Math.floor(this.clock / 60) + 1); }
+
+  /* ---------- Avspark, fasta situationer ---------- */
+  place(bd) {   // alla till sin plats, bollen på djupet bd (för lag 0)
+    for (const p of this.players) { const h = this.home(p, bd, 0, p.t === this.kickTeam); p.x = h.x; p.z = h.z; p.vx = p.vz = 0; p.act = null; p.cool = 0; p.yaw = dirOf(p.t) < 0 ? Math.PI : 0; }
+  }
+  kickoff(s) {
+    this.kickTeam = s; this.state = 'kickoff'; this.stT = this.t; this.pass = null;
+    for (const p of this.players) {
+      const d = Math.min(this.home(p, 0.5, 0, p.t === s).d, p.role === 'fwd' && p.t === s ? 0.5 : 0.455);
+      p.x = clamp(p.bx * PITCH.hw * 0.8, -30, 30); p.z = ownGoalZ(p.t) + dirOf(p.t) * d * L2; p.vx = p.vz = 0; p.act = null; p.cool = 0; p.yaw = dirOf(p.t) < 0 ? Math.PI : 0;
+    }
+    const k = this.team(s)[9]; k.x = 0.4; k.z = -dirOf(s) * 0.4; this.team(s)[10].x = 4; this.team(s)[10].z = -dirOf(s) * 0.6;
+    Object.assign(this.ball, newBall(0, 0)); this.take(k, 0.6);
+  }
+  restart(p, x, z, kind) {   // inkast, hörna, inspark: p får bollen på platsen efter en stund
+    this.state = 'restart'; this.stT = this.t; this.pass = null; this.owner = null;
+    Object.assign(this.ball, newBall(x, z)); p.x = x; p.z = z; p.vx = p.vz = 0;
+    this.take(p, 0.9); this.restartKind = kind;
+    this.say({ throw: 'INKAST', corner: 'HÖRNA', goalkick: 'INSPARK' }[kind], { dur: 1.1, y: 0.24, color: '#e6ff9a' });
+    this.events.push({ k: 'whistle', short: true });
+  }
+  take(p, wait = 0.35) {   // p får bollen vid fötterna
+    this.owner = p; this.last = p.t; this.pass = null; p.dec = this.t + wait + this.r() * 0.3; p.tk = 0;
+    for (const q of this.players) q.tk = 0;
+    // ett svep som gjordes innan bollen kom: spela den direkt (som när man sveper tidigt i Matchboll)
+    const qd = this.queued; this.queued = null;
+    if (qd && p.t === 0 && p.role !== 'gk' && this.t - qd.t < 3 && this.state === 'play') { this.firstTime = true; this.userAct(qd.g); this.firstTime = false; if (!this.owner) this.say('DIREKT!', { dur: 0.8, y: 0.24, color: '#ffd23f' }); }
+  }
+
+  /* ---------- Var spelarna vill stå ---------- */
+  // bd: bollens djup för lag 0 (0 = vårt mål, 1 = deras), bx: bollens x, has: laget har bollen.
+  home(p, bd0, bx, has) {
+    const s = p.t, bd = s === 0 ? bd0 : 1 - bd0;
+    let d;
+    if (p.role === 'gk') d = 0.012 + clamp(bd, 0, 0.6) * 0.05;
+    else {
+      d = p.bd * 0.62 + bd * 0.44 + (has ? 0.07 : -0.06) - 0.05;
+      if (p.role === 'def') d = Math.min(d, has ? 0.62 : Math.max(0.1, bd - 0.04));
+      if (p.role === 'fwd' && has) d += 0.05;
+      d = clamp(d, p.role === 'def' ? 0.06 : 0.12, has ? 0.88 : 0.7);
+    }
+    const x = p.role === 'gk' ? clamp(bx * 0.08, -2, 2) : clamp(p.bx * PITCH.hw * (has ? 0.86 : 0.7) + bx * 0.28, -PITCH.hw + 1.5, PITCH.hw - 1.5);
+    return { x, z: ownGoalZ(s) + dirOf(s) * d * L2, d };
+  }
+  ballDepth() { return clamp((this.ball.z - ownGoalZ(0)) * dirOf(0) / L2, 0, 1); }
+
+  /* ---------- Varje bild ---------- */
+  update(dt) {
+    if (this.over) { this.t += dt; return; }
+    this.t += dt;
+    const live = this.state === 'play' || this.state === 'restart';
+    if (live || this.state === 'kickoff') {
+      const before = this.clock; this.clock += dt * 5400 / (this.len * 60);
+      if (before < 2700 && this.clock >= 2700 && this.half === 1) { this.half = 2; this.state = 'half'; this.stT = this.t; this.owner = null; this.say('HALVTID', { big: true, dur: 2.4, color: '#e6ff9a' }); this.events.push({ k: 'whistle' }); }
+      else if (this.clock >= 5400) { this.clock = 5400; this.state = 'end'; this.over = true; this.owner = null; this.say('SLUTSIGNAL', { big: true, dur: 3, color: '#e6ff9a' }); this.events.push({ k: 'whistle' }, { k: 'over' }); return; }
+    }
+    if (this.state === 'kickoff' && this.t - this.stT > 1.3) { this.state = 'play'; this.events.push({ k: 'whistle', short: true }); }
+    if (this.state === 'restart' && this.t - this.stT > 0.9) this.state = 'play';
+    if (this.state === 'goal' && this.t - this.stT > 3.4) this.kickoff(this.scored === 0 ? 1 : 0);
+    if (this.state === 'half' && this.t - this.stT > 2.6) this.kickoff(1);
+    const frozen = this.state === 'kickoff' || this.state === 'restart';
+    // spelarna
+    this.thinkTeams(frozen);
+    for (const p of this.players) this.move(p, dt, frozen);
+    // bollen (fasta steg)
+    this.acc += dt;
+    while (this.acc >= DT) { this.acc -= DT; this.ballStep(); }
+  }
+  // Vem jagar bollen när ingen har den: den i laget som hinner först till en punkt på banan.
+  chaser(s) {
+    if (this.pass && this.pass.to && this.pass.to.t === s && this.pass.to.cool <= 0) return { p: this.pass.to, x: this.pass.x, z: this.pass.z };
+    let best = null;
+    const path = this.path.length ? this.path : [{ t: 0, x: this.ball.x, y: this.ball.y, z: this.ball.z }];
+    for (const p of this.team(s)) {
+      if (p.cool > 0 || (p.act && p.act.k === 'slide')) continue;
+      if (p.role === 'gk' && Math.hypot(this.ball.x, this.ball.z - ownGoalZ(s)) > 20) continue;
+      const sp = this.speedOf(p, RUN), margin = this.pass && this.pass.from.t !== s ? 0.3 : 0;
+      for (const q of path) {
+        if (q.y > 2) continue;
+        const tt = Math.hypot(q.x - p.x, q.z - p.z) / sp + 0.15 + margin;
+        if (tt <= q.t + 0.05 || q === path[path.length - 1]) { if (!best || tt < best.tt) best = { p, x: q.x, z: q.z, tt }; break; }
+      }
+    }
+    return best;
+  }
+  speedOf(p, v) { return p.t === 1 ? v * this.L.spd : v; }
+  thinkTeams(frozen) {
+    const o = this.owner, bd = this.ballDepth(), bx = this.ball.x, t = this.t;
+    if (this.state === 'goal' || this.state === 'half' || this.state === 'end') {
+      for (const p of this.players) { const h = this.home(p, 0.5, 0, false); p.goal = { x: lerp(p.x, h.x, 0.02), z: lerp(p.z, h.z, 0.02), v: 1.5 }; if (this.state === 'goal' && p.t === this.scored && this.t - this.stT < 3) p.goal = { x: p.x, z: p.z, v: 0 }; }
+      return;
+    }
+    for (const s of [0, 1]) {
+      const has = o && o.t === s, ch = !o ? this.chaser(s) : null;
+      // när motståndaren har bollen: en (två på Svår) pressar, resten håller formen
+      let press = [];
+      if (o && o.t !== s) {
+        const cand = this.team(s).filter((p) => p.role !== 'gk' && !(p.act && p.act.k === 'down')).sort((a, b) => Math.hypot(a.x - o.x, a.z - o.z) - Math.hypot(b.x - o.x, b.z - o.z));
+        press = cand.slice(0, s === 1 && this.lvl === 2 ? 2 : 1);
+      }
+      for (const p of this.team(s)) {
+        if (p === o) continue;
+        if (p.role === 'gk') { this.keeperThink(p); continue; }
+        const h = this.home(p, bd, bx, has);
+        if (ch && ch.p === p) {
+          const theirs = this.pass && this.pass.from.t !== s && s === 0 && !this.auto;
+          p.goal = { x: ch.x, z: ch.z, v: theirs && !(p.boost > this.t) ? JOG * 0.75 : RUN };
+          if (theirs) this.icptBy = p;
+        }
+        else if (press.includes(p)) {
+          const k = press.indexOf(p), lead = k ? 2.5 : 0.35, gz = ownGoalZ(s);
+          // den andra täcker vägen mot målet
+          const tx = o.x + o.vx * lead * 0.3 + (k ? (0 - o.x) * 0.15 : 0), tz = o.z + o.vz * lead * 0.3 + (k ? (gz - o.z) * 0.12 : 0);
+          p.goal = { x: tx, z: tz, v: s === 1 ? RUN * this.L.press * 0.85 : p.boost > this.t || this.auto ? RUN : JOG * 0.8 };
+        } else {
+          let v = JOG;
+          if (has && p.role === 'fwd') { h.z += dirOf(s) * 2 * Math.sin(t * 0.7 + p.i); v = RUN * 0.8; }   // anfallarna söker djupled
+          p.goal = { x: h.x, z: h.z, v };
+        }
+      }
+    }
+    if (o && !frozen) this.ownerThink(o);
+  }
+  keeperThink(k) {
+    const s = k.t, gz = ownGoalZ(s), b = this.ball;
+    if (k.act && k.act.k === 'dive') return;
+    if (this.owner === k) return;
+    const dist = Math.hypot(b.x, b.z - gz), out = clamp(1 + dist * 0.05, 1, 4.5);
+    const ang = Math.atan2(b.x, (b.z - gz) * dirOf(s));
+    let x = clamp(Math.sin(ang) * out, -GOAL.hw + 0.6, GOAL.hw - 0.6), z = gz + dirOf(s) * Math.max(0.6, Math.cos(ang) * out);
+    // lös boll nära målet: gå ut och ta den
+    if (!this.owner && dist < 15 && Math.hypot(b.vx, b.vz) < 9 && b.y < 1.2) { x = b.x; z = b.z; }
+    k.goal = { x, z, v: dist < 15 ? RUN : 4 };
+  }
+  // Den som har bollen: dribbla framåt runt motståndarna; datorn (och demon) väljer också pass och skott.
+  ownerThink(p) {
+    const s = p.t, dz = dirOf(s), gz = -ownGoalZ(s), opp = this.team(1 - s);
+    let ax = (0 - p.x) * 0.02, az = dz;
+    let near = 99;
+    for (const q of opp) {
+      const ddx = p.x - q.x, ddz = p.z - q.z, d = Math.hypot(ddx, ddz); near = Math.min(near, d);
+      if (d < 7 && d > 0.01 && (q.z - p.z) * dz > -1) { const w = (7 - d) / 7; ax += (ddx / d || 0.1) * w * 1.6; }   // viker åt sidan, aldrig bakåt
+    }
+    if (Math.abs(p.x) > PITCH.hw - 4) ax -= Math.sign(p.x) * 0.8;
+    const l = Math.hypot(ax, az) || 1;
+    p.goal = { x: p.x + ax / l * 5, z: p.z + az / l * 5, v: p.role === 'gk' ? 0 : (s === 0 && !this.auto ? MYDRIB : this.speedOf(p, DRIB)) * (near < 2 ? 0.8 : 1) };
+    p.near = near;
+    if (p.role === 'gk') p.goal.v = 0;
+    const cpu = s === 1 || this.auto;
+    if (!cpu || this.t < p.dec || this.state !== 'play') return;
+    p.dec = this.t + 0.45 + this.r() * 0.7;
+    const dGoal = Math.hypot(p.x, p.z - gz), err = s === 1 ? this.L.err : 1;
+    if (p.role !== 'gk' && dGoal < 30 && Math.abs(p.x) < 22 && this.r() < (s === 1 ? this.L.shoot : 0.65) * (dGoal < 18 ? 1.5 : 0.6)) {
+      const k = this.keeper(1 - s), side = k.x > 0 ? -1 : 1;
+      const tx = side * (1.6 + this.r() * 1.9) + gauss(this.r) * 0.6 * err, ty = 0.3 + this.r() * 1.9 + gauss(this.r) * 0.3 * err;
+      this.kick(p, shot(this.foot(p), tx, ty, gz, 21 + this.r() * 8, (this.r() - 0.5) * 6), 'shot', null, { x: tx, z: gz });
+      return;
+    }
+    if (p.role === 'gk' || (near < 3.5 && this.r() < 0.85) || this.r() < 0.14) {
+      const T = this.bestPass(p);
+      if (T) this.passTo(p, T.q, T.x, T.z, T.loft, err, (this.r() - 0.5) * 4);
+    }
+  }
+  foot(p) { return { x: this.ball.x, y: this.ball.y, z: this.ball.z }; }
+  // Bästa passningen: framåt, fri väg (ingen motståndare nära linjen) och en fri mottagare.
+  bestPass(p) {
+    const s = p.t, dz = dirOf(s), opp = this.team(1 - s);
+    let best = null;
+    for (const q of this.team(s)) {
+      if (q === p || (q.role === 'gk' && p.role !== 'gk')) continue;
+      const lead = q.role === 'fwd' || q.role === 'mid' ? 2.5 : 0.8, x = clamp(q.x + q.vx * 0.4, -PITCH.hw + 1, PITCH.hw - 1), z = clamp(q.z + q.vz * 0.4 + dz * lead, -PITCH.hl + 2, PITCH.hl - 2);
+      const d = Math.hypot(x - p.x, z - p.z); if (d < 6 || d > 45) continue;
+      let lane = 99, free = 99;
+      for (const o of opp) { lane = Math.min(lane, segDist(o.x, o.z, p.x, p.z, x, z)); free = Math.min(free, Math.hypot(o.x - x, o.z - z)); }
+      const fwd = (z - p.z) * dz, sc = (fwd > 0 ? fwd * 0.3 : fwd * 0.35) + Math.min(lane, 4) * 0.7 + Math.min(free, 8) * 0.45 - d * 0.04 + this.r() * 0.6 - (q.role === 'gk' ? 3 : 0);
+      if (!best || sc > best.sc) best = { q, x, z, sc, loft: lane < 1.5 || d > 32 };
+    }
+    return best;
+  }
+  passTo(p, q, x, z, isLoft, err = 1, curl = 0) {
+    const f = this.foot(p), d = Math.hypot(x - f.x, z - f.z), e = 0.035 * d * err;
+    x += gauss(this.r) * e; z += gauss(this.r) * e;
+    const v = isLoft ? loft(f, { x, z }, clamp(0.6 + d / 19, 0.9, 2.5), curl, f.y) : groundPass(f, { x, z }, 6.5 + d * 0.12);
+    this.kick(p, v, isLoft ? 'loft' : 'pass', q, { x, z });
+  }
+  kick(p, v, kind, to, target) {
+    const b = this.ball;
+    this.owner = null; Object.assign(b, { vx: v.vx, vy: v.vy, vz: v.vz, ax: v.ax || 0, az: v.az || 0, bounces: 0 });
+    if (b.vy > 0) b.y = Math.max(b.y, R + 0.001);
+    this.last = p.t; p.cool = 0.3; p.act = { k: 'kick', t0: this.t };
+    this.pass = to ? { from: p, to, x: target.x, z: target.z, t0: this.t, kind } : null;
+    this.shotBy = kind === 'shot' ? p.t : null;
+    if (kind === 'shot') { this.stats.shots[p.t]++; this.planSave(); }
+    else this.stats.passes[p.t]++;
+    this.path = predict(b, 3.5);
+    const pw = Math.hypot(v.vx, v.vy, v.vz);
+    this.events.push({ k: 'kick', pw: clamp((pw - 10) / 20, 0, 1), kind, team: p.t });
+  }
+
+  /* ---------- Rörelse ---------- */
+  move(p, dt, frozen) {
+    p.cool = Math.max(0, p.cool - dt);
+    const a = p.act;
+    if (a && a.k === 'slide') {
+      const k = (this.t - a.t0) / 0.5;
+      if (k < 1) { const v = 8 * (1 - k * 0.7); p.vx = a.dx * v; p.vz = a.dz * v; p.x += p.vx * dt; p.z += p.vz * dt; this.slideHit(p); return; }
+      p.act = { k: 'down', t0: this.t }; p.vx = p.vz = 0;
+    }
+    if (a && a.k === 'down') { if (this.t - a.t0 > 0.55) p.act = null; else return; }
+    if (a && a.k === 'kick' && this.t - a.t0 > 0.35) p.act = null;
+    if (a && a.k === 'dive') { this.diveMove(p); return; }
+    if (frozen || !p.goal) { p.vx *= 0.8; p.vz *= 0.8; if (this.owner !== p && !frozen) { p.x += p.vx * dt; p.z += p.vz * dt; } this.face(p, dt); this.carry(p); return; }
+    const g = p.goal, dx = g.x - p.x, dz = g.z - p.z, d = Math.hypot(dx, dz);
+    const v = g.v * Math.min(1, d / 1.2);
+    const tx = d > 0.01 ? dx / d * v : 0, tz = d > 0.01 ? dz / d * v : 0, k = Math.min(1, dt * (this.owner === p ? 5 : 6));
+    p.vx += (tx - p.vx) * k; p.vz += (tz - p.vz) * k;
+    p.x = clamp(p.x + p.vx * dt, -PITCH.hw - 3, PITCH.hw + 3); p.z = clamp(p.z + p.vz * dt, -PITCH.hl - 2, PITCH.hl + 2);
+    const sp = Math.hypot(p.vx, p.vz); p.ph += sp * dt * 1.55;
+    this.face(p, dt);
+    this.carry(p);
+    // datorns pressare (och din när du står still) försöker ta bollen
+    const o = this.owner;
+    if (o && o.t !== p.t && p.role !== 'gk' && p.cool <= 0 && this.state === 'play' && Math.hypot(o.x - p.x, o.z - p.z) < 1.15) {
+      p.tk += dt;
+      if (p.tk > (p.t === 1 ? 0.75 : 0.5)) {
+        p.tk = 0;
+        const ch = p.t === 1 ? this.L.tackle : this.auto ? 0.3 : p.boost > this.t ? 0.5 : 0.12;
+        if (this.r() < ch) this.steal(p, o); else p.cool = 0.5;
+      }
+    } else if (!o || o.t === p.t) p.tk = 0;
+  }
+  face(p, dt) {
+    const sp = Math.hypot(p.vx, p.vz), b = this.ball;
+    const want = sp > 0.6 ? Math.atan2(p.vx, p.vz) : Math.atan2(b.x - p.x, b.z - p.z);
+    let d = want - p.yaw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    p.yaw += d * Math.min(1, dt * 9);
+  }
+  carry(p) {   // bollen vid fötterna på den som dribblar
+    if (this.owner !== p) return;
+    const b = this.ball, f = [Math.sin(p.yaw), Math.cos(p.yaw)], sp = Math.hypot(p.vx, p.vz), touch = 0.55 + Math.max(0, Math.sin(p.ph * 0.5)) * 0.25 * Math.min(1, sp / 4);
+    if (p.role === 'gk') { b.x = p.x + f[0] * 0.3; b.y = 1.05; b.z = p.z + f[1] * 0.3; }
+    else { b.x = p.x + f[0] * touch; b.y = R; b.z = p.z + f[1] * touch; }
+    b.vx = p.vx; b.vy = 0; b.vz = p.vz; b.ax = b.az = 0; b.rot += sp / 60 / R;
+  }
+  steal(p, o) {
+    this.owner = null; o.cool = 0.8; o.act = { k: 'down', t0: this.t };
+    const f = [Math.sin(p.yaw), Math.cos(p.yaw)], b = this.ball;
+    Object.assign(b, { vx: f[0] * 3.5 + (this.r() - 0.5) * 2, vy: 0, vz: f[1] * 3.5 + (this.r() - 0.5) * 2, ax: 0, az: 0, y: R });
+    this.last = p.t; this.pass = null; this.queued = null; this.path = predict(b, 3);
+    this.events.push({ k: 'tackle', team: p.t });
+    if (p.t === 0) this.say('BOLLEN VUNNEN', { dur: 1, y: 0.24, color: '#7cf29a' });
+  }
+
+  /* ---------- Bollen ---------- */
+  ballStep() {
+    const b = this.ball;
+    if (this.owner) { if (this.owner.act && this.owner.act.k === 'dive') this.carry(this.owner); return; }
+    const pz = b.z, px = b.x, py = b.y;
+    if (step(b) === 'bounce' && b.vy > 1.5) this.events.push({ k: 'bounce' });
+    this.pathTick();
+    if (this.state === 'goal') { this.inNet(); return; }
+    if (this.state !== 'play') return;
+    this.frame(px, py, pz);
+    this.saveCheck();
+    // ut över mållinjen eller sidlinjen
+    for (const end of [-1, 1]) {
+      const zl = end * PITCH.hl;
+      if ((pz - zl) * (b.z - zl) <= 0 && pz !== b.z && Math.abs(b.z) >= PITCH.hl) {
+        const k = (pz - zl) / (pz - b.z), x = px + (b.x - px) * k, y = py + (b.y - py) * k;
+        if (Math.abs(x) < GOAL.hw && y < GOAL.h) { this.goal(end < 0 ? 0 : 1); return; }
+        const def = end < 0 ? 1 : 0;   // laget som försvarar den här kortsidan
+        if (this.last === def) { const att = this.team(1 - def).filter((q) => q.role !== 'gk').sort((a, c) => Math.hypot(a.x - x, a.z - zl) - Math.hypot(c.x - x, c.z - zl))[0]; this.restart(att, Math.sign(x || 1) * (PITCH.hw - 0.4), end * (PITCH.hl - 0.4), 'corner'); }
+        else this.restart(this.keeper(def), Math.sign(x || 1) * 5, end * (PITCH.hl - 5.5), 'goalkick');
+        return;
+      }
+    }
+    if (Math.abs(b.x) > PITCH.hw + R) {
+      const s = 1 - this.last, x = Math.sign(b.x) * (PITCH.hw - 0.2), z = clamp(b.z, -PITCH.hl + 1, PITCH.hl - 1);
+      const p = this.team(s).filter((q) => q.role !== 'gk').sort((a, c) => Math.hypot(a.x - x, a.z - z) - Math.hypot(c.x - x, c.z - z))[0];
+      this.restart(p, x, z, 'throw'); return;
+    }
+    this.pickup();
+  }
+  pathTick() { while (this.path.length && this.path[0].t < 0.001) this.path.shift(); for (const q of this.path) q.t -= DT; }
+  // Stolpar och ribba: bollen studsar tillbaka.
+  frame(px, py, pz) {
+    const b = this.ball;
+    for (const end of [-1, 1]) {
+      const zl = end * PITCH.hl;
+      if (Math.abs(b.z - zl) > 0.4) continue;
+      for (const sx of [-1, 1]) {
+        const cx = sx * (GOAL.hw + GOAL.post), d = Math.hypot(b.x - cx, b.z - zl);
+        if (b.y < GOAL.h + GOAL.post && d < R + GOAL.post) { const nx = (b.x - cx) / d, nz = (b.z - zl) / d, vn = b.vx * nx + b.vz * nz; if (vn < 0) { b.vx -= 1.7 * vn * nx; b.vz -= 1.7 * vn * nz; b.ax = b.az = 0; this.events.push({ k: 'post' }); this.path = predict(b, 3); } }
+      }
+      const dy = b.y - (GOAL.h + GOAL.post), d2 = Math.hypot(dy, b.z - zl);
+      if (Math.abs(b.x) < GOAL.hw + GOAL.post && d2 < R + GOAL.post) { const ny = dy / d2, nz = (b.z - zl) / d2, vn = b.vy * ny + b.vz * nz; if (vn < 0) { b.vy -= 1.7 * vn * ny; b.vz -= 1.7 * vn * nz; b.ax = b.az = 0; this.events.push({ k: 'post', bar: true }); this.path = predict(b, 3); } }
+    }
+  }
+  inNet() {   // bollen i nätet: stannar mot baksidan
+    const b = this.ball, end = Math.sign(b.z), back = PITCH.hl + GOAL.back - R;
+    if (Math.abs(b.z) > back) { b.z = end * back; b.vz *= -0.15; b.vx *= 0.4; this.netHit = this.t; }
+    if (Math.abs(b.x) > GOAL.hw - R && Math.abs(b.z) > PITCH.hl) { b.x = Math.sign(b.x) * (GOAL.hw - R); b.vx *= -0.2; }
+    if (b.y > GOAL.h - R && Math.abs(b.z) > PITCH.hl) { b.y = GOAL.h - R; b.vy = -Math.abs(b.vy) * 0.2; }
+  }
+  goal(s) {
+    this.score[s]++; this.scored = s; this.state = 'goal'; this.stT = this.t; this.cheer = this.t; this.owner = null; this.pass = null;
+    this.netAt = { x: this.ball.x, y: this.ball.y, z: Math.sign(this.ball.z) * PITCH.hl, t: this.t, v: Math.hypot(this.ball.vx, this.ball.vz) };
+    this.events.push({ k: 'goal', team: s });
+    this.say(s === 0 ? 'MÅÅÅL!' : 'MÅL FÖR DATORN', { big: true, dur: 2.6, color: s === 0 ? '#ffd23f' : '#9fb8ff' });
+    this.say(this.score[0] + ' – ' + this.score[1], { dur: 2.2, delay: 0.5, y: 0.4 });
+  }
+  // Någon tar bollen: nära fötterna (målvakten också med händerna). Motståndare lyckas inte alltid med en hård passning.
+  pickup() {
+    const b = this.ball, sp = Math.hypot(b.vx, b.vy, b.vz);
+    let best = null;
+    for (const p of this.players) {
+      if (p.cool > 0 || (p.act && (p.act.k === 'down' || p.act.k === 'slide'))) continue;
+      const gk = p.role === 'gk' && Math.abs(b.z - ownGoalZ(p.t)) < BOX.d && Math.abs(b.x) < BOX.hw;
+      const d = Math.hypot(b.x - p.x, b.z - p.z), reach = gk ? 1.0 : 0.7, hy = gk ? 2.3 : 0.95;
+      if (gk && sp > 12 && this.shotBy === 1 - p.t) continue;   // hårda skott: bara den planerade räddningen (saveCheck)
+      if (d < reach && b.y < hy && (!best || d < best.d)) best = { p, d, gk };
+    }
+    if (!best) return;
+    const p = best.p, mine = this.pass && this.pass.from.t === p.t;
+    if (!best.gk && sp > 11 && !mine) {   // en passning från motståndaren: inte alltid
+      const ch = p.t === 1 ? this.L.icpt : this.auto ? 0.6 : p.boost > this.t ? 0.92 : 0.3;
+      if (this.r() > ch) { b.vx *= -0.3 + this.r() * 0.3; b.vz *= -0.25; b.vy = Math.abs(b.vy) * 0.3 + 1.2; b.x += (this.r() - 0.5) * 0.2; p.cool = 0.6; this.events.push({ k: 'block' }); this.path = predict(b, 3); this.last = p.t; return; }
+    }
+    if (this.pass && this.pass.from.t === p.t && p !== this.pass.from) this.stats.done[p.t]++;
+    if (this.pass && this.pass.from.t !== p.t && p.t === 0) this.say('BRUTEN', { dur: 0.9, y: 0.24, color: '#7cf29a' });
+    this.take(p);
+    if (p.role === 'gk') { p.dec = this.t + 1.1; this.events.push({ k: 'catch' }); }
+    else this.events.push({ k: 'control' });
+  }
+
+  /* ---------- Målvakten ---------- */
+  // När ett skott går iväg: var det når målvaktens linje, och om han hinner dit. Han dyker oavsett; räddningen
+  // avgörs när bollen kommer fram.
+  planSave() {
+    const s = 1 - this.shotBy, k = this.keeper(s), gz = ownGoalZ(s), b = this.ball;
+    const c = crossing(b, k.z, 3), cg = crossing(b, gz, 3);
+    if (!c || !cg || Math.abs(cg.x) > GOAL.hw + 1.2 || cg.y > GOAL.h + 0.8) return;
+    const skill = s === 1 ? this.L.keep : 0.86, react = 0.2 / skill;
+    const avail = c.t - react, dx = c.x - k.x, dy = c.y;
+    const reach = (0.9 + Math.max(0, avail) * 5.2) * skill, can = Math.abs(dx) <= Math.min(2.9, reach) && dy < 2.35 + 0.25 * skill;
+    const save = can && this.r() < skill * (1 - Math.abs(dx) / 3.4 * 0.45) * (Math.hypot(b.vx, b.vz) > 26 ? 0.8 : 1);
+    const tx = save ? c.x : k.x + clamp(dx, -2.6, 2.6) * 0.9, ty = save ? c.y : Math.min(dy, 2.1);
+    k.act = { k: 'dive', t0: this.t + react, t1: this.t + Math.max(react + 0.15, c.t), x0: k.x, y0: 0, x1: tx, y1: ty, save, done: false, side: Math.sign(dx) || 1 };
+  }
+  diveMove(k) {
+    const a = k.act, e = ease((this.t - a.t0) / Math.max(0.15, a.t1 - a.t0));
+    if (this.t < a.t0) return;
+    k.x = lerp(a.x0, a.x1, e); k.diveY = Math.max(0, lerp(0, a.y1 - 1, e)) + (Math.abs(a.x1 - a.x0) > 1 ? Math.sin(Math.PI * e) * 0.3 : 0);
+    k.roll = clamp((a.x1 - a.x0) * 0.6, -1.4, 1.4) * e;
+    if (this.t > a.t1 + 1.1) { k.act = null; k.diveY = 0; k.roll = 0; }
+  }
+  saveCheck() {
+    for (const s of [0, 1]) {
+      const k = this.keeper(s), a = k.act; if (!a || a.k !== 'dive' || a.done || !a.save) continue;
+      const b = this.ball;
+      if (Math.abs(b.z - k.z) < 0.5 && this.t >= a.t1 - 0.06) {
+        a.done = true;
+        const sp = Math.hypot(b.vx, b.vy, b.vz), catchIt = sp < 21 && this.r() < 0.6 && b.y < 1.9 && Math.abs(a.x1 - a.x0) < 1.8;
+        this.say('RÄDDNING!', { dur: 1.1, y: 0.24, color: s === 0 ? '#7cf29a' : '#9fb8ff' });
+        this.events.push({ k: 'save', team: s });
+        if (catchIt) { this.take(k); k.dec = this.t + 1.3; return; }
+        const out = dirOf(s);
+        Object.assign(b, { vx: Math.sign(b.x - k.x + 0.01) * (3 + this.r() * 5), vy: 2.5 + this.r() * 2.5, vz: out * (3 + sp * 0.18), ax: 0, az: 0 });
+        this.last = s; this.path = predict(b, 3); this.pass = null;
+      }
+    }
+  }
+
+  /* ---------- Du ---------- */
+  // Svepet → handling. g: { dir: [x, z] på planen, len (del av skärmhöjden), pw (0–1), side (böj, −1…1) }.
+  // Svep mot målet nära nog = skott; annars passning till den lagkamrat som ligger bäst i svepets riktning
+  // (kort svep = längs marken, långt = luftboll) eller ut i ytan om ingen finns där.
+  planUser(g) {
+    let p = this.owner, f;
+    if (!p && this.pass && this.pass.from.t === 0 && this.pass.to && this.pass.to.role !== 'gk') { p = this.pass.to; f = { x: this.pass.x, y: R, z: this.pass.z }; }   // svep innan bollen kommer
+    if (!p || p.t !== 0 || this.auto || !(this.state === 'play' || this.state === 'restart')) return null;
+    f = f || this.foot(p); const ahead = !this.owner;
+    const dx = g.dir[0], dz = g.dir[1], gz = -PITCH.hl, dGoal = Math.hypot(f.x, f.z - gz);
+    if (dz < -0.2 && dGoal < 38 && p.role !== 'gk') {
+      const s = (gz - f.z) / dz, gx = f.x + dx * s;
+      if (Math.abs(gx) < GOAL.hw + 2.5) {
+        if (ahead) return { kind: 'shot', ahead, from: f, tx: clamp(gx, -GOAL.hw - 1.5, GOAL.hw + 1.5), ty: clamp(0.2 + (g.len - 0.12) * 5.5, 0.15, 3.3), speed: 17 + 15 * g.pw, target: { x: gx, z: gz }, v: shot(f, clamp(gx, -GOAL.hw - 1.5, GOAL.hw + 1.5), clamp(0.2 + (g.len - 0.12) * 5.5, 0.15, 3.3), gz, 17 + 15 * g.pw, -g.side * CURL) };
+        const tx = clamp(gx, -GOAL.hw - 1.5, GOAL.hw + 1.5), ty = clamp(0.2 + (g.len - 0.12) * 5.5, 0.15, 3.3), speed = 17 + 15 * g.pw;
+        return { kind: 'shot', tx, ty, speed, curl: -g.side * CURL, target: { x: tx, z: gz }, v: shot(f, tx, ty, gz, speed, -g.side * CURL) };
+      }
+    }
+    const D = 8 + g.len * 70, loftIt = g.len > 0.34;
+    let best = null;
+    for (const q of this.team(0)) {
+      if (q === p) continue;
+      const x = q.x + q.vx * 0.5, z = q.z + q.vz * 0.5 + (q.role === 'gk' ? 0 : -1.2), ox = x - f.x, oz = z - f.z, d = Math.hypot(ox, oz);
+      if (d < 3) continue;
+      const ang = Math.acos(clamp((ox * dx + oz * dz) / d, -1, 1)) * 180 / Math.PI;
+      if (ang > 32) continue;
+      const sc = ang + Math.abs(d - D) * 0.5;
+      if (!best || sc < best.sc) best = { q, x, z, d, sc };
+    }
+    let to, x, z;
+    if (best) ({ q: to, x, z } = best);
+    else {
+      x = clamp(f.x + dx * D, -PITCH.hw + 1, PITCH.hw - 1); z = clamp(f.z + dz * D, -PITCH.hl + 1, PITCH.hl - 1);
+      to = this.team(0).filter((q) => q !== p && q.role !== 'gk').sort((a, c) => Math.hypot(a.x - x, a.z - z) - Math.hypot(c.x - x, c.z - z))[0];
+    }
+    const d = Math.hypot(x - f.x, z - f.z), isLoft = loftIt || d > 34;
+    const v = isLoft ? loft(f, { x, z }, clamp(0.6 + d / 19 - g.pw * 0.25, 0.75, 2.5), -g.side * CURL * 0.7, f.y) : groundPass(f, { x, z }, 3.5 + g.pw * 6 + d * 0.06);
+    return { kind: isLoft ? 'loft' : 'pass', to, target: { x, z }, v, space: !best, ahead, from: f };
+  }
+  userAct(g) {
+    const pl = this.planUser(g);
+    if (pl && pl.ahead) { this.queued = { g, t: this.t }; this.say(pl.kind === 'shot' ? 'DIREKTSKOTT' : 'DIREKTPASS', { dur: 0.8, y: 0.24, color: '#ffd23f' }); return 'queue'; }
+    if (pl) {
+      const p = this.owner;
+      if (pl.kind === 'shot') {   // ungefärligt: hårdare = större spridning
+        const sp = (0.25 + 0.9 * g.pw * g.pw + 0.2 * Math.abs(g.side)) * (this.firstTime ? 1.25 : 1), d = Math.hypot(p.x, p.z + PITCH.hl) / 20;
+        const tx = pl.tx + gauss(this.r) * sp * d * 0.9, ty = Math.max(0.12, pl.ty + gauss(this.r) * sp * d * 0.45);
+        this.kick(p, shot(this.foot(p), tx, ty, -PITCH.hl, pl.speed, pl.curl), 'shot', null, { x: tx, z: -PITCH.hl });
+      } else {
+        const d = Math.hypot(pl.target.x - p.x, pl.target.z - p.z), e = 0.02 * d * (0.6 + g.pw);
+        const x = pl.target.x + gauss(this.r) * e, z = pl.target.z + gauss(this.r) * e, f = this.foot(p);
+        const v = pl.kind === 'loft' ? loft(f, { x, z }, clamp(0.6 + d / 19 - g.pw * 0.25, 0.75, 2.5), -g.side * CURL * 0.7, f.y) : groundPass(f, { x, z }, 3.5 + g.pw * 6 + d * 0.06);
+        this.kick(p, v, pl.kind, pl.to, { x, z });
+      }
+      return pl.kind;
+    }
+    if (this.state === 'play' && !this.auto && (!this.owner || this.owner.t === 1)) { this.tackle(g); return 'tackle'; }
+    return null;
+  }
+  // Din spelare (den närmast bollen) glidtacklar mot bollen.
+  selected() {
+    if (this.owner && this.owner.t === 0) return this.owner;
+    if (!this.owner && this.pass && this.pass.from.t === 1) { const c = this.chaser(0); if (c) return c.p; }
+    const b = this.ball;
+    return this.team(0).filter((q) => q.role !== 'gk' && !(q.act && q.act.k === 'down')).sort((a, c) => Math.hypot(a.x - b.x, a.z - b.z) - Math.hypot(c.x - b.x, c.z - b.z))[0];
+  }
+  tackle() {
+    if (!this.owner && this.pass && this.pass.from.t === 1) {   // datorns passning: din bästa spelare spurtar till linjen
+      const c = this.chaser(0); if (c) { c.p.boost = this.t + 1.6; this.events.push({ k: 'slide' }); this.say('BRYT!', { dur: 0.7, y: 0.24, color: '#7cf29a' }); }
+      return;
+    }
+    const p = this.selected(); if (!p || p.cool > 0 || (p.act && p.act.k !== 'kick')) return;
+    p.boost = this.t + 1.2;
+    const b = this.ball, tx = b.x + b.vx * 0.25 - p.x, tz = b.z + b.vz * 0.25 - p.z, d = Math.hypot(tx, tz) || 1;
+    if (d > 6) { p.goal = { x: b.x, z: b.z, v: RUN }; return; }
+    p.act = { k: 'slide', t0: this.t, dx: tx / d, dz: tz / d, hit: false };
+    this.events.push({ k: 'slide' });
+  }
+  slideHit(p) {
+    const a = p.act, b = this.ball; if (a.hit) return;
+    const fx = p.x + a.dx * 0.6, fz = p.z + a.dz * 0.6;
+    if (Math.hypot(b.x - fx, b.z - fz) > 0.95 || b.y > 0.7) return;
+    a.hit = true;
+    const o = this.owner;
+    if (o && o.t !== p.t) {
+      if (this.r() < (p.t === 0 ? this.L.steal : 0.4)) this.steal(p, o);
+      else { o.cool = 0.2; }
+    } else if (!o) {
+      Object.assign(b, { vx: a.dx * 6 + b.vx * 0.2, vy: 0.8, vz: a.dz * 6 + b.vz * 0.2, ax: 0, az: 0 }); this.last = p.t; this.pass = null; this.path = predict(b, 3);
+      this.events.push({ k: 'block' });
+    }
+  }
+
+  /* ---------- Ställningar för ritningen (rig.js) ---------- */
+  poses() {
+    const out = [], sel = this.auto ? null : this.selected(), t = this.t;
+    for (const p of this.players) {
+      const sp = Math.hypot(p.vx, p.vz), a = p.act, run = Math.min(1, sp / 6.5), ph = p.ph;
+      let P = { x: p.x, z: p.z, yaw: p.yaw, lean: 0.05 + run * 0.18,
+        legs: [{ a: Math.sin(ph) * 0.8 * run + 0.05, b: 0.2 + Math.max(0, -Math.sin(ph)) * 1.2 * run, t: 0.1 }, { a: -Math.sin(ph) * 0.8 * run + 0.05, b: 0.2 + Math.max(0, Math.sin(ph)) * 1.2 * run, t: 0.1 }],
+        arms: [{ p: -Math.sin(ph) * 0.8 * run, s: 0.16, e: 0.4 + run }, { p: Math.sin(ph) * 0.8 * run, s: 0.16, e: 0.4 + run }] };
+      if (a && a.k === 'kick') {
+        const k = clamp((t - a.t0) / 0.3, 0, 1), sw = k < 0.4 ? -1.1 * (k / 0.4) : -1.1 + 2.5 * ((k - 0.4) / 0.6);
+        P.legs = [{ a: 0.15, b: 0.35 }, { a: sw, b: k < 0.4 ? 1.4 : 0.3, t: 0.4 }]; P.arms = [{ s: 1.1, p: 0.3, e: 0.3 }, { s: 0.6, p: -0.6, e: 0.5 }]; P.lean = 0.02; P.roll = -0.12;
+      } else if (a && a.k === 'slide') {
+        P.lean = -0.75; P.legs = [{ a: 1.45, b: 0.1, t: -0.3 }, { a: 1.1, b: 0.9 }]; P.arms = [{ s: 1.0, p: 0.9, e: 0.3 }, { s: 1.0, p: -0.4, e: 0.3 }]; P.roll = 0.25;
+      } else if (a && a.k === 'down') {
+        const k = clamp((t - a.t0) / 0.55, 0, 1); P.lean = lerp(-0.9, 0.3, k); P.legs = [{ a: lerp(1.4, 0.6, k), b: lerp(0.2, 1.6, k) }, { a: lerp(1.0, 0.3, k), b: lerp(0.8, 1.2, k) }]; P.arms = [{ s: 0.8, p: 0.4, e: 0.6 }, { s: 0.8, p: 0.4, e: 0.6 }];
+      } else if (p.role === 'gk' && a && a.k === 'dive' && t >= a.t0) {
+        P = { x: p.x, z: p.z, y: 0.95 + (p.diveY || 0), yaw: p.yaw, roll: p.roll || 0, lean: 0.1, ground: Math.abs(p.roll || 0) < 0.3 && (p.diveY || 0) < 0.1,
+          legs: [{ a: 0.15, b: 0.5, o: 0.15 }, { a: -0.1, b: 0.15, o: 0.05 }], arms: [{ p: Math.PI - 0.15, s: 0.15, e: 0.05 }, { p: Math.PI - 0.15, s: 0.15, e: 0.05 }] };
+      } else if (p.role === 'gk' && this.owner === p) {
+        P.arms = [{ s: 0.2, p: 1.2, e: 0.9 }, { s: 0.2, p: 1.2, e: 0.9 }];
+      } else if (p.role === 'gk' && run < 0.4) {
+        P.lean = 0.25; P.legs = [{ a: 0.35, b: 0.7, o: 0.18 }, { a: 0.35, b: 0.7, o: 0.18 }]; P.arms = [{ s: 0.9, p: 0.55, e: 0.7 }, { s: 0.9, p: 0.55, e: 0.7 }];
+      }
+      if (this.state === 'goal' && t - this.stT < 3.2) {
+        if (p.t === this.scored) { const j = Math.max(0, Math.sin((t - this.stT) * 7 + p.i)) * 0.25; P.y = j; P.arms = [{ p: 2.9, s: 0.4, e: 0.1 }, { p: 2.9, s: 0.4, e: 0.1 }]; P.legs = [{ a: 0.2, b: j > 0.05 ? 0.8 : 0.3 }, { a: 0, b: 0.3 }]; }
+        else if (p.role !== 'gk') { P.lean = 0.35; P.arms = [{ p: 0.6, s: 0.25, e: 1.2 }, { p: 0.6, s: 0.25, e: 1.2 }]; }
+      }
+      out.push({ P, kit: p.kit, skin: p.skin, hair: p.hair, who: p.role === 'gk' ? 'keeper' : 'pl', team: p.t, sel: p === sel, num: p.num });
+    }
+    return out;
+  }
+}
+// Kortaste avståndet från punkten (px, pz) till sträckan (ax, az)–(bx, bz).
+export function segDist(px, pz, ax, az, bx, bz) {
+  const vx = bx - ax, vz = bz - az, l = vx * vx + vz * vz || 1, k = clamp(((px - ax) * vx + (pz - az) * vz) / l, 0, 1);
+  return Math.hypot(px - ax - vx * k, pz - az - vz * k);
+}

@@ -29,6 +29,15 @@
 - Tournament: choose Mode → Tournament. Four opponents in a row, each with their own style: ELSA (baseliner, hard court), BO (defender who gets everything back, clay), KIM (net rusher who comes in and volleys, grass) and MALTE (power hitter with a big serve, hard court). Win and you go through; lose and the tournament starts over.
 - The score is saved after every point; the match continues where you were when you open the game again.
 
+## Ytterfot (football)
+- Football 11 v 11. You play in red and attack up the screen. Choose the opponent (Easy, Medium or Hard) and match length (3, 5 or 8 minutes, two halves).
+- The player on the ball dribbles by himself (yellow ring). You decide when and where the ball goes with a swipe, like the shots in Matchboll:
+  - Swipe towards a teammate: pass. A short swipe goes along the ground, a long swipe in the air. Faster = harder. Bend the swipe to curl a ball in the air.
+  - Swipe towards the goal: shot. The aim goes up to the goal: dots show the path and the ring in the goal roughly where the ball ends up (red = off target). A longer swipe goes higher, faster is harder but less accurate.
+  - Swipe while a pass is on its way to your player: he plays it first time when it arrives (FIRST-TIME PASS, FIRST-TIME SHOT), so the opponents get less time. Slightly less accurate.
+- Defending: when the CPU has the ball your team moves by itself and one player presses. Swipe and he slide tackles. Swipe while the CPU passes and he sprints in to cut it out.
+- Throw-ins, corners and goal kicks are taken automatically. With a keyboard: space passes or tackles, S shoots.
+
 ## Settings
 - Sound and Intro at start.
 - Language: Swedish or English.

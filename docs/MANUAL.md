@@ -29,6 +29,15 @@
 - Turnering: välj Läge → Turnering. Fyra motståndare i rad med egen spelstil: ELSA (grundlinjespelare, hårdbana), BO (försvarare som når allt, grus), KIM (nätspelare som går fram och volleyar, gräs) och MALTE (kraftspelare med hård serve, hårdbana). Vinner du går du vidare, förlorar du börjar turneringen om.
 - Ställningen sparas efter varje poäng; matchen fortsätter där du var när du öppnar spelet igen.
 
+## Ytterfot (fotboll)
+- Fotboll 11 mot 11. Du spelar i rött och anfaller uppåt. Välj motståndare (Lätt, Medel eller Svår) och matchlängd (3, 5 eller 8 minuter, två halvlekar).
+- Den som har bollen dribblar själv (gul ring). Du bestämmer när och vart bollen ska med ett svep, som slagen i Matchboll:
+  - Svep mot en lagkamrat: passning. Kort svep längs marken, långt svep en luftboll. Snabbare svep = hårdare. Böj svepet så skruvar luftbollen.
+  - Svep mot målet: skott. Siktet går upp mot målet: prickarna visar banan och ringen i målet ungefär var bollen tar (röd = utanför). Längre svep går högre, snabbare hårdare men mindre exakt.
+  - Svep medan en passning är på väg till din spelare: han spelar bollen direkt när den kommer (DIREKTPASS, DIREKTSKOTT), så motståndarna hinner mindre. Lite mindre exakt.
+- Försvar: när datorn har bollen rör sig ditt lag själv och en spelare pressar. Svep så glidtacklar han. Svep medan datorn passar så spurtar han in och försöker bryta.
+- Inkast, hörnor och inspark sker av sig själva. Med tangentbord: mellanslag passar eller tacklar, S skjuter.
+
 ## Inställningar
 - Ljud och Intro vid start.
 - Språk: svenska eller engelska.

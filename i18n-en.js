@@ -118,3 +118,33 @@ I18N.add({
   [/^MOT (\S+)$/, 'AGAINST $1'], [/^FÖRDEL (ELSA|BO|KIM|MALTE)$/, 'ADVANTAGE $1'], [/^(ELSA|BO|KIM|MALTE) VANN$/, '$1 WINS'],
   [/^(LÄTT|MEDEL|SVÅR) · (\d) GAME$/, (g) => ({ 'LÄTT': 'EASY', 'MEDEL': 'MEDIUM', 'SVÅR': 'HARD' })[g[1]] + ' · ' + g[2] + ' GAMES'],
 ]);
+// Ytterfot (fotboll), 0.7.0
+I18N.add({
+  'Ytterfot': 'Ytterfot', 'Fotboll': 'Football', 'Fotboll 11 mot 11: svep för att passa runt bollen i laget och skjut när läget kommer.': 'Football 11 v 11: swipe to pass the ball around your team and shoot when the chance comes.',
+  'Fotbollsplanen. Svep för att passa och skjuta.': 'The football pitch. Swipe to pass and shoot.',
+  'Svep mot en lagkamrat för att passa': 'Swipe towards a teammate to pass', 'Svep mot målet för att skjuta': 'Swipe towards the goal to shoot',
+  'Svep för att tackla': 'Swipe to tackle', 'Svep för att bryta passningen': 'Swipe to cut out the pass',
+  'Ny match': 'New match', 'Motståndare': 'Opponent', 'Matchlängd': 'Match length', 'Vibration': 'Vibration', 'Avspark': 'Kick off',
+  'Avsluta matchen': 'Quit the match', 'Avsluta matchen?': 'Quit the match?', 'Matchen räknas inte.': 'The match will not count.',
+  'Du spelar i rött och anfaller uppåt. Den som har bollen dribblar själv – du bestämmer när och vart bollen ska.': 'You play in red and attack up the screen. The player on the ball dribbles by himself – you decide when and where the ball goes.',
+  'Passa': 'Pass', 'Skruv': 'Curl', 'Skjut': 'Shoot', 'Försvara': 'Defend', 'Siktet': 'The aim',
+  'Svep mot en lagkamrat. Ett kort svep blir en passning längs marken, ett långt svep en luftboll. Snabbare svep = hårdare.': 'Swipe towards a teammate. A short swipe is a pass along the ground, a long swipe a ball in the air. A faster swipe = harder.',
+  'Böj svepet så svänger luftbollen.': 'Bend the swipe and the ball in the air curls.',
+  'Svep mot målet. Längre svep går högre, snabbare svep hårdare men mindre exakt. Ringen visar ungefär var bollen tar.': 'Swipe towards the goal. A longer swipe goes higher, a faster swipe harder but less accurate. The ring shows roughly where the ball ends up.',
+  'När datorn har bollen: svep så glidtacklar din spelare (gul ring). Svep medan datorn passar så spurtar han in och bryter.': 'When the CPU has the ball: swipe and your player (yellow ring) slide tackles. Swipe while the CPU passes and he sprints in to cut it out.',
+  'Medan du sveper visar prickar vart bollen tar vägen, som i Matchboll.': 'While you swipe, dots show where the ball will go, as in Matchboll.',
+  'Med tangentbord: mellanslag passar eller tacklar, S skjuter.': 'With a keyboard: space passes or tackles, S shoots.',
+  'Seger!': 'Victory!', 'Oavgjort': 'Draw', 'Förlust': 'Defeat',
+  'PASS': 'PASS', 'LYFT': 'LOFT', 'LYFT MED SKRUV': 'CURLED LOFT', 'TACKLA': 'TACKLE', 'BRYT': 'CUT IT OUT', 'BRYT!': 'CUT IT OUT!',
+  'INKAST': 'THROW-IN', 'HÖRNA': 'CORNER', 'INSPARK': 'GOAL KICK', 'HALVTID': 'HALF TIME', 'SLUTSIGNAL': 'FULL TIME',
+  'DIREKT!': 'FIRST TIME!', 'DIREKTPASS': 'FIRST-TIME PASS', 'DIREKTSKOTT': 'FIRST-TIME SHOT', 'Direkt': 'First time',
+  'Svep nu så spelar han bollen direkt': 'Swipe now and he plays it first time',
+  'Svep medan passningen är på väg, så spelar mottagaren bollen direkt när den kommer – motståndarna hinner mindre.': 'Swipe while the pass is on its way and the receiver plays the ball first time – the opponents get less time.',
+  'MÅÅÅL!': 'GOOOAL!', 'MÅL FÖR DATORN': 'CPU SCORES', 'RÄDDNING!': 'SAVE!', 'BOLLEN VUNNEN': 'BALL WON', 'BRUTEN': 'INTERCEPTED',
+}, [
+  [/^Vinster (\d+) · Oavgjort (\d+) · Förluster (\d+)$/, 'Wins $1 · Draws $2 · Losses $3'],
+  [/^(\d+) min$/, '$1 min'],
+  [/^(\d+):e minuten · (Lätt|Medel|Svår)$/, (g) => 'Minute ' + g[1] + ' · ' + ({ 'Lätt': 'Easy', 'Medel': 'Medium', 'Svår': 'Hard' })[g[2]]],
+  [/^Skott (\d+)–(\d+) · Passningar som gick fram: (\d+) %$/, 'Shots $1–$2 · Passes completed: $3 %'],
+  [/^SKOTT (\d+) km\/h$/, 'SHOT $1 km/h'], [/^DIREKTSKOTT (\d+) km\/h$/, 'FIRST-TIME SHOT $1 km/h'],
+]);

@@ -52,5 +52,14 @@ En ES-modul i `games/` som läggs till i `GAMES` (`games/index.js`), `ASSETS` i 
 ## Skruvskott (borttaget)
 - Frisparksspelet Skruvskott låg i fack 3 i 0.6.0 och togs bort i 0.6.1 (användaren valde "Skrota hela spelet", 2026-12-30, och har en ny idé). Koden finns kvar i git-historiken (commit 16c24bc). Fack 3 är tomt igen.
 
+## Ytterfot (fack 3, 0.7.0)
+Användaren 2026-12-30: "Gör ett fotbolls spel baserat på tennis spelet istället, exakt samma fysik etc. 11 vs 11. Man passar runt bollen i laget och skjuter när det passar." "spelarna rör sig när man inte har bollen, det blir nästan turn baserat fast live, precis som i tennis spelet". "målet blir som när man skjuter i tennisen bara att siktet typ går upp mot målet". "Precis som i tennis spelet ska man kunna göra sitt svep innan man får bollen, vilket ger motståndaren mindre tid att ta den."
+- 11 mot 11 (4-4-2), du anfaller uppåt. Bollens fysik som Matchboll (gravitation, studs, rullfriktion, skruv som kompenseras så att luftbollen landar där du siktar); `games/fotboll/physics.js`.
+- Bollhållaren dribblar själv. Svep = passning (till lagkamraten närmast svepets riktning, kort = marken, långt = luften, böjt = skruv) eller skott (svep mot målet: längd = höjd, fart = kraft och spridning). Siktet: prickar längs banan och ring där bollen tar.
+- Direktspel: svep medan passningen är på väg; mottagaren spelar bollen när den kommer (`queued` i engine.js).
+- Försvar: laget håller formen efter bollen, en eller två pressar. Svep = glidtackling, under datorns passning = spurt in i passningen (BRYT!).
+- Nivåer Lätt/Medel/Svår (fart, press, tackling, målvakt, precision). Inkast, hörnor, inspark automatiskt. 60 bilder/s som Matchboll.
+- 3D med WebGL2 (`gl3d.js` bygger på Matchbolls), 2D-reserv i `art.js`. Matchen sparas inte, bara val och resultat.
+
 ## Data
 Se `docs/DATA.md`.
