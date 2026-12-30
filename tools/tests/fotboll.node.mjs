@@ -1,7 +1,7 @@
 // Ytterfot: fysiken räknar fram passningar och skott exakt (som Matchboll), och en hel match går att spela.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newBall, step, groundPass, loft, shot, crossing, predict, R } from '../../games/fotboll/physics.js';
+import { newBall, step, groundPass, loft, shot, crossing, predict, R, cd } from '../../games/fotboll/physics.js';
 import { Match } from '../../games/fotboll/engine.js';
 import { FreeKick, TRIES } from '../../games/fotboll/frispark.js';
 
@@ -94,14 +94,14 @@ test('frisparken: serien slutar efter tio försök', () => {
   for (let i = 0; i < 60 * 300 && !W.over; i++) { W.update(1 / 60); W.events.length = 0; }
   assert.ok(W.over); assert.equal(W.tryN, TRIES - 1); assert.ok(W.points >= 0 && W.points <= TRIES * 4);
 });
-test('frisparken: ett mjukt skruvat skott över muren går in ibland, ett hårt rakt i muren nästan aldrig', () => {
+test('frisparken: ett skruvat skott runt muren mot bortre hörnet går in ibland, ett hårt rakt i muren nästan aldrig', () => {
   let good = 0, bad = 0;
   for (let seed = 1; seed <= 30; seed++) {
     for (const k of ['good', 'bad']) {
       const W = new FreeKick({ seed, lvl: 1 }); W.update(0.3);
       const b = W.ball, sg = Math.sign(b.x || 1), wall = W.players.filter((p) => p.role === 'wall'), w = wall[wall.length >> 1];
-      const tx = k === 'good' ? sg * 3 : w.x, tz = k === 'good' ? -52.5 : w.z, dx = tx - b.x, dz = tz - b.z, l = Math.hypot(dx, dz);
-      W.userAct(k === 'good' ? { dir: [dx / l, dz / l], len: 0.48, pw: 0.3, side: 0.8 * sg } : { dir: [dx / l, dz / l], len: 0.3, pw: 1, side: 0 });
+      const tx = k === 'good' ? -sg * 3 : w.x, tz = k === 'good' ? -52.5 : w.z, dx = tx - b.x, dz = tz - b.z, l = Math.hypot(dx, dz);
+      W.userAct(k === 'good' ? { dir: [dx / l, dz / l], len: 0.42, pw: 0.6, side: -0.8 * sg } : { dir: [dx / l, dz / l], len: 0.3, pw: 1, side: 0 });
       if (play(W) === 'goal') { if (k === 'good') good++; else bad++; }
     }
   }
@@ -118,4 +118,33 @@ test('frisparken: passning ger fritt spel, mål efter passning ger 2 poäng', ()
   assert.equal(W.points, 2); assert.equal(W.state, 'goal');
   for (let i = 0; i < 60 * 3.2; i++) W.update(1 / 60);
   assert.equal(W.state, 'kickoff'); assert.equal(W.tryN, 1);
+});
+
+// Bollens fysik (0.8.1)
+const flyTo = (b, z) => { for (let i = 0; i < 2400 && b.z > z; i++) step(b); return b; };
+test('luftmotståndet bromsar ett hårt skott med ungefär en fjärdedel på 25 m', () => {
+  const b = { ...newBall(0, 0), vx: 0, vy: 3, vz: -30 }; flyTo(b, -25);
+  const v = Math.hypot(b.vx, b.vz); assert.ok(v > 20 && v < 25, `fart ${v.toFixed(1)}`);
+  assert.ok(cd(30) < cd(8), 'luftmotståndet sjunker vid hög fart');
+});
+test('överskruv dyker, underskruv flyter (samma start)', () => {
+  const peak = (wx) => { const b = { ...newBall(0, 0), vy: 7, vz: -22, wx }; let m = 0; for (let i = 0; i < 400; i++) { step(b); m = Math.max(m, b.y); if (b.bounces) break; } return m; };
+  // bollen mot −z: överskruv är rotation runt −x (som när den rullar), underskruv runt +x
+  assert.ok(peak(-40) < peak(0) - 0.3 && peak(40) > peak(0) + 0.3, `${peak(-40).toFixed(2)} ${peak(0).toFixed(2)} ${peak(40).toFixed(2)}`);
+});
+test('skjutmetoden: skottet når punkten i mållinjen också med överskruv och underskruv', () => {
+  for (const top of [-0.5, 0, 0.8]) for (const curl of [-6, 0, 6]) {
+    const from = { x: 8, y: R, z: -28 }, v = shot(from, -3, 2.1, -52.5, 24, curl, top), c = crossing({ ...newBall(8, -28), ...v }, -52.5);
+    assert.ok(c && Math.abs(c.x + 3) < 0.05 && Math.abs(c.y - 2.1) < 0.05, `top ${top} curl ${curl}: ${JSON.stringify(c)}`);
+  }
+});
+test('studsen: bollen med överskruv tar fart framåt, med underskruv inte', () => {
+  const after = (wx) => { const b = { ...newBall(0, 0), y: R + 0.03, vy: -6, vz: -12, wx }; for (let i = 0; i < 200 && !b.bounces; i++) step(b); return -b.vz; };
+  assert.ok(after(-60) > after(0) + 0.3 && after(60) < after(0) + 0.05, `${after(-60).toFixed(1)} ${after(0).toFixed(1)} ${after(60).toFixed(1)}`);
+});
+test('en rullande boll rullar (rotationen följer farten) och stannar till slut', () => {
+  const b = { ...newBall(0, 0), vx: 6 }; for (let i = 0; i < 120; i++) step(b);
+  assert.ok(Math.abs(b.vx + R * b.wz) < 0.05, 'kontaktpunkten står still');
+  for (let i = 0; i < 2400; i++) step(b);
+  assert.ok(Math.abs(b.vx) < 0.05);
 });

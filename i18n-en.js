@@ -150,6 +150,7 @@ I18N.add({
   [/^(\d+):e minuten · (Lätt|Medel|Svår)$/, (g) => 'Minute ' + g[1] + ' · ' + ({ 'Lätt': 'Easy', 'Medel': 'Medium', 'Svår': 'Hard' })[g[2]]],
   [/^Skott (\d+)–(\d+) · Passningar som gick fram: (\d+) %$/, 'Shots $1–$2 · Passes completed: $3 %'],
   [/^SKOTT (\d+) km\/h$/, 'SHOT $1 km/h'], [/^DIREKTSKOTT (\d+) km\/h$/, 'FIRST-TIME SHOT $1 km/h'],
+  [/^(DIREKT)?SKOTT (\d+) km\/h · (FLADDER|SKRUV|DYK|LYFT)$/, (g) => (g[1] ? 'FIRST-TIME SHOT ' : 'SHOT ') + g[2] + ' km/h · ' + ({ FLADDER: 'KNUCKLE', SKRUV: 'CURL', DYK: 'DIP', LYFT: 'FLOAT' })[g[3]]],
 ]);
 // Ytterfot som frisparksspel, 0.8.0
 I18N.add({

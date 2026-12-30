@@ -127,7 +127,7 @@ export class FreeKick extends Match {
     if (this.state !== 'play') return;
     this.state = 'after'; this.stT = this.t; this.pass = null; this.queued = null;
     const T = { save: ['RÄDDAD', '#9fb8ff'], clear: ['RENSAD', '#9fb8ff'], miss: ['UTANFÖR', '#ffffff'], time: ['TIDEN ÄR UTE', '#ffffff'] }[why];
-    this.say(T[0], { dur: 1.4, y: 0.3, color: T[1] });
+    if (!(why === 'save' && this.texts.some((m) => m.text === 'RÄDDNING!' && this.t - m.t0 < 0.6))) this.say(T[0], { dur: 1.4, y: 0.3, color: T[1] });   // inte två texter om samma räddning
     this.events.push({ k: 'whistle', short: true }, { k: 'tryEnd', why });
   }
   goal(s, x = this.ball.x, y = this.ball.y) {
@@ -170,11 +170,11 @@ export class FreeKick extends Match {
     for (const p of this.players) {
       if (p.t !== 1 || p.role === 'gk' || (p.act && (p.act.k === 'down' || p.act.k === 'slide'))) continue;
       const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz);
-      const jk = p.jumpT != null ? (this.t - p.jumpT) / 0.6 : -1, jy = jk >= 0 && jk < 1 ? Math.sin(Math.PI * jk) * 0.5 : 0;
-      if (d > 0.42 || b.y < 0.9 + jy * 0.6 || b.y > 1.9 + jy) continue;
+      const jk = p.jumpT != null ? (this.t - p.jumpT) / 0.6 : -1, jy = jk >= 0 && jk < 1 ? Math.sin(Math.PI * jk) * 0.38 : 0;
+      if (d > 0.42 || b.y < 0.9 + jy * 0.6 || b.y > 1.85 + jy) continue;
       const nx = dx / (d || 1), nz = dz / (d || 1), vn = b.vx * nx + b.vz * nz;
       if (vn >= 0) continue;
-      b.vx = (b.vx - 1.6 * vn * nx) * 0.45 + (this.r() - 0.5) * 3; b.vz = (b.vz - 1.6 * vn * nz) * 0.45; b.vy = 1.5 + this.r() * 2.5; b.ax = b.az = 0;
+      b.vx = (b.vx - 1.6 * vn * nx) * 0.45 + (this.r() - 0.5) * 3; b.vz = (b.vz - 1.6 * vn * nz) * 0.45; b.vy = 1.5 + this.r() * 2.5; b.ax = b.az = 0; b.wx = b.wy = b.wz = 0; b.kn = 0;
       this.last = 1; this.pass = null; this.shotBy = null; this.path = predict(b, 3);
       this.events.push({ k: 'block' });
       this.say(p.role === 'wall' ? 'I MUREN' : 'BLOCKERAD', { dur: 0.9, y: 0.3, color: '#9fb8ff' });

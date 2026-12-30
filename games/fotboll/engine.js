@@ -279,7 +279,8 @@ export class Match {
   }
   kick(p, v, kind, to, target) {
     const b = this.ball;
-    this.owner = null; Object.assign(b, { vx: v.vx, vy: v.vy, vz: v.vz, ax: v.ax || 0, az: v.az || 0, bounces: 0 });
+    this.owner = null; Object.assign(b, { vx: v.vx, vy: v.vy, vz: v.vz, wx: v.wx || 0, wy: v.wy || 0, wz: v.wz || 0, ax: 0, az: 0, bounces: 0, kt: 0, kn: 0 });
+    if (kind === 'shot' && v.knuckle) b.kn = 1 + this.r() * 100;   // flytande skott: fladdret slumpas när bollen lämnar foten (syns inte i siktet)
     if (b.vy > 0) b.y = Math.max(b.y, R + 0.001);
     this.last = p.t; this.kicker = p; p.cool = 0.3; p.act = { k: 'kick', t0: this.t };
     this.pass = to ? { from: p, to, x: target.x, z: target.z, t0: this.t, kind } : null;
@@ -335,12 +336,12 @@ export class Match {
     const b = this.ball, f = [Math.sin(p.yaw), Math.cos(p.yaw)], sp = Math.hypot(p.vx, p.vz), touch = 0.55 + Math.max(0, Math.sin(p.ph * 0.5)) * 0.25 * Math.min(1, sp / 4);
     if (p.role === 'gk') { b.x = p.x + f[0] * 0.3; b.y = 1.05; b.z = p.z + f[1] * 0.3; }
     else { b.x = p.x + f[0] * touch; b.y = R; b.z = p.z + f[1] * touch; }
-    b.vx = p.vx; b.vy = 0; b.vz = p.vz; b.ax = b.az = 0; b.rot += sp / 60 / R;
+    b.vx = p.vx; b.vy = 0; b.vz = p.vz; b.ax = b.az = 0; b.wx *= 0.3; b.wy *= 0.3; b.wz *= 0.3; b.rot += sp / 60 / R;
   }
   steal(p, o) {
     this.owner = null; o.cool = 0.8; o.act = { k: 'down', t0: this.t };
     const f = [Math.sin(p.yaw), Math.cos(p.yaw)], b = this.ball;
-    Object.assign(b, { vx: f[0] * 3.5 + (this.r() - 0.5) * 2, vy: 0, vz: f[1] * 3.5 + (this.r() - 0.5) * 2, ax: 0, az: 0, y: R });
+    Object.assign(b, { vx: f[0] * 3.5 + (this.r() - 0.5) * 2, vy: 0, vz: f[1] * 3.5 + (this.r() - 0.5) * 2, ax: 0, az: 0, wx: 0, wy: 0, wz: 0, kn: 0, y: R });
     this.last = p.t; this.pass = null; this.queued = null; this.path = predict(b, 3);
     this.events.push({ k: 'tackle', team: p.t });
     if (p.t === 0) this.say('BOLLEN VUNNEN', { dur: 1, y: 0.32, color: '#7cf29a' });
@@ -386,10 +387,10 @@ export class Match {
       if (Math.abs(b.z - zl) > 0.4) continue;
       for (const sx of [-1, 1]) {
         const cx = sx * (GOAL.hw + GOAL.post), d = Math.hypot(b.x - cx, b.z - zl);
-        if (b.y < GOAL.h + GOAL.post && d < R + GOAL.post) { const nx = (b.x - cx) / d, nz = (b.z - zl) / d, vn = b.vx * nx + b.vz * nz; if (vn < 0) { b.vx -= 1.7 * vn * nx; b.vz -= 1.7 * vn * nz; b.ax = b.az = 0; this.events.push({ k: 'post' }); this.path = predict(b, 3); } }
+        if (b.y < GOAL.h + GOAL.post && d < R + GOAL.post) { const nx = (b.x - cx) / d, nz = (b.z - zl) / d, vn = b.vx * nx + b.vz * nz; if (vn < 0) { b.vx -= 1.7 * vn * nx; b.vz -= 1.7 * vn * nz; b.ax = b.az = 0; b.wx *= 0.3; b.wy *= 0.3; b.wz *= 0.3; this.events.push({ k: 'post' }); this.path = predict(b, 3); } }
       }
       const dy = b.y - (GOAL.h + GOAL.post), d2 = Math.hypot(dy, b.z - zl);
-      if (Math.abs(b.x) < GOAL.hw + GOAL.post && d2 < R + GOAL.post) { const ny = dy / d2, nz = (b.z - zl) / d2, vn = b.vy * ny + b.vz * nz; if (vn < 0) { b.vy -= 1.7 * vn * ny; b.vz -= 1.7 * vn * nz; b.ax = b.az = 0; this.events.push({ k: 'post', bar: true }); this.path = predict(b, 3); } }
+      if (Math.abs(b.x) < GOAL.hw + GOAL.post && d2 < R + GOAL.post) { const ny = dy / d2, nz = (b.z - zl) / d2, vn = b.vy * ny + b.vz * nz; if (vn < 0) { b.vy -= 1.7 * vn * ny; b.vz -= 1.7 * vn * nz; b.ax = b.az = 0; b.wx *= 0.3; b.wy *= 0.3; b.wz *= 0.3; this.events.push({ k: 'post', bar: true }); this.path = predict(b, 3); } }
     }
   }
   inNet() {   // bollen i nätet: stannar mot baksidan
@@ -461,7 +462,7 @@ export class Match {
         this.events.push({ k: 'save', team: s });
         if (catchIt) { this.take(k); k.dec = this.t + 1.3; return; }
         const out = dirOf(s);
-        Object.assign(b, { vx: Math.sign(b.x - k.x + 0.01) * (3 + this.r() * 5), vy: 2.5 + this.r() * 2.5, vz: out * (3 + sp * 0.18), ax: 0, az: 0 });
+        Object.assign(b, { vx: Math.sign(b.x - k.x + 0.01) * (3 + this.r() * 5), vy: 2.5 + this.r() * 2.5, vz: out * (3 + sp * 0.18), ax: 0, az: 0, wx: 0, wy: 0, wz: 0, kn: 0 });
         this.last = s; this.path = predict(b, 3); this.pass = null;
       }
     }
@@ -483,9 +484,11 @@ export class Match {
     if (dz < -0.2 && dGoal < 38 && p.role !== 'gk') {
       const s = (gz - f.z) / dz, gx = f.x + dx * s;
       if (Math.abs(gx) < GOAL.hw + 2.5) {
-        if (ahead) return { kind: 'shot', ahead, from: f, tx: clamp(gx, -GOAL.hw - 1.5, GOAL.hw + 1.5), ty: clamp(0.2 + (g.len - 0.12) * 5.5, 0.15, 3.3), speed: 17 + 15 * g.pw, target: { x: gx, z: gz }, v: shot(f, clamp(gx, -GOAL.hw - 1.5, GOAL.hw + 1.5), clamp(0.2 + (g.len - 0.12) * 5.5, 0.15, 3.3), gz, 17 + 15 * g.pw, -g.side * CURL) };
-        const tx = clamp(gx, -GOAL.hw - 1.5, GOAL.hw + 1.5), ty = clamp(0.2 + (g.len - 0.12) * 5.5, 0.15, 3.3), speed = 17 + 15 * g.pw;
-        return { kind: 'shot', tx, ty, speed, curl: -g.side * CURL, target: { x: tx, z: gz }, v: shot(f, tx, ty, gz, speed, -g.side * CURL) };
+        const tx = clamp(gx, -GOAL.hw - 1.5, GOAL.hw + 1.5), ty = clamp(0.2 + (g.len - 0.12) * 5.5, 0.15, 3.3), speed = 17 + 15 * g.pw, curl = -g.side * CURL;
+        // rotationen: rakt och hårt = flytande skott utan rotation; annars hårt = överskruv (dyker), mjukt = underskruv
+        const knuckle = Math.abs(g.side) < 0.12 && g.pw > 0.78, top = knuckle ? 0 : clamp((g.pw - 0.45) * 1.5, -0.5, 0.8) - (g.len > 0.5 ? 0.3 : 0);
+        const spin = knuckle ? 'knuckle' : Math.abs(g.side) > 0.35 ? 'curl' : top > 0.3 ? 'dip' : top < -0.2 ? 'float' : null;
+        return { kind: 'shot', ahead, from: ahead ? f : undefined, tx, ty, speed, curl, top, knuckle, spin, target: { x: tx, z: gz }, v: shot(f, tx, ty, gz, speed, curl, top) };
       }
     }
     const D = 8 + g.len * 70, loftIt = g.len > 0.34;
@@ -519,7 +522,7 @@ export class Match {
       if (pl.kind === 'shot') {   // ungefärligt: hårdare = större spridning
         const sp = (0.25 + 0.9 * g.pw * g.pw + 0.2 * Math.abs(g.side)) * (this.firstTime ? 1.25 : 1), d = Math.hypot(p.x, p.z + PITCH.hl) / 20;
         const tx = pl.tx + gauss(this.r) * sp * d * 0.9, ty = Math.max(0.12, pl.ty + gauss(this.r) * sp * d * 0.45);
-        this.kick(p, shot(this.foot(p), tx, ty, -PITCH.hl, pl.speed, pl.curl), 'shot', null, { x: tx, z: -PITCH.hl });
+        this.kick(p, { ...shot(this.foot(p), tx, ty, -PITCH.hl, pl.speed, pl.curl, pl.top), knuckle: pl.knuckle }, 'shot', null, { x: tx, z: -PITCH.hl });
       } else {
         const d = Math.hypot(pl.target.x - p.x, pl.target.z - p.z), e = 0.02 * d * (0.6 + g.pw);
         const x = pl.target.x + gauss(this.r) * e, z = pl.target.z + gauss(this.r) * e, f = this.foot(p);
@@ -581,7 +584,7 @@ export class Match {
       if (this.r() < (p.t === 0 ? this.L.steal : 0.4)) this.steal(p, o);
       else { o.cool = 0.2; }
     } else if (!o) {
-      Object.assign(b, { vx: a.dx * 6 + b.vx * 0.2, vy: 0.8, vz: a.dz * 6 + b.vz * 0.2, ax: 0, az: 0 }); this.last = p.t; this.pass = null; this.path = predict(b, 3);
+      Object.assign(b, { vx: a.dx * 6 + b.vx * 0.2, vy: 0.8, vz: a.dz * 6 + b.vz * 0.2, ax: 0, az: 0, wx: 0, wy: 0, wz: 0, kn: 0 }); this.last = p.t; this.pass = null; this.path = predict(b, 3);
       this.events.push({ k: 'block' });
     }
   }

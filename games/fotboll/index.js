@@ -118,7 +118,7 @@ function start(api) {
     const b = P(cam, W.ball.x, 0, W.ball.z), g0 = ground(cam, b[0], b[1]), g1 = ground(cam, b[0] + dx / L * 60, b[1] + dy / L * 60);
     W.userSteer(g1[0] - g0[0], g1[1] - g0[1], (L - 10) / 70);
   }
-  const label = (pl, g) => !pl ? (W && (W.state !== 'play' || W.fk || (W.owner && W.owner.t === 0) || (W.pass && W.pass.from.t === 0)) ? null : W && W.pass && W.pass.from.t === 1 ? 'BRYT' : 'TACKLA') : pl.kind === 'shot' ? (pl.ahead ? 'DIREKTSKOTT ' : 'SKOTT ') + Math.round(pl.speed * 3.6) + ' km/h' : pl.ahead ? 'DIREKTPASS' : pl.kind === 'loft' ? (g.side ? 'LYFT MED SKRUV' : 'LYFT') : 'PASS';
+  const label = (pl, g) => !pl ? (W && (W.state !== 'play' || W.fk || (W.owner && W.owner.t === 0) || (W.pass && W.pass.from.t === 0)) ? null : W && W.pass && W.pass.from.t === 1 ? 'BRYT' : 'TACKLA') : pl.kind === 'shot' ? (pl.ahead ? 'DIREKTSKOTT ' : 'SKOTT ') + Math.round(pl.speed * 3.6) + ' km/h' + ({ knuckle: ' · FLADDER', curl: ' · SKRUV', dip: ' · DYK', float: ' · LYFT' }[pl.spin] || '') : pl.ahead ? 'DIREKTPASS' : pl.kind === 'loft' ? (g.side ? 'LYFT MED SKRUV' : 'LYFT') : 'PASS';
   cv.addEventListener('pointerdown', (e) => {
     api.unlock(); if (replay) { replay = null; return; }   // tryck hoppar över reprisen
     if (sw) return;
