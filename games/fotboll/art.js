@@ -16,11 +16,11 @@ let VIG = null;
 export function camera(W, w, h, o = {}) {
   const b = W.ball, cs = W._cam || (W._cam = { x: b.x, z: b.z, t: W.t });
   const dt = clamp(W.t - cs.t, 0, 0.1); cs.t = W.t;
-  const sc = W.state === 'goal' && W.t - W.stT > 0.7 && W.scorer, fz = sc ? sc.z : b.z, fx = sc ? sc.x : b.x;   // först nätet, sedan målskytten   // vid mål: kameran följer målskytten
+  const sc = W.state === 'goal' && W.t - W.stT > 0.7 && W.scorer, lead = W.state === 'play' ? 0.38 : 0, fz = sc ? sc.z : b.z + clamp(b.vz * lead, -7, 7), fx = sc ? sc.x : b.x + clamp(b.vx * lead, -5, 5);   // kameran ligger lite före bollen   // först nätet, sedan målskytten   // vid mål: kameran följer målskytten
   const tx = clamp(fx * (sc ? 1 : 0.75), -PITCH.hw + 12, PITCH.hw - 12), tz = clamp(fz, -PITCH.hl + (W.state === 'goal' ? 8 : 13), PITCH.hl - (W.state === 'goal' ? 8 : -4)), k = dt ? 1 - Math.exp(-dt * (sc ? 5 : 3.2)) : 1;
   cs.x += (tx - cs.x) * k; cs.z += (tz - cs.z) * k;
   const end = clamp((-28 - cs.z) / 12, 0, 1), look = [cs.x, 0, cs.z - (sc ? 3 : 7) + end * 2], hi0 = (o.preview ? 15 : 11.5) + end * 4, back0 = (o.preview ? 18 : 13.5) - end * 1.5;
-  const gz = W.state === 'goal' ? Math.min(1, (W.t - W.stT) / 0.6) * Math.min(1, Math.max(0, 3.2 - (W.t - W.stT)) / 0.8) : 0, zm = 1 - 0.38 * gz * gz * (3 - 2 * gz), hi = hi0 * zm, back = back0 * zm;   // zoom in vid mål   // nära målet: högre och brantare, så att målet syns och inte läktaren
+  const gz = W.state === 'goal' ? Math.min(1, (W.t - W.stT) / 0.6) * Math.min(1, Math.max(0, 3.2 - (W.t - W.stT)) / 0.8) : 0, zm = 1 - 0.38 * gz * gz * (3 - 2 * gz), wide = (cs.w = (cs.w || 1) + (1 + Math.min(0.14, Math.max(0, Math.hypot(b.vx, b.vz) - 9) / 90) - (cs.w || 1)) * k * 0.6), hi = hi0 * zm * wide, back = back0 * zm * wide;   // snabb boll: lite bredare bild   // zoom in vid mål   // nära målet: högre och brantare, så att målet syns och inte läktaren
   const eye = [look[0], hi, look[2] + back];
   const th = Math.atan2(hi, back);
   const c = { eye, yaw: Math.PI, th, F: Math.min(w * 1.25, h * 0.68), cx: w / 2, cy: h * (o.preview ? 0.5 : 0.46), w, h };
@@ -104,6 +104,12 @@ export function draw(ctx, w, h, W, fx, o = {}) {
   trail(ctx, c, W);
   drawFx(ctx, c, fx, W);
   if (o.plan) aimGuide(ctx, c, W, o.plan);
+  if (o.stick) {   // styrspaken
+    const k = o.stick, dx = k.px - k.x, dy = k.py - k.y, L = Math.hypot(dx, dy), R0 = 70, m = Math.min(1, L / R0), nx = k.x + (L ? dx / L : 0) * R0 * m, ny = k.y + (L ? dy / L : 0) * R0 * m;
+    ctx.fillStyle = 'rgba(5,6,26,0.22)'; ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(k.x, k.y, R0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = m > 0.85 ? 'rgba(255,210,63,0.85)' : 'rgba(124,242,154,0.8)'; ctx.beginPath(); ctx.arc(nx, ny, 22, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.restore();
   if (fx.flash && W.t - fx.flash < 0.25) { ctx.fillStyle = 'rgba(255,255,240,' + (0.3 * (1 - (W.t - fx.flash) / 0.25)).toFixed(3) + ')'; ctx.fillRect(0, 0, w, h); }
   texts(ctx, w, h, W, o);
@@ -266,7 +272,13 @@ function swipeOverlay(ctx, w, h, o) {
     const p = s.pts[s.pts.length - 1], fs = Math.round(clamp(w * 0.04, 12, 17));
     ctx.font = 'italic 900 ' + fs + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.globalAlpha = a;
     ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(5,6,26,0.85)'; ctx.strokeText(tr(s.label), clamp(p[0], 70, w - 70), p[1] - 14);
-    ctx.fillStyle = '#ffd23f'; ctx.fillText(tr(s.label), clamp(p[0], 70, w - 70), p[1] - 14); ctx.globalAlpha = 1;
+    ctx.fillStyle = '#ffd23f'; ctx.fillText(tr(s.label), clamp(p[0], 70, w - 70), p[1] - 14);
+    if (s.pw != null) {   // kraften: hur snabbt du snärtar
+      const bw = 64, bx = clamp(p[0], 70, w - 70) - bw / 2, by = p[1] - 10, k = clamp(s.pw, 0, 1);
+      ctx.fillStyle = 'rgba(5,6,26,0.7)'; ctx.fillRect(bx - 1, by - 1, bw + 2, 7);
+      ctx.fillStyle = k > 0.85 ? '#ff5a4e' : k > 0.55 ? '#ffd23f' : '#7cf29a'; ctx.fillRect(bx, by, bw * k, 5);
+    }
+    ctx.globalAlpha = 1;
   }
 }
 

@@ -68,3 +68,10 @@ test('svep vid lös boll: den som når bollen spelar den direkt', () => {
   for (let i = 0; i < 300 && !mine; i++) { W.update(1 / 60); mine = W.events.filter((e) => e.k === 'kick' && e.team === 0).length; W.events.length = 0; if (W.owner && W.owner.t === 1) break; }
   assert.ok(mine || (W.owner && W.owner.t === 1));
 });
+test('håll och dra: din spelare dribblar dit du styr', () => {
+  const W = new Match({ lvl: 0, seed: 2 });
+  for (let i = 0; i < 90; i++) W.update(1 / 60);
+  const o = W.owner, x0 = o.x;
+  for (let i = 0; i < 60 && W.owner === o; i++) { W.userSteer(1, 0, 1); W.update(1 / 60); }
+  assert.ok(o.x - x0 > 2, `x ${x0.toFixed(1)} → ${o.x.toFixed(1)}`);
+});

@@ -35,6 +35,7 @@
   - Svep mot en lagkamrat: passning. Kort svep längs marken, långt svep en luftboll. Snabbare svep = hårdare. Böj svepet så skruvar luftbollen.
   - Svep mot målet: skott. Siktet går upp mot målet: prickarna visar banan och ringen i målet ungefär var bollen tar (röd = utanför). Längre svep går högre, snabbare hårdare men mindre exakt.
   - Svep innan du har bollen (passning på väg, lös boll, retur eller datorns passning som du bryter): den av dina spelare som når bollen först spelar den direkt (DIREKTPASS, DIREKTSKOTT), så motståndarna hinner mindre. Lite mindre exakt.
+- Dribbla själv: håll fingret stilla en kort stund så kommer en styrspak. Dra åt det håll spelaren ska springa (längre drag = snabbare) och snärta till innan du släpper för att passa eller skjuta. I försvar styr du din spelare likadant.
 - Tryck på en lagkamrat: en snabb passning till honom. Medan du sveper går tiden lite långsammare så att du hinner sikta. Röda pilar i kanten visar lagkamrater utanför bild.
 - Försvar: när datorn har bollen rör sig ditt lag själv och en spelare pressar. Svep så glidtacklar han. Svep medan datorn passar så spurtar han in och försöker bryta. Tryck nära en annan spelare för att byta till honom.
 - När du har bollen gör en anfallare ibland en löpning bakom backlinjen (grön streckad pil): passa dit han är på väg.

@@ -179,6 +179,9 @@ export class Match {
           p.goal = { x: ch.x, z: ch.z, v: theirs && !(p.boost > this.t) ? JOG * 0.75 : RUN };
           if (theirs) this.icptBy = p;
         }
+        else if (s === 0 && !this.auto && this.steerOn() && p === this.selected() && !(this.pass && this.pass.from.t === 1)) {   // du styr försvararen
+          const st = this.steer; p.goal = { x: p.x + st.x * 5, z: p.z + st.z * 5, v: lerp(JOG * 0.7, RUN, st.m) };
+        }
         else if (press.includes(p)) {
           const k = press.indexOf(p), lead = k ? 2.5 : 0.35, gz = ownGoalZ(s);
           // den andra täcker vägen mot målet
@@ -228,8 +231,10 @@ export class Match {
       if (d < 7 && d > 0.01 && (q.z - p.z) * dz > -1) { const w = (7 - d) / 7; ax += (ddx / d || 0.1) * w * 1.6; }   // viker åt sidan, aldrig bakåt
     }
     if (Math.abs(p.x) > PITCH.hw - 4) ax -= Math.sign(p.x) * 0.8;
+    const st = s === 0 && !this.auto && this.steerOn() ? this.steer : null;
+    if (st) { ax = st.x; az = st.z; }   // du styr dribblingen med fingret
     const l = Math.hypot(ax, az) || 1;
-    p.goal = { x: p.x + ax / l * 5, z: p.z + az / l * 5, v: p.role === 'gk' ? 0 : (s === 0 && !this.auto ? MYDRIB : this.speedOf(p, DRIB)) * (near < 2 ? 0.8 : 1) };
+    p.goal = { x: p.x + ax / l * 5, z: p.z + az / l * 5, v: p.role === 'gk' ? 0 : st ? lerp(MYDRIB * 0.55, DRIB * 1.06, st.m) : (s === 0 && !this.auto ? MYDRIB : this.speedOf(p, DRIB)) * (near < 2 ? 0.8 : 1) };
     p.near = near;
     if (p.role === 'gk') p.goal.v = 0;
     const cpu = s === 1 || this.auto;
@@ -523,6 +528,9 @@ export class Match {
     return null;
   }
   // Din spelare (den närmast bollen) glidtacklar mot bollen.
+  // Håll och dra: riktningen på planen (dx, dz) och hur långt du drar (m 0–1). Gäller så länge den förnyas.
+  userSteer(dx, dz, m) { const l = Math.hypot(dx, dz); if (l < 1e-3) return; this.steer = { x: dx / l, z: dz / l, m: clamp(m, 0, 1), until: this.t + 0.2 }; }
+  steerOn() { return this.steer && this.steer.until > this.t && this.state === 'play'; }
   pickP() { const k = this.pick; return k && k.until > this.t && this.owner && this.owner.t === 1 && !(k.p.act && k.p.act.k === 'down') ? k.p : null; }
   // Tryck på planen: på en lagkamrat = passning dit (eller direktpass om bollen är på väg), i försvar = byt till spelaren närmast trycket.
   userTap(x, z) {

@@ -85,6 +85,7 @@ I18N.add({
   'Svep uppåt i en båge': 'Swipe up in an arc', 'Lobb – högt över en motståndare vid nätet.': 'Lob – high over an opponent at the net.',
   'Svep nedåt': 'Swipe down', 'Slice med underskruv: lägre och långsammare.': 'Slice with backspin: lower and slower.',
   'Kort svep nedåt': 'Short swipe down', 'Stoppboll precis över nätet.': 'Drop shot just over the net.',
+  'Dribbla': 'Dribble', 'Håll fingret stilla en kort stund så kommer en styrspak: dra åt det håll du vill springa, längre drag = snabbare. Snärta till innan du släpper för att passa eller skjuta. I försvar styr du din spelare på samma sätt.': 'Hold your finger still for a moment and a joystick appears: drag the way you want to run, a longer drag = faster. Flick before you let go to pass or shoot. When defending you steer your player the same way.',
   'Tryck': 'Tap', 'Ett säkert slag mot mitten.': 'A safe shot to the middle.',
   'Serve': 'Serve', 'Tryck för att kasta upp bollen och svep uppåt när den är högst upp. Snett svep väljer hörn i rutan.': 'Tap to toss the ball and swipe up when it is at the top. An angled swipe picks the corner of the box.',
   'Kraft': 'Power', 'Perfekta slag fyller mätaren. När den är full blir nästa svep uppåt ett kraftslag.': 'Perfect shots fill the meter. When it is full, the next swipe up becomes a power shot.',

@@ -21,7 +21,7 @@ export const YTTERFOT = {
 function start(api) {
   const D = api.data();   // { opt: { lvl, len, vib }, stats: { '0': [v, o, f] … }, tips }
   const root = api.root;
-  let W = null, fx = makeFx(), last = 0, murT = 0, dirty = true, overAt = 0, asked = false, lastKind = null, cam = null, result = null;
+  let W = null, fx = makeFx(), last = 0, murT = 0, hitStop = 0, dirty = true, overAt = 0, asked = false, lastKind = null, cam = null, result = null;
 
   const cv = el('canvas', { class: 'tn-cv', 'aria-label': 'Fotbollsplanen. Svep för att passa och skjuta.' });
   const ctx = cv.getContext('2d');
@@ -50,11 +50,16 @@ function start(api) {
   function events() {
     for (const e of W.events) {
       fxEvent(fx, W, e);
-      if (e.k === 'kick') { api.sound('kick'); if (e.team === 0 && D.opt.vib && navigator.vibrate) try { navigator.vibrate(e.kind === 'shot' ? 18 : 10); } catch { /* ok */ } }
+      if (e.k === 'kick') {
+        api.sound(e.kind === 'shot' ? 'kick' : 'pass');
+        if (e.team === 0 && e.kind === 'shot' && e.pw > 0.45) hitStop = now() + 40 + e.pw * 50;   // träffstopp: ett ögonblick stilla vid hårda skott
+        if (e.team === 0 && D.opt.vib && navigator.vibrate) try { navigator.vibrate(e.kind === 'shot' ? [8, 20, 22] : 10); } catch { /* ok */ }
+      }
+      else if (e.k === 'control') { if (W.owner && W.owner.t === 0) api.sound('touch'); }
       else if (e.k === 'post') { api.sound('post'); api.sound('groan'); }
       else if (e.k === 'near') api.sound('groan');
       else if (e.k === 'goal') { api.sound('netSwish'); api.sound(e.team === 0 ? 'cheer' : 'groan'); }
-      else if (e.k === 'save' || e.k === 'block' || e.k === 'tackle') api.sound('block');
+      else if (e.k === 'save' || e.k === 'block' || e.k === 'tackle') { api.sound('block'); if (e.k === 'tackle' && e.team === 0) { hitStop = now() + 60; if (D.opt.vib && navigator.vibrate) try { navigator.vibrate(25); } catch { /* ok */ } } }
       else if (e.k === 'bounce' || e.k === 'catch' || e.k === 'slide') api.sound('thud');
       else if (e.k === 'whistle') api.sound('whistle');
       else if (e.k === 'over') finished();
@@ -90,24 +95,53 @@ function start(api) {
     const ox = g1[0] - g0[0], oz = g1[1] - g0[1], ol = Math.hypot(ox, oz) || 1;
     return { dir: [ox / ol, oz / ol], len: L / ch, pw, side };
   }
+  // Snärtet i slutet av ett styrdrag: de sista 160 ms, om de går fort nog.
+  function flick(pts) {
+    const tEnd = pts[pts.length - 1][2]; let i = pts.length - 1;
+    while (i > 0 && tEnd - pts[i - 1][2] < 160) i--;
+    const seg = pts.slice(i); if (seg.length < 3) return null;
+    const a = seg[0], b = seg[seg.length - 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (L < 40 || L / Math.max(1, b[2] - a[2]) < 0.7) return null;
+    const g = readSwipe(seg); if (g) g.n = seg.length; return g;
+  }
+  // Håll fingret stilla en kort stund = styrspak: spelaren springer dit du drar.
+  function steerTick(t) {
+    if (!sw || !W || !cam || api.panelKind()) return;
+    const [x0, y0] = sw.pts[0], [x1, y1] = sw.pts[sw.pts.length - 1];
+    if (!sw.steer) {
+      const mine = W.state === 'play' && ((W.owner && W.owner.t === 0) || (W.owner && W.owner.t === 1));
+      if (mine && t - sw.t0 > 200 && sw.pts.every((q) => Math.hypot(q[0] - x0, q[1] - y0) < 22)) { sw.steer = { x: x1, y: y1 }; trail = null; live = null; api.sound('touch'); }
+      return;
+    }
+    const dx = x1 - sw.steer.x, dy = y1 - sw.steer.y, L = Math.hypot(dx, dy);
+    if (L < 10) return;
+    const b = P(cam, W.ball.x, 0, W.ball.z), g0 = ground(cam, b[0], b[1]), g1 = ground(cam, b[0] + dx / L * 60, b[1] + dy / L * 60);
+    W.userSteer(g1[0] - g0[0], g1[1] - g0[1], (L - 10) / 70);
+  }
   const label = (pl, g) => !pl ? (W && (W.state !== 'play' || (W.owner && W.owner.t === 0) || (W.pass && W.pass.from.t === 0)) ? null : W && W.pass && W.pass.from.t === 1 ? 'BRYT' : 'TACKLA') : pl.kind === 'shot' ? (pl.ahead ? 'DIREKTSKOTT ' : 'SKOTT ') + Math.round(pl.speed * 3.6) + ' km/h' : pl.ahead ? 'DIREKTPASS' : pl.kind === 'loft' ? (g.side ? 'LYFT MED SKRUV' : 'LYFT') : 'PASS';
   cv.addEventListener('pointerdown', (e) => {
     api.unlock(); if (sw) return;
-    sw = { id: e.pointerId, pts: [at(e)] }; trail = { pts: sw.pts, live: true };
+    sw = { id: e.pointerId, pts: [at(e)], t0: now(), steer: null }; trail = { pts: sw.pts, live: true };
     try { cv.setPointerCapture(e.pointerId); } catch { /* ok */ }
   });
   cv.addEventListener('pointermove', (e) => {
     if (!sw || e.pointerId !== sw.id || sw.pts.length > 400) return;
     for (const c of (e.getCoalescedEvents ? e.getCoalescedEvents() : null) || [e]) sw.pts.push(at(c));
+    if (sw.steer) { const f = flick(sw.pts); live = f && W ? W.planUser(f) : null; trail = null; return; }
     const g = readSwipe(sw.pts), pl = g && W ? W.planUser(g) : null;
-    live = pl; trail.label = g ? label(pl, g) : null;
+    live = pl; trail.label = g ? label(pl, g) : null; trail.pw = g && pl ? g.pw : null;
   });
   cv.addEventListener('pointerup', (e) => {
     if (!sw || e.pointerId !== sw.id) return;
     const s = sw; sw = null; s.pts.push(at(e)); live = null;
     if (!W || api.panelKind()) { trail = null; return; }
+    if (s.steer) {   // styrspaken: ett snärt på slutet passar eller skjuter
+      const f = flick(s.pts); trail = null;
+      if (f) { trail = { pts: s.pts.slice(-f.n), live: false, label: label(W.planUser(f), f), end: now() }; W.userAct(f); }
+      return;
+    }
     const g = readSwipe(s.pts);
-    trail = { pts: s.pts, live: false, label: g ? label(W.planUser(g), g) : null, end: now() };
+    trail = { pts: s.pts, live: false, label: g ? label(W.planUser(g), g) : null, pw: g ? g.pw : null, end: now() };
     if (g) W.userAct(g);
     else if (s.pts.length < 30 && cam) {   // tryck: passa till den du trycker på, eller byt försvarare
       const [x, y] = s.pts[0], q = ground(cam, x, y);
@@ -156,6 +190,7 @@ function start(api) {
         el('p', { class: 'muted', text: 'Du spelar i rött och anfaller uppåt. Den som har bollen dribblar själv – du bestämmer när och vart bollen ska.' }),
         el('ul', { class: 'tn-list' },
           li('Passa', 'Svep mot en lagkamrat. Ett kort svep blir en passning längs marken, ett långt svep en luftboll. Snabbare svep = hårdare.'),
+          li('Dribbla', 'Håll fingret stilla en kort stund så kommer en styrspak: dra åt det håll du vill springa, längre drag = snabbare. Snärta till innan du släpper för att passa eller skjuta. I försvar styr du din spelare på samma sätt.'),
           li('Tryck', 'Tryck på en lagkamrat för en snabb passning. I försvar: tryck nära en spelare för att byta till honom.'),
           li('Skruv', 'Böj svepet så svänger luftbollen.'),
           li('Skjut', 'Svep mot målet. Längre svep går högre, snabbare svep hårdare men mindre exakt. Ringen visar ungefär var bollen tar.'),
@@ -206,7 +241,9 @@ function start(api) {
       if (!cw) resize();
       const gp = api.panelKind(), k = gp ? gp.kind : null;
       if (k !== lastKind) { lastKind = k; dirty = true; }
-      if (W && !gp) { W.update(dt * (W.state === 'goal' && W.t - W.stT < 0.7 ? 0.3 : sw && sw.pts.length > 2 ? 0.55 : 1)); events(); dirty = true; }   // målet i slow motion; medan du sveper går tiden långsammare så att du hinner sikta
+      steerTick(t);
+      if (W && !gp && t < hitStop) dirty = true;
+      else if (W && !gp) { W.update(dt * (W.state === 'goal' && W.t - W.stT < 0.7 ? 0.3 : sw && !sw.steer && sw.pts.length > 2 ? 0.55 : 1)); events(); dirty = true; }   // målet i slow motion; medan du sveper går tiden långsammare så att du hinner sikta
       if (W && !gp && W.state === 'play' && t - murT > 2300) {   // publikens sorl, starkare när du närmar dig målet
         murT = t; api.sound(W.ball.z < -30 && W.last === 0 ? 'murmur2' : 'murmur');
       }
@@ -215,7 +252,7 @@ function start(api) {
       dirty = false;
       if (!W) { ctx.fillStyle = '#05061a'; ctx.fillRect(0, 0, cw, ch); if (demoW) draw(ctx, cw, ch, demoW, demoFx, { gl: gl3d(), preview: true }); return; }
       if (trail && !trail.live && t - trail.end > 450) trail = null;
-      cam = draw(ctx, cw, ch, W, fx, { gl: gl3d(), top: 60, bottom: 24, tip: tip(), plan: live, swipe: trail && { ...trail, age: trail.live ? 0 : (t - trail.end) / 450 } });
+      cam = draw(ctx, cw, ch, W, fx, { gl: gl3d(), top: 60, bottom: 24, tip: tip(), plan: live, stick: sw && sw.steer ? { x: sw.steer.x, y: sw.steer.y, px: sw.pts[sw.pts.length - 1][0], py: sw.pts[sw.pts.length - 1][1] } : null, swipe: trail && { ...trail, age: trail.live ? 0 : (t - trail.end) / 450 } });
     },
     sync() { if (!W && api.panelKind()) asked = true; if (!W && asked && !api.panelKind()) { api.exit(); return; } sync(); dirty = true; },
     hide() { if (W && !W.over && !api.panelKind()) api.panel({ kind: 'pause' }); api.save(); },
