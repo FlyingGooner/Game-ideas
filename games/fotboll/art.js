@@ -12,11 +12,12 @@ const TEAM_COL = ['#ff5a6e', '#6fa0ff'];
 
 /* ---------- Kameran ---------- */
 // Följer bollen mjukt; tittar längs planen mot motståndarnas mål (−z). Brännvidden väljs efter bredden.
+let VIG = null;
 export function camera(W, w, h, o = {}) {
   const b = W.ball, cs = W._cam || (W._cam = { x: b.x, z: b.z, t: W.t });
   const dt = clamp(W.t - cs.t, 0, 0.1); cs.t = W.t;
-  const sc = W.state === 'goal' && W.scorer, fz = sc ? sc.z : b.z, fx = sc ? sc.x : b.x;   // vid mål: kameran följer målskytten
-  const tx = clamp(fx * (sc ? 1 : 0.75), -PITCH.hw + 12, PITCH.hw - 12), tz = clamp(fz, -PITCH.hl + (sc ? 8 : 13), PITCH.hl + 4), k = dt ? 1 - Math.exp(-dt * (sc ? 5 : 3.2)) : 1;
+  const sc = W.state === 'goal' && W.t - W.stT > 0.7 && W.scorer, fz = sc ? sc.z : b.z, fx = sc ? sc.x : b.x;   // först nätet, sedan målskytten   // vid mål: kameran följer målskytten
+  const tx = clamp(fx * (sc ? 1 : 0.75), -PITCH.hw + 12, PITCH.hw - 12), tz = clamp(fz, -PITCH.hl + (W.state === 'goal' ? 8 : 13), PITCH.hl - (W.state === 'goal' ? 8 : -4)), k = dt ? 1 - Math.exp(-dt * (sc ? 5 : 3.2)) : 1;
   cs.x += (tx - cs.x) * k; cs.z += (tz - cs.z) * k;
   const end = clamp((-28 - cs.z) / 12, 0, 1), look = [cs.x, 0, cs.z - (sc ? 3 : 7) + end * 2], hi0 = (o.preview ? 15 : 11.5) + end * 4, back0 = (o.preview ? 18 : 13.5) - end * 1.5;
   const gz = W.state === 'goal' ? Math.min(1, (W.t - W.stT) / 0.6) * Math.min(1, Math.max(0, 3.2 - (W.t - W.stT)) / 0.8) : 0, zm = 1 - 0.38 * gz * gz * (3 - 2 * gz), hi = hi0 * zm, back = back0 * zm;   // zoom in vid mål   // nära målet: högre och brantare, så att målet syns och inte läktaren
@@ -86,7 +87,19 @@ export function draw(ctx, w, h, W, fx, o = {}) {
   ctx.save();
   if (fx.shake) { const k = (W.t - fx.shake.t) / 0.35; if (k < 1 && k >= 0) { const a = fx.shake.a * (1 - k); ctx.translate((Math.random() - 0.5) * a, (Math.random() - 0.5) * a); } else fx.shake = null; }
   const img = o.gl ? o.gl.draw(W, c, w, h, ctx.getTransform ? ctx.getTransform().a || 1 : 1) : null;
-  if (img) ctx.drawImage(img, 0, 0, w, h); else flat(ctx, w, h, W, c);
+  if (img) {
+    ctx.drawImage(img, 0, 0, w, h);
+    if (!VIG || VIG.w !== w || VIG.h !== h) { const g = ctx.createRadialGradient(w / 2, h * 0.5, Math.min(w, h) * 0.45, w / 2, h * 0.5, Math.hypot(w, h) * 0.62); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(2,4,18,0.42)'); VIG = { w, h, g }; }
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';   // sken runt strålkastarna
+    for (const lx of [-54, 54]) for (const lz of [-70.5, 70.5]) {
+      const q = P(c, lx, 35, lz); if (q[2] < 1 || q[0] < -80 || q[0] > w + 80 || q[1] < -80 || q[1] > h * 0.6) continue;
+      const r = clamp(c.F * 9 / q[2], 14, 90), g = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], r);
+      g.addColorStop(0, 'rgba(255,250,230,0.55)'); g.addColorStop(0.25, 'rgba(255,240,200,0.18)'); g.addColorStop(1, 'rgba(255,240,200,0)');
+      ctx.fillStyle = g; ctx.fillRect(q[0] - r, q[1] - r, r * 2, r * 2);
+    }
+    ctx.restore();
+    ctx.fillStyle = VIG.g; ctx.fillRect(0, 0, w, h);   // vinjett, som en tv-bild
+  } else flat(ctx, w, h, W, c);
   if (!o.preview) markers(ctx, c, W);
   trail(ctx, c, W);
   drawFx(ctx, c, fx, W);
@@ -166,11 +179,12 @@ function aimGuide(ctx, c, W, pl) {
 function trail(ctx, c, W) {
   const b = W.ball, sp = Math.hypot(b.vx, b.vy, b.vz);
   if (W.owner || sp < 12) { W._tr = []; return; }
-  const tr0 = W._tr || (W._tr = []); tr0.push([b.x, b.y, b.z]); if (tr0.length > 12) tr0.shift();
+  const shot = W.shotBy != null, n = shot ? 20 : 12, col = shot ? (W.shotBy === 0 ? '255,210,63' : '159,184,255') : '255,255,255';
+  const tr0 = W._tr || (W._tr = []); tr0.push([b.x, b.y, b.z]); while (tr0.length > n) tr0.shift();
   ctx.lineCap = 'round';
-  for (let i = 1; i < tr0.length; i++) {
+  for (const [wk, al] of shot ? [[3.2, 0.16], [1, 0.55]] : [[1, 0.4]]) for (let i = 1; i < tr0.length; i++) {   // skott: ett sken runt spåret
     const a = P(c, ...tr0[i - 1]), q = P(c, ...tr0[i]), k = i / tr0.length; if (q[2] < 0.5) continue;
-    ctx.strokeStyle = 'rgba(255,255,255,' + (0.4 * k).toFixed(3) + ')'; ctx.lineWidth = Math.max(1, c.F * 0.16 * k / q[2]);
+    ctx.strokeStyle = 'rgba(' + (wk > 1 ? col : '255,255,255') + ',' + (al * k).toFixed(3) + ')'; ctx.lineWidth = Math.max(1, c.F * 0.16 * k * wk / q[2]);
     ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
   }
 }
@@ -185,11 +199,13 @@ function texts(ctx, w, h, W, o) {
   const now = W.t, act = W.texts.filter((m) => now >= m.t0 && now - m.t0 < m.dur);
   const big = act.filter((m) => m.big).slice(-1)[0], small = act.filter((m) => !m.big).slice(-2);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  let row = 0;
   for (const m of [big, ...small]) {
     if (!m) continue;
+    const dy = m.big ? 0 : row++ * 0.055;   // små texter staplas
     const k = (now - m.t0) / m.dur, pop = Math.min(1, (now - m.t0) / 0.16), out = k > 0.8 ? (1 - k) / 0.2 : 1;
     const fs = Math.round((m.big ? Math.min(w * 0.13, 64) : Math.min(w * 0.06, 24)) * (o.preview ? 0.8 : 1));
-    const y = h * m.y, txt = tr(m.text);
+    const y = h * (m.y + dy), txt = tr(m.text);
     ctx.globalAlpha = clamp(out, 0, 1);
     const fit = fitFont(ctx, txt, fs, w * (m.big ? 0.88 : 0.84), 'italic 900 ');
     if (m.big) {
@@ -230,12 +246,12 @@ function hud(ctx, w, h, W, o) {
 }
 // Minikartan nere till vänster: hela planen med alla 22 och bollen.
 function mini(ctx, w, h, W, o) {
-  const mh = clamp(h * 0.16, 90, 140), mw = mh * (PITCH.hw * 2) / (PITCH.hl * 2), x0 = 10, y0 = h - (o.bottom || 0) - mh - 10 - (o.tip ? 46 : 0);
-  rrect(ctx, x0 - 3, y0 - 3, mw + 6, mh + 6, 6); ctx.fillStyle = 'rgba(5,6,26,0.55)'; ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, mw, mh);
+  const mh = clamp(h * 0.12, 70, 110), mw = mh * (PITCH.hw * 2) / (PITCH.hl * 2), x0 = 10, y0 = h - (o.bottom || 0) - mh - 10 - (o.tip ? 46 : 0);
+  rrect(ctx, x0 - 3, y0 - 3, mw + 6, mh + 6, 6); ctx.fillStyle = 'rgba(5,6,26,0.32)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, mw, mh);
   ctx.beginPath(); ctx.moveTo(x0, y0 + mh / 2); ctx.lineTo(x0 + mw, y0 + mh / 2); ctx.stroke();
   const X = (x) => x0 + (x + PITCH.hw) / (PITCH.hw * 2) * mw, Z = (z) => y0 + (z + PITCH.hl) / (PITCH.hl * 2) * mh;
-  for (const p of W.players) { ctx.fillStyle = TEAM_COL[p.t]; ctx.beginPath(); ctx.arc(X(p.x), Z(p.z), 2, 0, Math.PI * 2); ctx.fill(); }
+  for (const p of W.players) { ctx.fillStyle = TEAM_COL[p.t]; ctx.beginPath(); ctx.arc(X(p.x), Z(p.z), 1.7, 0, Math.PI * 2); ctx.fill(); }
   ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(X(W.ball.x), Z(W.ball.z), 2.4, 0, Math.PI * 2); ctx.fill();
 }
 function swipeOverlay(ctx, w, h, o) {

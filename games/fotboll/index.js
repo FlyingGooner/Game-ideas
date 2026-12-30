@@ -65,7 +65,7 @@ function start(api) {
     if (!W || (D.tips || 0) > 3 || W.clock > 900) return null;
     if (W.owner && W.owner.t === 0) return W.owner.z < -22 ? 'Svep mot målet för att skjuta' : 'Svep mot en lagkamrat för att passa';
     if (W.owner && W.owner.t === 1) return 'Svep för att tackla';
-    if (W.pass && W.pass.from.t === 1) return 'Svep för att bryta passningen';
+    if (W.pass && W.pass.from.t === 1) return 'Svep för att bryta – och spela bollen direkt';
     if (W.pass && W.pass.from.t === 0 && !W.queued) return 'Svep nu så spelar han bollen direkt';
     return null;
   }
@@ -159,7 +159,7 @@ function start(api) {
           li('Tryck', 'Tryck på en lagkamrat för en snabb passning. I försvar: tryck nära en spelare för att byta till honom.'),
           li('Skruv', 'Böj svepet så svänger luftbollen.'),
           li('Skjut', 'Svep mot målet. Längre svep går högre, snabbare svep hårdare men mindre exakt. Ringen visar ungefär var bollen tar.'),
-          li('Direkt', 'Svep medan passningen är på väg, så spelar mottagaren bollen direkt när den kommer – motståndarna hinner mindre.'),
+          li('Direkt', 'Svep innan du har bollen – när en passning är på väg, när bollen är lös eller när datorn passar – så spelar din spelare den direkt när han når den. Motståndarna hinner mindre.'),
           li('Försvara', 'När datorn har bollen: svep så glidtacklar din spelare (gul ring). Svep medan datorn passar så spurtar han in och bryter.'),
           li('Siktet', 'Medan du sveper visar prickar vart bollen tar vägen, som i Matchboll.')),
         el('p', { class: 'muted', text: 'Med tangentbord: mellanslag passar eller tacklar, S skjuter.' }),
@@ -206,7 +206,7 @@ function start(api) {
       if (!cw) resize();
       const gp = api.panelKind(), k = gp ? gp.kind : null;
       if (k !== lastKind) { lastKind = k; dirty = true; }
-      if (W && !gp) { W.update(dt * (W.state === 'goal' && W.t - W.stT < 1.1 ? 0.3 : sw && sw.pts.length > 2 ? 0.55 : 1)); events(); dirty = true; }   // målet i slow motion; medan du sveper går tiden långsammare så att du hinner sikta
+      if (W && !gp) { W.update(dt * (W.state === 'goal' && W.t - W.stT < 0.7 ? 0.3 : sw && sw.pts.length > 2 ? 0.55 : 1)); events(); dirty = true; }   // målet i slow motion; medan du sveper går tiden långsammare så att du hinner sikta
       if (W && !gp && W.state === 'play' && t - murT > 2300) {   // publikens sorl, starkare när du närmar dig målet
         murT = t; api.sound(W.ball.z < -30 && W.last === 0 ? 'murmur2' : 'murmur');
       }

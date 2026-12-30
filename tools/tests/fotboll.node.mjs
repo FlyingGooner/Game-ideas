@@ -59,3 +59,12 @@ test('tryck: på en lagkamrat passar, i försvar byter spelare', () => {
   const far = V.team(0).filter((p) => p.role !== 'gk').sort((a, b) => Math.hypot(b.x - V.ball.x, b.z - V.ball.z) - Math.hypot(a.x - V.ball.x, a.z - V.ball.z))[0];
   assert.equal(V.userTap(far.x, far.z), 'pick'); assert.equal(V.selected(), far);
 });
+test('svep vid lös boll: den som når bollen spelar den direkt', () => {
+  const W = new Match({ lvl: 0, seed: 6 });
+  for (let i = 0; i < 90; i++) W.update(1 / 60);
+  const o = W.owner; W.owner = null; Object.assign(W.ball, { vx: 0, vz: -4, vy: 0 }); W.path = []; o.cool = 0.5;
+  assert.equal(W.userAct({ dir: [0, -1], len: 0.2, pw: 0.4, side: 0 }), 'queue');
+  let mine = 0;
+  for (let i = 0; i < 300 && !mine; i++) { W.update(1 / 60); mine = W.events.filter((e) => e.k === 'kick' && e.team === 0).length; W.events.length = 0; if (W.owner && W.owner.t === 1) break; }
+  assert.ok(mine || (W.owner && W.owner.t === 1));
+});

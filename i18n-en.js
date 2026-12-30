@@ -123,7 +123,7 @@ I18N.add({
   'Ytterfot': 'Ytterfot', 'Fotboll': 'Football', 'Fotboll 11 mot 11: svep för att passa runt bollen i laget och skjut när läget kommer.': 'Football 11 v 11: swipe to pass the ball around your team and shoot when the chance comes.',
   'Fotbollsplanen. Svep för att passa och skjuta.': 'The football pitch. Swipe to pass and shoot.',
   'Svep mot en lagkamrat för att passa': 'Swipe towards a teammate to pass', 'Svep mot målet för att skjuta': 'Swipe towards the goal to shoot',
-  'Svep för att tackla': 'Swipe to tackle', 'Svep för att bryta passningen': 'Swipe to cut out the pass',
+  'Svep för att tackla': 'Swipe to tackle', 'Svep för att bryta passningen': 'Swipe to cut out the pass', 'Svep för att bryta – och spela bollen direkt': 'Swipe to cut it out – and play it first time',
   'Ny match': 'New match', 'Motståndare': 'Opponent', 'Matchlängd': 'Match length', 'Vibration': 'Vibration', 'Avspark': 'Kick off',
   'Avsluta matchen': 'Quit the match', 'Avsluta matchen?': 'Quit the match?', 'Matchen räknas inte.': 'The match will not count.',
   'Du spelar i rött och anfaller uppåt. Den som har bollen dribblar själv – du bestämmer när och vart bollen ska.': 'You play in red and attack up the screen. The player on the ball dribbles by himself – you decide when and where the ball goes.',
@@ -140,6 +140,7 @@ I18N.add({
   'INKAST': 'THROW-IN', 'HÖRNA': 'CORNER', 'INSPARK': 'GOAL KICK', 'HALVTID': 'HALF TIME', 'SLUTSIGNAL': 'FULL TIME',
   'DIREKT!': 'FIRST TIME!', 'DIREKTPASS': 'FIRST-TIME PASS', 'DIREKTSKOTT': 'FIRST-TIME SHOT', 'Direkt': 'First time',
   'Svep nu så spelar han bollen direkt': 'Swipe now and he plays it first time',
+  'Svep innan du har bollen – när en passning är på väg, när bollen är lös eller när datorn passar – så spelar din spelare den direkt när han når den. Motståndarna hinner mindre.': 'Swipe before you have the ball – while a pass is on its way, when the ball is loose or when the CPU passes – and your player plays it first time when he reaches it. The opponents get less time.',
   'Svep medan passningen är på väg, så spelar mottagaren bollen direkt när den kommer – motståndarna hinner mindre.': 'Swipe while the pass is on its way and the receiver plays the ball first time – the opponents get less time.',
   'NÄRA!': 'SO CLOSE!', 'MÅÅÅL!': 'GOOOAL!', 'MÅL FÖR DATORN': 'CPU SCORES', 'RÄDDNING!': 'SAVE!', 'BOLLEN VUNNEN': 'BALL WON', 'BRUTEN': 'INTERCEPTED',
 }, [

@@ -21,12 +21,13 @@ export const LEVELS = [
 export const LENGTHS = [3, 5, 8];   // riktiga minuter per match (90 matchminuter)
 export const CURL = 6;              // m/s² skruv vid fullt böjt svep
 export const KITS = [
-  { shirt: '#e8344a', sleeve: '#e8344a', shorts: '#f4f4f4', socks: '#e8344a', shoe: '#1a1a1a' },
-  { shirt: '#2f6fe0', sleeve: '#2f6fe0', shorts: '#14204a', socks: '#2f6fe0', shoe: '#f4f4f4' },
+  { row: 0, shirt: '#e8344a', sleeve: '#e8344a', shorts: '#f4f4f4', socks: '#e8344a', shoe: '#1a1a1a' },
+  { row: 1, shirt: '#2f6fe0', sleeve: '#2f6fe0', shorts: '#14204a', socks: '#2f6fe0', shoe: '#f4f4f4' },
 ];
+export const REF_KIT = { shirt: '#16161c', sleeve: '#16161c', shorts: '#16161c', socks: '#16161c', shoe: '#1a1a1a' };
 export const GK_KITS = [
-  { shirt: '#c8f03c', sleeve: '#c8f03c', shorts: '#1a1a1a', socks: '#c8f03c', shoe: '#1a1a1a', gloves: '#f4f4f4' },
-  { shirt: '#ff8a3d', sleeve: '#ff8a3d', shorts: '#1a1a1a', socks: '#ff8a3d', shoe: '#1a1a1a', gloves: '#f4f4f4' },
+  { row: 2, shirt: '#c8f03c', sleeve: '#c8f03c', shorts: '#1a1a1a', socks: '#c8f03c', shoe: '#1a1a1a', gloves: '#f4f4f4' },
+  { row: 3, shirt: '#ff8a3d', sleeve: '#ff8a3d', shorts: '#1a1a1a', socks: '#ff8a3d', shoe: '#1a1a1a', gloves: '#f4f4f4' },
 ];
 const SKINS = ['#e8b890', '#c98f66', '#8a5a3c', '#f0c8a0', '#a06a4a', '#d8a882', '#6e4a32'];
 const HAIRS = ['#2a1d14', '#1a1a1a', '#6b4a2a', '#c9a060', '#3a2a1a', '#8a3a1a'];
@@ -44,6 +45,7 @@ export class Match {
     this.lvl = clamp(o.lvl | 0, 0, 2); this.L = LEVELS[this.lvl]; this.len = o.len || 5; this.auto = !!o.auto;
     this.r = rng(o.seed || ((Math.random() * 1e9) | 0));
     this.t = 0; this.clock = 0; this.half = 1; this.score = [0, 0]; this.events = []; this.texts = []; this.over = false; this.runs = [null, null];
+    this.ref = { x: -8, z: 6, vx: 0, vz: 0, yaw: Math.PI, ph: 0 };   // domaren följer spelet snett bakom bollen
     this.ball = newBall(); this.owner = null; this.last = 0; this.pass = null; this.path = []; this.acc = 0; this.cheer = -9;
     this.stats = { shots: [0, 0], passes: [0, 0], done: [0, 0] };
     this.players = [];
@@ -75,7 +77,7 @@ export class Match {
     this.state = 'restart'; this.stT = this.t; this.pass = null; this.owner = null;
     Object.assign(this.ball, newBall(x, z)); p.x = x; p.z = z; p.vx = p.vz = 0;
     this.take(p, 0.9); this.restartKind = kind;
-    this.say({ throw: 'INKAST', corner: 'HÖRNA', goalkick: 'INSPARK' }[kind], { dur: 1.1, y: 0.24, color: '#e6ff9a' });
+    this.say({ throw: 'INKAST', corner: 'HÖRNA', goalkick: 'INSPARK' }[kind], { dur: 1.1, y: 0.32, color: '#e6ff9a' });
     this.events.push({ k: 'whistle', short: true });
   }
   take(p, wait = 0.35) {   // p får bollen vid fötterna
@@ -83,7 +85,7 @@ export class Match {
     for (const q of this.players) q.tk = 0;
     // ett svep som gjordes innan bollen kom: spela den direkt (som när man sveper tidigt i Matchboll)
     const qd = this.queued; this.queued = null;
-    if (qd && p.t === 0 && p.role !== 'gk' && this.t - qd.t < 3 && this.state === 'play') { this.firstTime = true; this.userAct(qd.g); this.firstTime = false; if (!this.owner) this.say('DIREKT!', { dur: 0.8, y: 0.24, color: '#ffd23f' }); }
+    if (qd && p.t === 0 && p.role !== 'gk' && this.t - qd.t < 3 && this.state === 'play') { this.firstTime = true; this.userAct(qd.g); this.firstTime = false; if (!this.owner) this.say('DIREKT!', { dur: 0.8, y: 0.32, color: '#ffd23f' }); }
   }
 
   /* ---------- Var spelarna vill stå ---------- */
@@ -121,6 +123,10 @@ export class Match {
     // spelarna
     this.thinkTeams(frozen);
     for (const p of this.players) this.move(p, dt, frozen);
+    { const f = this.ref, b = this.ball, side = b.x > 0 ? -1 : 1, tx = clamp(b.x * 0.5 + side * 9, -PITCH.hw + 3, PITCH.hw - 3), tz = clamp(b.z + 7, -PITCH.hl + 8, PITCH.hl - 8);
+      const dx = tx - f.x, dz = tz - f.z, d = Math.hypot(dx, dz), v = d > 0.6 ? Math.min(6.2, d * 1.1) : 0;
+      f.vx = lerp(f.vx, d ? dx / d * v : 0, Math.min(1, dt * 3)); f.vz = lerp(f.vz, d ? dz / d * v : 0, Math.min(1, dt * 3)); f.x += f.vx * dt; f.z += f.vz * dt;
+      const sp = Math.hypot(f.vx, f.vz); if (sp > 0.4) f.yaw = Math.atan2(f.vx, f.vz); else f.yaw = Math.atan2(b.x - f.x, b.z - f.z); f.ph += dt * (4 + sp * 1.4); }
     // bollen (fasta steg)
     this.acc += dt;
     while (this.acc >= DT) { this.acc -= DT; this.ballStep(); }
@@ -148,7 +154,7 @@ export class Match {
     if (this.state === 'goal' || this.state === 'half' || this.state === 'end') {
       for (const p of this.players) { const h = this.home(p, 0.5, 0, false); p.goal = { x: lerp(p.x, h.x, 0.02), z: lerp(p.z, h.z, 0.02), v: 1.5 }; if (this.state === 'goal' && p.t === this.scored && this.t - this.stT < 3.2) {
         const sc = this.scorer, gz = ownGoalZ(1 - p.t);
-        if (p === sc) p.goal = { x: Math.sign(p.x || 1) * 15, z: gz - dirOf(p.t) * 15, v: RUN * 0.7 };   // målskytten springer mot hörnet och jublar
+        if (p === sc) p.goal = { x: Math.sign(p.x || 1) * 9, z: gz - dirOf(p.t) * 15, v: RUN * 0.6 };   // målskytten springer mot hörnet och jublar
         else if (sc && Math.hypot(p.x - sc.x, p.z - sc.z) < 28 && p.role !== 'gk') p.goal = { x: sc.x + (p.i % 3 - 1) * 0.9, z: sc.z + dirOf(p.t) * -0.9, v: RUN * 0.8 };   // lagkamraterna kommer och firar
         else p.goal = { x: p.x, z: p.z, v: 0 };
       } }
@@ -327,7 +333,7 @@ export class Match {
     Object.assign(b, { vx: f[0] * 3.5 + (this.r() - 0.5) * 2, vy: 0, vz: f[1] * 3.5 + (this.r() - 0.5) * 2, ax: 0, az: 0, y: R });
     this.last = p.t; this.pass = null; this.queued = null; this.path = predict(b, 3);
     this.events.push({ k: 'tackle', team: p.t });
-    if (p.t === 0) this.say('BOLLEN VUNNEN', { dur: 1, y: 0.24, color: '#7cf29a' });
+    if (p.t === 0) this.say('BOLLEN VUNNEN', { dur: 1, y: 0.32, color: '#7cf29a' });
   }
 
   /* ---------- Bollen ---------- */
@@ -407,7 +413,7 @@ export class Match {
       if (this.r() > ch) { b.vx *= -0.3 + this.r() * 0.3; b.vz *= -0.25; b.vy = Math.abs(b.vy) * 0.3 + 1.2; b.x += (this.r() - 0.5) * 0.2; p.cool = 0.6; this.events.push({ k: 'block' }); this.path = predict(b, 3); this.last = p.t; return; }
     }
     if (this.pass && this.pass.from.t === p.t && p !== this.pass.from) this.stats.done[p.t]++;
-    if (this.pass && this.pass.from.t !== p.t && p.t === 0) this.say('BRUTEN', { dur: 0.9, y: 0.24, color: '#7cf29a' });
+    if (this.pass && this.pass.from.t !== p.t && p.t === 0) this.say('BRUTEN', { dur: 0.9, y: 0.32, color: '#7cf29a' });
     this.take(p);
     if (p.role === 'gk') { p.dec = this.t + 1.1; this.events.push({ k: 'catch' }); }
     else this.events.push({ k: 'control' });
@@ -441,7 +447,7 @@ export class Match {
       if (Math.abs(b.z - k.z) < 0.5 && this.t >= a.t1 - 0.06) {
         a.done = true;
         const sp = Math.hypot(b.vx, b.vy, b.vz), catchIt = sp < 21 && this.r() < 0.6 && b.y < 1.9 && Math.abs(a.x1 - a.x0) < 1.8;
-        this.say('RÄDDNING!', { dur: 1.1, y: 0.24, color: s === 0 ? '#7cf29a' : '#9fb8ff' });
+        this.say('RÄDDNING!', { dur: 1.1, y: 0.32, color: s === 0 ? '#7cf29a' : '#9fb8ff' });
         this.events.push({ k: 'save', team: s });
         if (catchIt) { this.take(k); k.dec = this.t + 1.3; return; }
         const out = dirOf(s);
@@ -458,6 +464,9 @@ export class Match {
   planUser(g) {
     let p = this.owner, f;
     if (!p && this.pass && this.pass.from.t === 0 && this.pass.to && this.pass.to.role !== 'gk') { p = this.pass.to; f = { x: this.pass.x, y: R, z: this.pass.z }; }   // svep innan bollen kommer
+    else if (!p && this.state === 'play' && !this.auto) {   // lös boll, retur eller datorns passning: den av dina som hinner först spelar den direkt
+      const c = this.chaser(0); if (c && c.p.role !== 'gk') { p = c.p; f = { x: c.x, y: R, z: c.z }; }
+    }
     if (!p || p.t !== 0 || this.auto || !(this.state === 'play' || this.state === 'restart')) return null;
     f = f || this.foot(p); const ahead = !this.owner;
     const dx = g.dir[0], dz = g.dir[1], gz = -PITCH.hl, dGoal = Math.hypot(f.x, f.z - gz);
@@ -492,7 +501,9 @@ export class Match {
   }
   userAct(g) {
     const pl = this.planUser(g);
-    if (pl && pl.ahead) { this.queued = { g, t: this.t }; this.say(pl.kind === 'shot' ? 'DIREKTSKOTT' : 'DIREKTPASS', { dur: 0.8, y: 0.24, color: '#ffd23f' }); return 'queue'; }
+    if (pl && pl.ahead) {
+      if (this.pass && this.pass.from.t === 1) this.tackle();   // datorns passning: spurta in och spela bollen direkt när du bryter
+      this.queued = { g, t: this.t }; this.say(pl.kind === 'shot' ? 'DIREKTSKOTT' : 'DIREKTPASS', { dur: 0.8, y: 0.32, color: '#ffd23f' }); return 'queue'; }
     if (pl) {
       const p = this.owner;
       if (pl.kind === 'shot') {   // ungefärligt: hårdare = större spridning
@@ -537,7 +548,7 @@ export class Match {
   }
   tackle() {
     if (!this.owner && this.pass && this.pass.from.t === 1) {   // datorns passning: din bästa spelare spurtar till linjen
-      const c = this.chaser(0); if (c) { c.p.boost = this.t + 1.6; this.events.push({ k: 'slide' }); this.say('BRYT!', { dur: 0.7, y: 0.24, color: '#7cf29a' }); }
+      const c = this.chaser(0); if (c) { c.p.boost = this.t + 1.6; this.events.push({ k: 'slide' }); this.say('BRYT!', { dur: 0.7, y: 0.32, color: '#7cf29a' }); }
       return;
     }
     const p = this.selected(); if (!p || p.cool > 0 || (p.act && p.act.k !== 'kick')) return;
@@ -591,6 +602,11 @@ export class Match {
       }
       out.push({ P, kit: p.kit, skin: p.skin, hair: p.hair, who: p.role === 'gk' ? 'keeper' : 'pl', team: p.t, sel: p === sel, num: p.num });
     }
+    const f = this.ref, run = Math.min(1, Math.hypot(f.vx, f.vz) / 6.5), ph = f.ph;
+    out.push({ P: { x: f.x, z: f.z, yaw: f.yaw, lean: 0.05 + run * 0.15,
+      legs: [{ a: Math.sin(ph) * 0.7 * run + 0.05, b: 0.2 + Math.max(0, -Math.sin(ph)) * run, t: 0.1 }, { a: -Math.sin(ph) * 0.7 * run + 0.05, b: 0.2 + Math.max(0, Math.sin(ph)) * run, t: 0.1 }],
+      arms: [{ p: -Math.sin(ph) * 0.7 * run, s: 0.16, e: 0.5 + run }, { p: Math.sin(ph) * 0.7 * run, s: 0.16, e: 0.5 + run }] },
+      kit: REF_KIT, skin: '#c98f66', hair: '#1a1a1a', who: 'ref', team: -1, sel: false, num: 0 });
     return out;
   }
 }

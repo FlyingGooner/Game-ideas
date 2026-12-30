@@ -48,11 +48,46 @@ function netTex() {
   return cv;
 }
 
+// Tröjorna: en ruta per lag och nummer (4 dräkter × 11 nummer). u = runt kroppen (framsida 0,25, rygg 0,75), v = uppifrån.
+const KITC = 11, KITR = 4, CELL = 128;
+function kitAtlas(kits) {
+  const cv = canvas(KITC * CELL, KITR * CELL), x = cv.getContext('2d');
+  kits.forEach((k, r) => {
+    for (let n = 1; n <= KITC; n++) {
+      const X0 = (n - 1) * CELL, Y0 = r * CELL, U = (u) => X0 + u * CELL, V = (v) => Y0 + v * CELL;
+      x.fillStyle = k.shirt; x.fillRect(X0, Y0, CELL, CELL);
+      const g = x.createLinearGradient(X0, 0, X0 + CELL, 0);   // mörkare på sidorna
+      for (const [o, a] of [[0, 0.28], [0.12, 0], [0.38, 0], [0.5, 0.28], [0.62, 0], [0.88, 0], [1, 0.28]]) g.addColorStop(o, 'rgba(0,0,0,' + a + ')');
+      x.fillStyle = g; x.fillRect(X0, Y0, CELL, CELL);
+      x.fillStyle = 'rgba(255,255,255,0.05)'; for (let i = 0; i < CELL; i += 6) x.fillRect(X0, Y0 + i, CELL, 2);   // tyget
+      x.fillStyle = k.trim; x.fillRect(X0, V(0.12), CELL, CELL * 0.07);   // kragen
+      x.beginPath(); x.moveTo(U(0.19), V(0.18)); x.lineTo(U(0.25), V(0.33)); x.lineTo(U(0.31), V(0.18)); x.closePath(); x.fill();   // v-ringning
+      x.fillRect(U(0.06), V(0.2), CELL * 0.02, CELL * 0.5); x.fillRect(U(0.44), V(0.2), CELL * 0.02, CELL * 0.5);   // sidoränder
+      x.fillRect(U(0.56), V(0.2), CELL * 0.02, CELL * 0.5); x.fillRect(U(0.92), V(0.2), CELL * 0.02, CELL * 0.5);
+      x.fillStyle = k.trim; x.beginPath(); x.arc(U(0.3), V(0.36), CELL * 0.022, 0, Math.PI * 2); x.fill();   // märket på bröstet
+      x.font = '900 ' + Math.round(CELL * 0.36) + 'px system-ui, -apple-system, "Segoe UI", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.save(); x.translate(U(0.75), V(0.5)); x.scale(0.62, 1);   // numret på ryggen (sfären sträcker ut det på bredden)
+      x.lineWidth = 5; x.strokeStyle = 'rgba(0,0,0,0.35)'; x.strokeText(String(n), 0, 0); x.fillStyle = k.trim; x.fillText(String(n), 0, 0); x.restore();
+      x.save(); x.translate(U(0.25), V(0.55)); x.scale(0.5, 0.6); x.fillStyle = k.trim; x.globalAlpha = 0.85; x.fillText(String(n), 0, 0); x.restore();   // litet nummer fram
+    }
+  });
+  return cv;
+}
+function torsoGeo(seg = 20, rings = 14) {   // en sfär med uv, för tröjan
+  const m = new Mesh(), pt = (i, j) => { const th = (j / rings) * Math.PI, ph = (i / seg) * Math.PI * 2; return [Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph)]; };
+  for (let j = 0; j < rings; j++) for (let i = 0; i < seg; i++) {
+    const a = pt(i, j), b = pt(i + 1, j), c = pt(i + 1, j + 1), d = pt(i, j + 1), uv = (ii, jj) => [ii / seg, 1 - jj / rings];
+    for (const [v, w] of [[a, uv(i, j)], [c, uv(i + 1, j + 1)], [b, uv(i + 1, j)], [a, uv(i, j)], [d, uv(i, j + 1)], [c, uv(i + 1, j + 1)]]) m.vert(v, v, [1, 1, 1], w);
+  }
+  return m;
+}
+
 /* ---------- Arenan (ritas en gång) ---------- */
-function person(m, x, y, z, r, rot) {
-  const c = hexCol(CROWD[Math.floor(r() * CROWD.length)]), ph = r() * 6.28, ca = Math.cos(rot), sa = Math.sin(rot);
-  m.shape(G.cube, basis([0.2 * ca, 0, -0.2 * sa], [0, 0.27, 0], [0.13 * sa, 0, 0.13 * ca], [x, y + 0.29, z]), c, [ph, 2]);
-  m.shape(G.cube, basis([0.1 * ca, 0, -0.1 * sa], [0, 0.11, 0], [0.1 * sa, 0, 0.1 * ca], [x, y + 0.68, z]), hexCol(SKINC[Math.floor(r() * SKINC.length)]), [ph, 2]);
+function person(m, x, y, z, r, rot, fan) {   // fan: lagets färg (halsdukar och tröjor i den egna klacken)
+  const c = hexCol(fan && r() < 0.55 ? fan : CROWD[Math.floor(r() * CROWD.length)]), ph = r() * 6.28, ca = Math.cos(rot), sa = Math.sin(rot), hh = 0.9 + r() * 0.2;
+  m.shape(G.cube, basis([0.19 * ca, 0, -0.19 * sa], [0, 0.26 * hh, 0], [0.12 * sa, 0, 0.12 * ca], [x, y + 0.28 * hh, z]), c, [ph, 2]);
+  m.shape(G.cube, basis([0.085 * ca, 0, -0.085 * sa], [0, 0.1, 0], [0.09 * sa, 0, 0.09 * ca], [x, y + 0.64 * hh, z]), hexCol(SKINC[Math.floor(r() * SKINC.length)]), [ph, 2]);
+  if (fan && r() < 0.22) m.shape(G.cube, basis([0.36 * ca, 0, -0.36 * sa], [0, 0.04, 0], [0.02 * sa, 0, 0.02 * ca], [x, y + 0.98 * hh, z]), hexCol(fan), [ph, 2]);   // halsduk över huvudet
 }
 const G2 = { back: GOAL.back, roof: 1.5, top: 2.3 };
 function goalFrame(casters, e) {   // e = −1 bortre målet (z = −52,5), +1 det närmre; nätet går utåt
@@ -96,17 +131,19 @@ function buildArena(gl) {
     const z0 = e * (Zl + 6);
     for (let i = 0; i < ROWS; i++) {
       const za = z0 + e * i * DEP, ya = 1.2 + i * RISE;
-      m.box([0, ya / 2, za + e * DEP / 2], [44, ya / 2, DEP / 2], hexCol(i % 2 ? '#3d3640' : '#38323b'));
-      for (let x = -43; x < 43; x += 0.95) { if (r() > 0.88 || Math.abs(((x + 43) % 17) - 8.5) < 0.5) continue; person(crowd, x + r() * 0.1, ya, za + e * DEP * 0.5, r, e < 0 ? 0 : Math.PI); }
+      m.box([0, ya / 2, za + e * DEP / 2], [44, ya / 2, DEP / 2], hexCol(e < 0 ? (i % 2 ? '#2a3a6a' : '#24345e') : (i % 2 ? '#6a2a34' : '#5e242e')));
+      for (let x = -43; x < 43; x += 0.85) { if (r() > 0.93 || Math.abs(((x + 43) % 17) - 8.5) < 0.45) continue; person(crowd, x + r() * 0.1, ya, za + e * DEP * 0.5, r, e < 0 ? 0 : Math.PI, e < 0 ? '#2f6fe0' : '#e8344a'); }
     }
     m.box([0, 1.2 + ROWS * RISE + 4, z0 + e * (ROWS * DEP + 3)], [46, 0.4, 4], hexCol('#1a161c'));
+    glow.box([0, 1.2 + ROWS * RISE + 0.5, z0 + e * (ROWS * DEP + 0.2)], [44, 0.35, 0.05], hexCol(e < 0 ? '#5f8fff' : '#ff6a7a'), 0, [0, 3]);   // ljusremsa i lagfärgen
+    for (let i = 0; i < 9; i++) glow.box([-40 + i * 10, 1.2 + ROWS * RISE + 3.5, z0 + e * (ROWS * DEP + 0.9)], [1.8, 0.22, 0.05], [1, 0.97, 0.88], 0, [0, 3]);
   }
   for (const sx of [-1, 1]) {  // långsidorna
     const x0 = sx * (X + 6);
     for (let i = 0; i < ROWS; i++) {
       const xa = x0 + sx * i * DEP, ya = 1.2 + i * RISE;
-      m.box([xa + sx * DEP / 2, ya / 2, 0], [DEP / 2, ya / 2, 60], hexCol(i % 2 ? '#3d3640' : '#38323b'));
-      for (let z = -59; z < 59; z += 0.95) { if (r() > 0.88 || Math.abs(((z + 59) % 19) - 9.5) < 0.5) continue; person(crowd, xa + sx * DEP * 0.5, ya, z + r() * 0.1, r, sx < 0 ? Math.PI / 2 : -Math.PI / 2); }
+      m.box([xa + sx * DEP / 2, ya / 2, 0], [DEP / 2, ya / 2, 60], hexCol(i % 2 ? '#3a3f4c' : '#343947'));
+      for (let z = -59; z < 59; z += 0.85) { if (r() > 0.92 || Math.abs(((z + 59) % 19) - 9.5) < 0.5) continue; person(crowd, xa + sx * DEP * 0.5, ya, z + r() * 0.1, r, sx < 0 ? Math.PI / 2 : -Math.PI / 2); }
     }
     m.box([x0 + sx * (ROWS * DEP + 3), 1.2 + ROWS * RISE + 4, 0], [4, 0.4, 62], hexCol('#1a161c'));
     for (let i = 0; i < 12; i++) glow.box([x0 + sx * (ROWS * DEP + 0.9), 1.2 + ROWS * RISE + 3.5, -55 + i * 10], [0.05, 0.22, 1.8], [1, 0.97, 0.88], 0, [0, 3]);
@@ -169,7 +206,7 @@ function bodyParts(p, near) {
   }
   const P0 = J.pelvis, U = J.U;
   ell(add(P0, mul(U, -0.02)), [0.2, 0.14, 0.14], K.shorts);
-  ell(add(P0, mul(U, 0.27)), [0.2, 0.28, 0.13], K.shirt);
+  if (p.who === 'ref') ell(add(P0, mul(U, 0.27)), [0.2, 0.28, 0.13], K.shirt); else parts.push({ g: 'torso', m: oriented(add(P0, mul(U, 0.27)), J.R, J.U, J.F, [0.2, 0.28, 0.13]), c: [1, 1, 1], cell: [((p.num || 1) - 1) % KITC, K.row || 0] });
   ell(add(P0, mul(U, 0.45)), [0.225, 0.08, 0.12], K.shirt);
   seg(add(P0, mul(U, 0.5)), J.head, 0.052, p.skin);
   ball(J.head, 0.12, p.skin);
@@ -199,6 +236,32 @@ function lightVP(cx, cz) {
   return mmul(O, V);
 }
 
+/* ---------- Ytterfots egen shader: Matchbolls ljus + gräs, dis och strålkastare ---------- */
+// uKind 1 = gräset: ränderna skiftar med blickvinkeln (som klippt gräs i verkligheten), fint brus nära kameran.
+// Dis: långt bort blandas färgen mot kvällsluften. Fyra strålkastarmaster ger glans i hörnen.
+const FB_FS = FS
+  .replace('uniform float uAlpha, uEm, uSpec;', 'uniform float uAlpha, uEm, uSpec, uKind; uniform vec4 uUV;')
+  .replace('texture(uTex, vUV.y > 1.5 ? vec2(0.5) : vUV)', 'texture(uTex, vUV.y > 1.5 ? vec2(0.5) : vUV * uUV.xy + uUV.zw)')
+  .replace('vec3 aces(vec3 x)', `float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec3 aces(vec3 x)`)
+  .replace('vec3 base = pow(vCol * uColor * tx.rgb, vec3(2.2));', `vec3 base = pow(vCol * uColor * tx.rgb, vec3(2.2));
+  float dist = length(uEye - vW);
+  if (uKind > 0.5) {
+    vec3 Vg = normalize(uEye - vW);
+    float st = mod(floor((vW.z + 52.5) / 5.8333), 2.0) * 2.0 - 1.0, sx = mod(floor((vW.x + 34.0) / 8.5), 2.0) * 2.0 - 1.0;
+    base *= 1.0 + st * (Vg.z * 0.13) + sx * Vg.x * 0.05;
+    float fine = (hash(floor(vW.xz * 28.0)) - 0.5) * 0.16 + (hash(floor(vW.xz * 7.0)) - 0.5) * 0.08;
+    base *= 1.0 + fine * clamp(1.0 - dist / 45.0, 0.0, 1.0);
+  }`)
+  .replace('col += base * uEm;', `col += base * uEm;
+    vec3 Vf = normalize(uEye - vW);
+    for (int i = 0; i < 4; i++) {   // strålkastarna i hörnen
+      vec3 Lp = vec3(i < 2 ? -54.0 : 54.0, 35.0, (i == 0 || i == 2) ? -70.0 : 70.0), Ld = normalize(Lp - vW);
+      col += pow(max(dot(N, normalize(Ld + Vf)), 0.0), 60.0) * uSpec * vec3(1.0, 0.96, 0.86) * 0.35;
+    }`)
+  .replace('col = aces(col * 0.95);', `col = mix(col, vec3(0.035, 0.045, 0.09), clamp((dist - 70.0) / 160.0, 0.0, 0.55));   // dis långt bort
+  col = aces(col * 0.95);`);
+
 /* ---------- Ritaren ---------- */
 let RD = null, failed = false;
 export function gl3d() {
@@ -207,8 +270,8 @@ export function gl3d() {
     const cv = document.createElement('canvas');
     const gl = cv.getContext('webgl2', { antialias: true, alpha: false, premultipliedAlpha: false, powerPreference: 'high-performance' });
     if (!gl) { failed = true; return null; }
-    const PR = program(gl, VS, FS), SP = program(gl, SVS, SFS);
-    const prim = { sphere: geoMesh(gl, G.sphere), cyl: geoMesh(gl, G.cyl) }, BALL = ballMesh(gl);
+    const PR = program(gl, VS, FB_FS), KITT = texture(gl, kitAtlas([['#e8344a', '#ffffff'], ['#2f6fe0', '#ffffff'], ['#c8f03c', '#1a1a1a'], ['#ff8a3d', '#1a1a1a']].map(([shirt, trim]) => ({ shirt, trim })))), SP = program(gl, SVS, SFS);
+    const prim = { sphere: geoMesh(gl, G.sphere), cyl: geoMesh(gl, G.cyl), torso: upload(gl, torsoGeo()) }, BALL = ballMesh(gl);
     const white = texture(gl, (() => { const c = canvas(2, 2), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 2, 2); return c; })());
     const pitch = texture(gl, pitchTex()), adsT = texture(gl, adTex()), netT = texture(gl, netTex(), { repeat: true });
     const SM = 2048, depth = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, depth);
@@ -258,11 +321,11 @@ export function gl3d() {
       gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.uTex, 0);
       const put = (mesh, m, tex, col = [1, 1, 1], o = {}) => {
         gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniformMatrix4fv(u.uM, false, m); gl.uniformMatrix3fv(u.uNM, false, normalMat(m));
-        gl.uniform3fv(u.uColor, col); gl.uniform1f(u.uAlpha, o.alpha ?? 1); gl.uniform1f(u.uEm, o.em || 0); gl.uniform1f(u.uSpec, o.spec ?? 0.25);
+        gl.uniform3fv(u.uColor, col); gl.uniform1f(u.uAlpha, o.alpha ?? 1); gl.uniform1f(u.uEm, o.em || 0); gl.uniform1f(u.uSpec, o.spec ?? 0.25); gl.uniform1f(u.uKind, o.kind || 0); gl.uniform4fv(u.uUV, o.uv || [1, 1, 0, 0]);
         gl.bindVertexArray(mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, mesh.n);
       };
       gl.disable(gl.CULL_FACE);
-      put(AR.ground, ID, pitch, [1, 1, 1], { spec: 0.06 });
+      put(AR.ground, ID, pitch, [1, 1, 1], { spec: 0.06, kind: 1 });
       put(AR.lines, ID, white, [1, 1, 1], { spec: 0.05 });
       put(AR.m, ID, white, [1, 1, 1], { spec: 0.05 });
       put(AR.ads, ID, adsT, [1, 1, 1], { em: 0.9, spec: 0.2 });
@@ -270,7 +333,7 @@ export function gl3d() {
       put(AR.crowd, ID, white, [1, 1, 1], { spec: 0.04 });
       put(AR.glow, ID, white);
       gl.enable(gl.CULL_FACE);
-      for (const d of dyn) put(prim[d.g], d.m, white, d.c, { spec: 0.3 });
+      for (const d of dyn) d.cell ? put(prim.torso, d.m, KITT, d.c, { spec: 0.22, uv: [1 / KITC, 1 / KITR, d.cell[0] / KITC, 1 - (d.cell[1] + 1) / KITR] }) : put(prim[d.g], d.m, white, d.c, { spec: 0.3 });
       put(BALL, ballM, white, [1, 1, 1], { spec: 0.7, em: 0.15 });
       // 3) genomskinliga nät
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.disable(gl.CULL_FACE);
