@@ -208,3 +208,13 @@ details summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
 .tn-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.6); }
 .tn-who { display: grid; min-width: 0; } .tn-who b { color: #e8ecff; } .tn-who small { color: #a9b3d8; font-size: .78rem; }
 .tn-rnd { font-size: .78rem; color: #e6ff9a; text-align: right; max-width: 8em; }
+/* Skruvskott (fack 3): samma rutor som Matchboll, i orange */
+.fk .tn-icon { border-color: rgba(255,176,32,.55); color: #ffd27a; }
+.fk.tn-panel .tn-card { border-color: rgba(255,176,32,.5); box-shadow: 0 0 24px rgba(255,176,32,.12), 0 18px 40px rgba(0,0,0,.6); }
+.fk.tn-panel .tn-card h2 { color: #ffb020; }
+.fk.tn-panel .tn-chip { border-color: rgba(255,176,32,.35); }
+.fk.tn-panel .tn-chip.on { background: #ffb020; color: #1a1000; border-color: #ffd27a; }
+.fk.tn-panel .tn-btn { border-color: rgba(255,176,32,.4); }
+.fk.tn-panel .tn-btn.hi { background: linear-gradient(180deg, #ffd27a, #ffb020 60%, #d98a00); color: #1a1000; border-color: #ffe3a8; }
+.fk.tn-panel .tn-item { border-color: rgba(255,176,32,.22); }
+.fk.tn-panel .tn-list li { border-left-color: #ffb020; } .fk.tn-panel .tn-list b { color: #ffd27a; }

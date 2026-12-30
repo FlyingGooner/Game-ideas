@@ -10,7 +10,8 @@ const files = [];
 (function walk(d) { for (const f of readdirSync(d)) { const p = join(d, f); if (['tools', 'node_modules', '.git', 'dist'].includes(f)) continue; if (statSync(p).isDirectory()) walk(p); else if (f.endsWith('.js')) files.push(p); } })(root);
 const exportsOf = (src) => new Set([...src.matchAll(/export\s+(?:const|let|function|class|async function)\s+([\w$]+)/g)].map((m) => m[1])
   .concat([...src.matchAll(/export\s+const\s+([\w$]+)\s*=[^;]*?,\s*([\w$]+)\s*=/g)].map((m) => m[2]))
-  .concat([...src.matchAll(/export\s+const\s+[^;\n]*/g)].flatMap((m) => [...m[0].matchAll(/(?:^export\s+const\s+|,\s*)([\w$]+)\s*=/g)].map((x) => x[1]))));
+  .concat([...src.matchAll(/export\s+const\s+[^;\n]*/g)].flatMap((m) => [...m[0].matchAll(/(?:^export\s+const\s+|,\s*)([\w$]+)\s*=/g)].map((x) => x[1])))
+  .concat([...src.matchAll(/^export\s*\{([^}]*)\}/gm)].flatMap((m) => m[1].split(',').map((x) => x.trim().split(/\s+as\s+/).pop()).filter(Boolean))));
 test('alla namngivna importer finns som export', () => {
   const miss = [];
   for (const f of files) {
