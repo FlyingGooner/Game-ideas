@@ -59,6 +59,7 @@ Användaren 2026-12-30: "Gör ett fotbolls spel baserat på tennis spelet istäl
 - Direktspel: svep medan passningen är på väg; mottagaren spelar bollen när den kommer (`queued` i engine.js).
 - Försvar: laget håller formen efter bollen, en eller två pressar. Svep = glidtackling, under datorns passning = spurt in i passningen (BRYT!).
 - 0.7.1: tryck på lagkamrat = passning, tryck i försvar = byt spelare (`userTap`), tiden går i 55 % medan du sveper, mål i slow motion med inzoomning och firande, pilar för lagkamrater utanför bild, kameran stannar före målet så att läktaren inte fyller skärmen, bättre målvakter.
+- 0.7.2: djupledslöpningar bakom backlinjen för båda lagen (`planRun`, pil för din löpare), publiken suckar och NÄRA! vid skott strax utanför.
 - Nivåer Lätt/Medel/Svår (fart, press, tackling, målvakt, precision). Inkast, hörnor, inspark automatiskt. 60 bilder/s som Matchboll.
 - 3D med WebGL2 (`gl3d.js` bygger på Matchbolls), 2D-reserv i `art.js`. Matchen sparas inte, bara val och resultat.
 

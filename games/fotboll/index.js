@@ -51,7 +51,8 @@ function start(api) {
     for (const e of W.events) {
       fxEvent(fx, W, e);
       if (e.k === 'kick') { api.sound('kick'); if (e.team === 0 && D.opt.vib && navigator.vibrate) try { navigator.vibrate(e.kind === 'shot' ? 18 : 10); } catch { /* ok */ } }
-      else if (e.k === 'post') api.sound('post');
+      else if (e.k === 'post') { api.sound('post'); api.sound('groan'); }
+      else if (e.k === 'near') api.sound('groan');
       else if (e.k === 'goal') { api.sound('netSwish'); api.sound(e.team === 0 ? 'cheer' : 'groan'); }
       else if (e.k === 'save' || e.k === 'block' || e.k === 'tackle') api.sound('block');
       else if (e.k === 'bounce' || e.k === 'catch' || e.k === 'slide') api.sound('thud');

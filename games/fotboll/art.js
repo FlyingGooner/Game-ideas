@@ -113,6 +113,18 @@ function markers(ctx, c, W) {
     if (!mine && !W.auto) { const p = W.selected(); if (p && p.boost > t) ring(ctx, c, p.x, p.z, 1.1, '#7cf29a', 2); }
   }
   if (W.owner && W.owner.t === 1 && !W.auto) ring(ctx, c, W.owner.x, W.owner.z, 0.8, 'rgba(111,160,255,0.85)', 2);
+  // din djupledslöpare: en streckad pil dit han springer
+  const rn = W.runs && W.runs[0];
+  if (!W.auto && rn && rn.until > t && W.owner && W.owner.t === 0 && rn.p !== W.owner) {
+    const a = P(c, rn.p.x, 0.05, rn.p.z), e = P(c, rn.x, 0.05, rn.z);
+    if (a[2] > 0.5 && e[2] > 0.5) {
+      const al = Math.min(1, (rn.until - t) / 0.6);
+      ctx.save(); ctx.strokeStyle = 'rgba(124,242,154,' + (0.75 * al).toFixed(3) + ')'; ctx.lineWidth = 2.5; ctx.setLineDash([7, 6]); ctx.lineDashOffset = -t * 30;
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(e[0], e[1]); ctx.stroke(); ctx.setLineDash([]);
+      const ang = Math.atan2(e[1] - a[1], e[0] - a[0]); ctx.translate(e[0], e[1]); ctx.rotate(ang); ctx.fillStyle = ctx.strokeStyle;
+      ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-6, -6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+  }
   // lagkamrater utanför bild: en liten pil i kanten åt det hållet (när du har bollen)
   if (!W.auto && W.owner && W.owner.t === 0) {
     const m = 14, top = 70, bot = c.h - 70, cx = c.w / 2, cy = c.h / 2;

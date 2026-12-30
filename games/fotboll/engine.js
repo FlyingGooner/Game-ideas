@@ -43,7 +43,7 @@ export class Match {
   constructor(o = {}) {
     this.lvl = clamp(o.lvl | 0, 0, 2); this.L = LEVELS[this.lvl]; this.len = o.len || 5; this.auto = !!o.auto;
     this.r = rng(o.seed || ((Math.random() * 1e9) | 0));
-    this.t = 0; this.clock = 0; this.half = 1; this.score = [0, 0]; this.events = []; this.texts = []; this.over = false;
+    this.t = 0; this.clock = 0; this.half = 1; this.score = [0, 0]; this.events = []; this.texts = []; this.over = false; this.runs = [null, null];
     this.ball = newBall(); this.owner = null; this.last = 0; this.pass = null; this.path = []; this.acc = 0; this.cheer = -9;
     this.stats = { shots: [0, 0], passes: [0, 0], done: [0, 0] };
     this.players = [];
@@ -180,11 +180,25 @@ export class Match {
         } else {
           let v = JOG;
           if (has && p.role === 'fwd') { h.z += dirOf(s) * 2 * Math.sin(t * 0.7 + p.i); v = RUN * 0.8; }   // anfallarna söker djupled
+          const rn = this.runs[s];
+          if (has && rn && rn.p === p && rn.until > t) { h.x = rn.x; h.z = rn.z; v = RUN * 0.92; }   // djupledslöpning bakom backlinjen
           p.goal = { x: h.x, z: h.z, v };
         }
       }
     }
-    if (o && !frozen) this.ownerThink(o);
+    if (o && !frozen) { this.planRun(o); this.ownerThink(o); }
+  }
+  // När ett lag har bollen startar en anfallare (ibland en mittfältare) då och då en löpning bakom motståndarnas sista back.
+  planRun(o) {
+    const s = o.t, d = dirOf(s), rn = this.runs[s], t = this.t;
+    if (rn && rn.until > t) return;
+    if (rn && t - rn.until < 2.5) return;
+    const line = this.team(1 - s).filter((q) => q.role !== 'gk').reduce((m, q) => (d < 0 ? Math.min(m, q.z) : Math.max(m, q.z)), d < 0 ? 99 : -99);
+    const gz = ownGoalZ(1 - s); if (Math.abs(gz - line) < 9) { this.runs[s] = null; return; }
+    const c = this.team(s).filter((p) => p !== o && (p.role === 'fwd' || p.role === 'mid') && (p.z - o.z) * d > -2 && Math.abs(p.z - line) < 14);
+    if (!c.length) return;
+    const p = c[Math.floor(this.r() * c.length)], x = clamp(p.x * 0.6 + (this.r() - 0.5) * 10, -PITCH.hw + 6, PITCH.hw - 6), z = line + d * (5 + this.r() * 5);
+    this.runs[s] = { p, x, z: clamp(z, -PITCH.hl + 6, PITCH.hl - 6), until: t + 2.6 };
   }
   keeperThink(k) {
     const s = k.t, gz = ownGoalZ(s), b = this.ball;
@@ -334,6 +348,7 @@ export class Match {
         const k = (pz - zl) / (pz - b.z), x = px + (b.x - px) * k, y = py + (b.y - py) * k;
         if (Math.abs(x) < GOAL.hw && y < GOAL.h) { this.goal(end < 0 ? 0 : 1); return; }
         const def = end < 0 ? 1 : 0;   // laget som försvarar den här kortsidan
+        if (this.shotBy === 1 - def && Math.abs(x) < GOAL.hw + 2.5 && y < GOAL.h + 1.5) { this.events.push({ k: 'near', team: 1 - def }); this.cheer = this.t - 1.6; this.say('NÄRA!', { dur: 1, y: 0.3, color: '#ffffff' }); }   // strax utanför: publiken suckar
         if (this.last === def) { const att = this.team(1 - def).filter((q) => q.role !== 'gk').sort((a, c) => Math.hypot(a.x - x, a.z - zl) - Math.hypot(c.x - x, c.z - zl))[0]; this.restart(att, Math.sign(x || 1) * (PITCH.hw - 0.4), end * (PITCH.hl - 0.4), 'corner'); }
         else this.restart(this.keeper(def), Math.sign(x || 1) * 5, end * (PITCH.hl - 5.5), 'goalkick');
         return;

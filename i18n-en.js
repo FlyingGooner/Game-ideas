@@ -141,7 +141,7 @@ I18N.add({
   'DIREKT!': 'FIRST TIME!', 'DIREKTPASS': 'FIRST-TIME PASS', 'DIREKTSKOTT': 'FIRST-TIME SHOT', 'Direkt': 'First time',
   'Svep nu så spelar han bollen direkt': 'Swipe now and he plays it first time',
   'Svep medan passningen är på väg, så spelar mottagaren bollen direkt när den kommer – motståndarna hinner mindre.': 'Swipe while the pass is on its way and the receiver plays the ball first time – the opponents get less time.',
-  'MÅÅÅL!': 'GOOOAL!', 'MÅL FÖR DATORN': 'CPU SCORES', 'RÄDDNING!': 'SAVE!', 'BOLLEN VUNNEN': 'BALL WON', 'BRUTEN': 'INTERCEPTED',
+  'NÄRA!': 'SO CLOSE!', 'MÅÅÅL!': 'GOOOAL!', 'MÅL FÖR DATORN': 'CPU SCORES', 'RÄDDNING!': 'SAVE!', 'BOLLEN VUNNEN': 'BALL WON', 'BRUTEN': 'INTERCEPTED',
 }, [
   [/^Vinster (\d+) · Oavgjort (\d+) · Förluster (\d+)$/, 'Wins $1 · Draws $2 · Losses $3'],
   [/^(\d+) min$/, '$1 min'],

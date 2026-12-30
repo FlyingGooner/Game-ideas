@@ -37,6 +37,7 @@
   - Svep medan en passning är på väg till din spelare: han spelar bollen direkt när den kommer (DIREKTPASS, DIREKTSKOTT), så motståndarna hinner mindre. Lite mindre exakt.
 - Tryck på en lagkamrat: en snabb passning till honom. Medan du sveper går tiden lite långsammare så att du hinner sikta. Röda pilar i kanten visar lagkamrater utanför bild.
 - Försvar: när datorn har bollen rör sig ditt lag själv och en spelare pressar. Svep så glidtacklar han. Svep medan datorn passar så spurtar han in och försöker bryta. Tryck nära en annan spelare för att byta till honom.
+- När du har bollen gör en anfallare ibland en löpning bakom backlinjen (grön streckad pil): passa dit han är på väg.
 - Mål visas i slow motion, och kameran följer målskytten när han firar.
 - Inkast, hörnor och inspark sker av sig själva. Med tangentbord: mellanslag passar eller tacklar, S skjuter.
 
