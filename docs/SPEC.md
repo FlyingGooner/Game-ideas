@@ -64,6 +64,7 @@ Användaren 2026-12-30: "Gör ett fotbolls spel baserat på tennis spelet istäl
 - 0.7.4 (användaren: "Man ska också kunna göra nästa skott innan man får bollen som i tennis spelet"): svepet sparas också vid lös boll, retur och datorns passning (din spelare spurtar in och spelar bollen direkt när han når den). Grafik: egen shader (gräs som skiftar med blickvinkeln, fint gräsbrus, dis, glans från fyra strålkastare), tröjor med krage, sidoränder och ryggnummer (textur `kitAtlas`), domare, läktare i lagfärg med halsdukar och ljusremsor, sken runt strålkastarna, vinjett, glödande skottspår, mindre minikarta, kortare slow motion och kameran visar först nätet, sedan målskytten.
 - 0.7.5: tydligare nät, olika frisyrer och skofärger, texter som inte hamnar över skyltarna.
 - 0.7.6 (spelkänsla): håll och dra = styrspak för dribblingen och försvararen (`userSteer`), snärt på slutet passar eller skjuter; träffstopp vid hårda skott och vunna tacklingar, egna ljud för passning och mottagning, vibrationsmönster, kraftmätare under slagnamnet, kameran ligger före bollen och vidgas vid snabba bollar.
+- 0.7.7: repris i slow motion efter varje mål (tryck hoppar över), datorn tacklar långsammare så att du hinner tänka (Lätt ca 7 s, Medel ca 4 s, Svår ca 2 s med bollen om du inte gör något).
 - Nivåer Lätt/Medel/Svår (fart, press, tackling, målvakt, precision). Inkast, hörnor, inspark automatiskt. 60 bilder/s som Matchboll.
 - 3D med WebGL2 (`gl3d.js` bygger på Matchbolls), 2D-reserv i `art.js`. Matchen sparas inte, bara val och resultat.
 

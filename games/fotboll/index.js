@@ -21,7 +21,7 @@ export const YTTERFOT = {
 function start(api) {
   const D = api.data();   // { opt: { lvl, len, vib }, stats: { '0': [v, o, f] … }, tips }
   const root = api.root;
-  let W = null, fx = makeFx(), last = 0, murT = 0, hitStop = 0, dirty = true, overAt = 0, asked = false, lastKind = null, cam = null, result = null;
+  let W = null, fx = makeFx(), last = 0, murT = 0, hitStop = 0, rec = [], goalT = 0, prevState = null, replay = null, dirty = true, overAt = 0, asked = false, lastKind = null, cam = null, result = null;
 
   const cv = el('canvas', { class: 'tn-cv', 'aria-label': 'Fotbollsplanen. Svep för att passa och skjuta.' });
   const ctx = cv.getContext('2d');
@@ -39,7 +39,7 @@ function start(api) {
   /* --- Matchen --- */
   function begin() {
     D.tips = Math.min(99, (D.tips || 0) + 1); api.save();
-    W = new Match({ lvl: D.opt.lvl, len: LENGTHS[D.opt.len] }); fx = makeFx(); overAt = 0; dirty = true; result = null;
+    W = new Match({ lvl: D.opt.lvl, len: LENGTHS[D.opt.len] }); fx = makeFx(); overAt = 0; dirty = true; result = null; rec = []; replay = null; prevState = null;
   }
   function finished() {
     const [a, b] = W.score, k = a > b ? 0 : a === b ? 1 : 2, st = D.stats[W.lvl] || (D.stats[W.lvl] = [0, 0, 0]);
@@ -58,7 +58,7 @@ function start(api) {
       else if (e.k === 'control') { if (W.owner && W.owner.t === 0) api.sound('touch'); }
       else if (e.k === 'post') { api.sound('post'); api.sound('groan'); }
       else if (e.k === 'near') api.sound('groan');
-      else if (e.k === 'goal') { api.sound('netSwish'); api.sound(e.team === 0 ? 'cheer' : 'groan'); }
+      else if (e.k === 'goal') { goalT = W.t; api.sound('netSwish'); api.sound(e.team === 0 ? 'cheer' : 'groan'); }
       else if (e.k === 'save' || e.k === 'block' || e.k === 'tackle') { api.sound('block'); if (e.k === 'tackle' && e.team === 0) { hitStop = now() + 60; if (D.opt.vib && navigator.vibrate) try { navigator.vibrate(25); } catch { /* ok */ } } }
       else if (e.k === 'bounce' || e.k === 'catch' || e.k === 'slide') api.sound('thud');
       else if (e.k === 'whistle') api.sound('whistle');
@@ -120,7 +120,8 @@ function start(api) {
   }
   const label = (pl, g) => !pl ? (W && (W.state !== 'play' || (W.owner && W.owner.t === 0) || (W.pass && W.pass.from.t === 0)) ? null : W && W.pass && W.pass.from.t === 1 ? 'BRYT' : 'TACKLA') : pl.kind === 'shot' ? (pl.ahead ? 'DIREKTSKOTT ' : 'SKOTT ') + Math.round(pl.speed * 3.6) + ' km/h' : pl.ahead ? 'DIREKTPASS' : pl.kind === 'loft' ? (g.side ? 'LYFT MED SKRUV' : 'LYFT') : 'PASS';
   cv.addEventListener('pointerdown', (e) => {
-    api.unlock(); if (sw) return;
+    api.unlock(); if (replay) { replay = null; return; }   // tryck hoppar över reprisen
+    if (sw) return;
     sw = { id: e.pointerId, pts: [at(e)], t0: now(), steer: null }; trail = { pts: sw.pts, live: true };
     try { cv.setPointerCapture(e.pointerId); } catch { /* ok */ }
   });
@@ -241,8 +242,34 @@ function start(api) {
       if (!cw) resize();
       const gp = api.panelKind(), k = gp ? gp.kind : null;
       if (k !== lastKind) { lastKind = k; dirty = true; }
+      if (replay && !gp) {   // reprisen av målet, i slow motion
+        const rt = replay.s0 + (t - replay.t0) / 1000 * 0.55, sn = replay.snaps, i = sn.findIndex((q) => q.t >= rt);
+        if (i < 0) replay = null;
+        else {
+          const q = sn[i], R = replay.R;
+          Object.assign(R, { t: q.t, ball: q.ball, netAt: q.netAt, players: q.pl, shotBy: q.shotBy, cheer: q.cheer, _poses: q.poses });
+          ctx.fillStyle = '#05061a'; ctx.fillRect(0, 0, cw, ch);
+          cam = draw(ctx, cw, ch, R, replay.fx, { gl: gl3d(), top: 60, bottom: 24, tip: 'Tryck för att hoppa över' });
+          return;
+        }
+      }
       steerTick(t);
-      if (W && !gp && t < hitStop) dirty = true;
+      if (W && !gp && W.state !== prevState) {   // efter målet: visa reprisen innan avsparken
+        if (prevState === 'goal' && W.state === 'kickoff' && rec.length > 30) {
+          const snaps = rec.filter((q) => q.t > goalT - 2.6 && q.t < goalT + 0.9);
+          const R = Object.create(W); Object.assign(R, { auto: true, owner: null, pass: null, state: 'replay', runs: [null, null], _cam: null, _tr: [], poses() { return this._poses; },
+            texts: [{ text: 'REPRIS', t0: -1e9, dur: 2e9, y: 0.2, color: '#ffffff' }] });
+          if (snaps.length > 20) replay = { snaps, s0: snaps[0].t, t0: t, R, fx: makeFx() };
+          rec = [];
+        }
+        prevState = W.state;
+      }
+      if (W && !gp && !replay && (W.state === 'play' || W.state === 'goal')) {   // spela in de senaste sekunderna för reprisen
+        const b = W.ball; rec.push({ t: W.t, poses: W.poses(), ball: { x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, rot: b.rot }, pl: W.players.map((p) => ({ t: p.t, x: p.x, z: p.z })), netAt: W.netAt, shotBy: W.shotBy, cheer: W.cheer });
+        while (rec.length && rec[0].t < W.t - 4.5) rec.shift();
+      }
+      if (replay) { dirty = true; }
+      else if (W && !gp && t < hitStop) dirty = true;
       else if (W && !gp) { W.update(dt * (W.state === 'goal' && W.t - W.stT < 0.7 ? 0.3 : sw && !sw.steer && sw.pts.length > 2 ? 0.55 : 1)); events(); dirty = true; }   // målet i slow motion; medan du sveper går tiden långsammare så att du hinner sikta
       if (W && !gp && W.state === 'play' && t - murT > 2300) {   // publikens sorl, starkare när du närmar dig målet
         murT = t; api.sound(W.ball.z < -30 && W.last === 0 ? 'murmur2' : 'murmur');
@@ -258,6 +285,7 @@ function start(api) {
     hide() { if (W && !W.over && !api.panelKind()) api.panel({ kind: 'pause' }); api.save(); },
     resize() { resize(); },
     stop() { removeEventListener('keydown', onKey); },
+    match: () => W,   // för testerna
   };
 }
 

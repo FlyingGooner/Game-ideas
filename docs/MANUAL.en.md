@@ -40,6 +40,7 @@
 - Defending: when the CPU has the ball your team moves by itself and one player presses. Swipe and he slide tackles. Swipe while the CPU passes and he sprints in to cut it out. Tap near another player to switch to him.
 - When you have the ball a forward sometimes runs in behind the back line (green dashed arrow): pass to where he is going.
 - A referee in black follows play.
+- After every goal there is a slow-motion replay; tap to skip it.
 - Goals are shown in slow motion, and the camera follows the scorer as he celebrates.
 - Throw-ins, corners and goal kicks are taken automatically. With a keyboard: space passes or tackles, S shoots.
 

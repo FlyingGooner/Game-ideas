@@ -143,7 +143,7 @@ I18N.add({
   'Svep nu så spelar han bollen direkt': 'Swipe now and he plays it first time',
   'Svep innan du har bollen – när en passning är på väg, när bollen är lös eller när datorn passar – så spelar din spelare den direkt när han når den. Motståndarna hinner mindre.': 'Swipe before you have the ball – while a pass is on its way, when the ball is loose or when the CPU passes – and your player plays it first time when he reaches it. The opponents get less time.',
   'Svep medan passningen är på väg, så spelar mottagaren bollen direkt när den kommer – motståndarna hinner mindre.': 'Swipe while the pass is on its way and the receiver plays the ball first time – the opponents get less time.',
-  'NÄRA!': 'SO CLOSE!', 'MÅÅÅL!': 'GOOOAL!', 'MÅL FÖR DATORN': 'CPU SCORES', 'RÄDDNING!': 'SAVE!', 'BOLLEN VUNNEN': 'BALL WON', 'BRUTEN': 'INTERCEPTED',
+  'NÄRA!': 'SO CLOSE!', 'REPRIS': 'REPLAY', 'Tryck för att hoppa över': 'Tap to skip', 'MÅÅÅL!': 'GOOOAL!', 'MÅL FÖR DATORN': 'CPU SCORES', 'RÄDDNING!': 'SAVE!', 'BOLLEN VUNNEN': 'BALL WON', 'BRUTEN': 'INTERCEPTED',
 }, [
   [/^Vinster (\d+) · Oavgjort (\d+) · Förluster (\d+)$/, 'Wins $1 · Draws $2 · Losses $3'],
   [/^(\d+) min$/, '$1 min'],

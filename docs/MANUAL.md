@@ -40,6 +40,7 @@
 - Försvar: när datorn har bollen rör sig ditt lag själv och en spelare pressar. Svep så glidtacklar han. Svep medan datorn passar så spurtar han in och försöker bryta. Tryck nära en annan spelare för att byta till honom.
 - När du har bollen gör en anfallare ibland en löpning bakom backlinjen (grön streckad pil): passa dit han är på väg.
 - En domare i svart följer spelet.
+- Efter varje mål kommer en repris i slow motion; tryck för att hoppa över den.
 - Mål visas i slow motion, och kameran följer målskytten när han firar.
 - Inkast, hörnor och inspark sker av sig själva. Med tangentbord: mellanslag passar eller tacklar, S skjuter.
 

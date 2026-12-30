@@ -83,6 +83,7 @@ export class Match {
   }
   take(p, wait = 0.35) {   // p får bollen vid fötterna
     this.owner = p; this.last = p.t; this.pass = null; p.dec = this.t + wait + this.r() * 0.3; p.tk = 0;
+    if (p.t === 0) this.gotAt = this.t;
     for (const q of this.players) q.tk = 0;
     // ett svep som gjordes innan bollen kom: spela den direkt (som när man sveper tidigt i Matchboll)
     const qd = this.queued; this.queued = null;
@@ -116,8 +117,8 @@ export class Match {
       if (before < 2700 && this.clock >= 2700 && this.half === 1) { this.half = 2; this.state = 'half'; this.stT = this.t; this.owner = null; this.say('HALVTID', { big: true, dur: 2.4, color: '#e6ff9a' }); this.events.push({ k: 'whistle' }); }
       else if (this.clock >= 5400) { this.clock = 5400; this.state = 'end'; this.over = true; this.owner = null; this.say('SLUTSIGNAL', { big: true, dur: 3, color: '#e6ff9a' }); this.events.push({ k: 'whistle' }, { k: 'over' }); return; }
     }
-    if (this.state === 'kickoff' && this.t - this.stT > 1.3) { this.state = 'play'; this.events.push({ k: 'whistle', short: true }); }
-    if (this.state === 'restart' && this.t - this.stT > 0.9) this.state = 'play';
+    if (this.state === 'kickoff' && this.t - this.stT > 1.3) { this.state = 'play'; if (this.owner && this.owner.t === 0) this.gotAt = this.t; this.events.push({ k: 'whistle', short: true }); }
+    if (this.state === 'restart' && this.t - this.stT > 0.9) { this.state = 'play'; if (this.owner && this.owner.t === 0) this.gotAt = this.t; }
     if (this.state === 'goal' && this.t - this.stT > 3.4) this.kickoff(this.scored === 0 ? 1 : 0);
     if (this.state === 'half' && this.t - this.stT > 2.6) this.kickoff(1);
     const frozen = this.state === 'kickoff' || this.state === 'restart';
@@ -311,12 +312,13 @@ export class Match {
     this.carry(p);
     // datorns pressare (och din när du står still) försöker ta bollen
     const o = this.owner;
-    if (o && o.t !== p.t && p.role !== 'gk' && p.cool <= 0 && this.state === 'play' && Math.hypot(o.x - p.x, o.z - p.z) < 1.15) {
+    const grace = p.t === 1 && !this.auto && this.t - (this.gotAt || 0) < [1.7, 1.2, 0.7][this.lvl];   // du får en stund på dig efter mottagningen
+    if (o && o.t !== p.t && p.role !== 'gk' && p.cool <= 0 && this.state === 'play' && !grace && Math.hypot(o.x - p.x, o.z - p.z) < 1.15) {
       p.tk += dt;
-      if (p.tk > (p.t === 1 ? 0.75 : 0.5)) {
+      if (p.tk > (p.t === 1 ? [1.15, 0.95, 0.8][this.lvl] : 0.5)) {
         p.tk = 0;
         const ch = p.t === 1 ? this.L.tackle : this.auto ? 0.3 : p.boost > this.t ? 0.5 : 0.12;
-        if (this.r() < ch) this.steal(p, o); else p.cool = 0.5;
+        if (this.r() < ch) this.steal(p, o); else p.cool = p.t === 1 ? 0.8 : 0.5;
       }
     } else if (!o || o.t === p.t) p.tk = 0;
   }
