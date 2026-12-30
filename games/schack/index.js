@@ -284,6 +284,7 @@ function start(api) {
         opt.mode === 'ai' ? seg('Du spelar', 'color', [['Vit', 0], ['Svart', 1], ['Slump', 2]], opt.color) : null,
         seg('Schackklocka', 'clock', CLOCK_TXT.map((t, i) => [t, i]), opt.clock),
         opt.mode === 'two' ? seg('Vänd brädet efter varje drag', 'flip', [['Ja', 1], ['Nej', 0]], opt.flip ? 1 : 0) : null,
+        seg('Ljud', 'sound', [['På', 1], ['Av', 0]], api.soundOn() ? 1 : 0),
         el('div', { class: 'ch-row' }, G && !G.over && G.moves.length ? el('button', { type: 'button', class: 'ch-btn', 'data-ch': 'close', text: 'Avbryt' }) : null, el('button', { type: 'button', class: 'ch-btn gold', 'data-ch': 'go', text: 'Starta' }))));
     } else if (k === 'more') {
       const l = G && !G.over;
@@ -292,6 +293,7 @@ function start(api) {
         G && G.moves.length > 1 ? el('button', { type: 'button', class: 'ch-item', 'data-ch': 'analyze', text: 'Analysera partiet' }) : null,
         l && G.mode === 'two' ? el('button', { type: 'button', class: 'ch-item', 'data-ch': 'drawq', text: 'Remi' }) : null,
         l && G.moves.length ? el('button', { type: 'button', class: 'ch-item danger', 'data-ch': 'resignq', text: 'Ge upp' }) : null,
+        el('button', { type: 'button', class: 'ch-item', 'data-ch': 'sound', text: api.soundOn() ? 'Stäng av ljudet' : 'Sätt på ljudet' }),
         el('button', { type: 'button', class: 'ch-item', 'data-ch': 'exit', text: 'Till menyn' }),
         el('div', { class: 'ch-row' }, el('button', { type: 'button', class: 'ch-btn', 'data-ch': 'close', text: 'Stäng' }))));
     } else if (k === 'confirm') {
@@ -387,6 +389,8 @@ function start(api) {
     else if (a === 'more') api.panel({ kind: 'more' });
     else if (a === 'close') api.panel(null);
     else if (a === 'new') { if (api.panelKind()) api.panel(null); setTimeout(() => api.panel({ kind: 'setup' }), 0); }
+    else if (a === 'sound') { api.setSound(!api.soundOn()); sync(); }
+    else if (a === 'opt' && b.dataset.k === 'sound') { api.setSound(b.dataset.v === '1'); sync(); }
     else if (a === 'opt') { const k = b.dataset.k, v = b.dataset.v; D.opt[k] = k === 'mode' ? v : k === 'flip' ? v === '1' : Number(v); api.save(); sync(); }
     else if (a === 'go') { newGame(D.opt); api.panel(null); }
     else if (a === 'undo') undo();

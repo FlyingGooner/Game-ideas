@@ -178,11 +178,12 @@ function start(api) {
         ]),
         seg('Längd', 'len', LENS, o.len),
         seg('Visa var bollen studsar', 'mark', [['Ja', 1], ['Nej', 0]], o.mark ? 1 : 0),
+        seg('Ljud', 'sound', [['På', 1], ['Av', 0]], api.soundOn() ? 1 : 0),
         navigator.vibrate ? seg('Vibration vid träff', 'vib', [['Ja', 1], ['Nej', 0]], o.vib ? 1 : 0) : null,
         el('div', { class: 'tn-row' }, running ? btn('close', 'Avbryt') : null, btn('help', 'Så spelar du'), btn('go', tour ? 'Spela ' + RIVALS[D.tour.r].round.toLowerCase() : 'Starta', 'hi'))));
     } else if (k === 'more') {
       panel.replaceChildren(card(el('h2', { text: 'Meny' }),
-        item('new', 'Ny match'), item('help', 'Så spelar du'),
+        item('new', 'Ny match'), item('sound', api.soundOn() ? 'Stäng av ljudet' : 'Sätt på ljudet'), item('help', 'Så spelar du'),
         running ? item('quitq', 'Ge upp matchen', 'danger') : null,
         item('exit', 'Till menyn'),
         el('div', { class: 'tn-row' }, btn('close', 'Stäng'))));
@@ -205,7 +206,7 @@ function start(api) {
       panel.replaceChildren(card(el('h2', { text: 'Paus' }),
         W ? el('p', { class: 'tn-big', 'data-no-tr': '', text: W.m.g[0] + '–' + W.m.g[1] }) : null,
         el('p', { class: 'muted', text: W ? (W.m.tb ? 'Tiebreak' : 'Game') + ' · ' + (D.match && D.match.rival >= 0 ? RIVALS[D.match.rival].round + ' mot ' + W.name : LEVELS[W.lvl].name) : '' }),
-        el('div', { class: 'tn-row' }, btn('exit', 'Till menyn'), btn('close', 'Fortsätt', 'hi'))));
+        el('div', { class: 'tn-row' }, btn('sound', api.soundOn() ? 'Ljud av' : 'Ljud på'), btn('exit', 'Till menyn'), btn('close', 'Fortsätt', 'hi'))));
     } else if (k === 'quit') {
       panel.replaceChildren(card(el('h2', { text: 'Ge upp matchen?' }), el('p', { class: 'muted', text: W && W.name !== 'DATORN' ? 'Du förlorar matchen och turneringen börjar om.' : 'Datorn vinner matchen.' }),
         el('div', { class: 'tn-row' }, btn('close', 'Avbryt'), btn('quit', 'Ge upp', 'hi'))));
@@ -229,6 +230,8 @@ function start(api) {
     else if (a === 'close') api.panel(null);
     else if (a === 'help') { if (api.panelKind()) api.panel(null); setTimeout(() => api.panel({ kind: 'help' }), 0); }
     else if (a === 'new') { if (api.panelKind()) api.panel(null); setTimeout(() => api.panel({ kind: 'setup' }), 0); }
+    else if (a === 'sound') { api.setSound(!api.soundOn()); sync(); }
+    else if (a === 'opt' && b.dataset.k === 'sound') { api.setSound(b.dataset.v === '1'); sync(); }
     else if (a === 'opt') { const k = b.dataset.k, v = b.dataset.v; D.opt[k] = k === 'surf' || k === 'mode' ? v : k === 'mark' || k === 'vib' ? v === '1' : Number(v); api.save(); sync(); }
     else if (a === 'go') { newMatch(); api.panel(null); }
     else if (a === 'quitq') { api.panel(null); setTimeout(() => api.panel({ kind: 'quit' }), 0); }

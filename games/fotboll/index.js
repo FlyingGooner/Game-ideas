@@ -30,6 +30,10 @@ function start(api) {
   root.replaceChildren(el('div', { class: 'tn fb' }, cv,
     el('button', { type: 'button', class: 'tn-icon tn-exit', 'data-fb': 'exit', 'aria-label': 'Till menyn' }, '‹'),
     el('button', { type: 'button', class: 'tn-icon tn-more', 'data-fb': 'more', 'aria-label': 'Meny' }, '⋯')), panel);
+  // 3D-ytan läggs direkt i spelet under 2D-lagret (texter, siktet, poängen): ingen kopiering per bild, så att 60 bilder/s
+  // håller på telefonen. Menyns demo kopierar fortfarande bilden (den ritas bara när inget spel är öppet).
+  const glc = () => { const g = gl3d(); if (g && g.canvas && g.canvas.parentNode !== cv.parentNode) { g.canvas.className = 'tn-gl'; cv.parentNode.insertBefore(g.canvas, cv); } return g; };
+  const GL_DPR = Math.min(1.6, self.devicePixelRatio || 1);   // 3D-ytans upplösning (2D-lagret ritas skarpt i full upplösning)
   let cw = 0, ch = 0;
   function resize() {
     const r = cv.getBoundingClientRect(), dpr = Math.min(2, self.devicePixelRatio || 1);
@@ -177,11 +181,12 @@ function start(api) {
         el('p', { class: 'muted', text: `${TRIES} frisparkar runt straffområdet. Mål direkt ger 3 poäng, mål efter passning 2, i krysset 1 extra.` }),
         seg('Motståndare', 'lvl', LEVELS.map((l, i) => [l.name, i]), o.lvl),
         el('p', { class: 'tn-stat', text: `Rekord ${st[1]} poäng · ${st[0]} serier` }),
+        seg('Ljud', 'sound', [['På', 1], ['Av', 0]], api.soundOn() ? 1 : 0),
         navigator.vibrate ? seg('Vibration', 'vib', [['Ja', 1], ['Nej', 0]], o.vib ? 1 : 0) : null,
         el('div', { class: 'tn-row' }, running ? btn('close', 'Avbryt') : null, btn('help', 'Så spelar du'), btn('go', 'Starta', 'hi'))));
     } else if (k === 'more') {
       panel.replaceChildren(card(el('h2', { text: 'Meny' }),
-        item('new', 'Ny serie'), item('help', 'Så spelar du'),
+        item('new', 'Ny serie'), item('sound', api.soundOn() ? 'Stäng av ljudet' : 'Sätt på ljudet'), item('help', 'Så spelar du'),
         running ? item('quitq', 'Avsluta serien', 'danger') : null,
         item('exit', 'Till menyn'),
         el('div', { class: 'tn-row' }, btn('close', 'Stäng'))));
@@ -205,7 +210,7 @@ function start(api) {
       panel.replaceChildren(card(el('h2', { text: 'Paus' }),
         W ? el('p', { class: 'tn-big', text: `${W.points} poäng` }) : null,
         el('p', { class: 'muted', text: W ? `Frispark ${W.tryN + 1} av ${TRIES} · ${LEVELS[W.lvl].name}` : '' }),
-        el('div', { class: 'tn-row' }, btn('exit', 'Till menyn'), btn('close', 'Fortsätt', 'hi'))));
+        el('div', { class: 'tn-row' }, btn('sound', api.soundOn() ? 'Ljud av' : 'Ljud på'), btn('exit', 'Till menyn'), btn('close', 'Fortsätt', 'hi'))));
     } else if (k === 'quit') {
       panel.replaceChildren(card(el('h2', { text: 'Avsluta serien?' }), el('p', { class: 'muted', text: 'Serien räknas inte.' }),
         el('div', { class: 'tn-row' }, btn('close', 'Avbryt'), btn('quit', 'Avsluta', 'hi'))));
@@ -227,6 +232,8 @@ function start(api) {
     else if (a === 'close') api.panel(null);
     else if (a === 'help') { if (api.panelKind()) api.panel(null); setTimeout(() => api.panel({ kind: 'help' }), 0); }
     else if (a === 'new') { if (api.panelKind()) api.panel(null); setTimeout(() => api.panel({ kind: 'setup' }), 0); }
+    else if (a === 'sound') { api.setSound(!api.soundOn()); sync(); }
+    else if (a === 'opt' && b.dataset.k === 'sound') { api.setSound(b.dataset.v === '1'); sync(); }
     else if (a === 'opt') { const k = b.dataset.k, v = b.dataset.v; D.opt[k] = k === 'vib' ? v === '1' : Number(v); api.save(); sync(); }
     else if (a === 'go' || a === 'again') { begin(); api.panel(null); }
     else if (a === 'quitq') { api.panel(null); setTimeout(() => api.panel({ kind: 'quit' }), 0); }
@@ -251,7 +258,7 @@ function start(api) {
           const q = sn[i], R = replay.R;
           Object.assign(R, { t: q.t, ball: q.ball, netAt: q.netAt, players: q.pl, shotBy: q.shotBy, cheer: q.cheer, _poses: q.poses, net: W.net ? { end: W.net.end, active: true, surfs: W.net.surfs.map((s, k) => ({ nu: s.nu, p: q.net ? q.net[k] : s.p0 })) } : null });
           ctx.fillStyle = '#05061a'; ctx.fillRect(0, 0, cw, ch);
-          cam = draw(ctx, cw, ch, R, replay.fx, { gl: gl3d(), top: 60, bottom: 24, tip: 'Tryck för att hoppa över' });
+          cam = draw(ctx, cw, ch, R, replay.fx, { gl: glc(), layer: true, dpr: GL_DPR, top: 60, bottom: 24, tip: 'Tryck för att hoppa över' });
           return;
         }
       }
@@ -272,21 +279,21 @@ function start(api) {
       }
       if (replay) { dirty = true; }
       else if (W && !gp && t < hitStop) dirty = true;
-      else if (W && !gp) { W.update(dt * (W.state === 'goal' && W.t - W.stT < 0.7 ? 0.3 : sw && !sw.steer && sw.pts.length > 2 ? 0.55 : 1)); events(); dirty = true; }   // målet i slow motion; medan du sveper går tiden långsammare så att du hinner sikta
+      else if (W && !gp) { W.update(dt); events(); dirty = true; }   // alltid i verklig fart, som Matchboll (användaren 2026-12-30: "samma fart på bollen som i tennis appen")
       if (W && !gp && W.state === 'play' && t - murT > 2300) {   // publikens sorl, starkare när du närmar dig målet
         murT = t; api.sound(W.ball.z < -30 && W.last === 0 ? 'murmur2' : 'murmur');
       }
       if (overAt && t - overAt > 2600 && !gp) { overAt = 0; api.panel({ kind: 'end' }); }
       if (!dirty) return;
       dirty = false;
-      if (!W) { ctx.fillStyle = '#05061a'; ctx.fillRect(0, 0, cw, ch); if (demoW) draw(ctx, cw, ch, demoW, demoFx, { gl: gl3d(), preview: true }); return; }
+      if (!W) { ctx.fillStyle = '#05061a'; ctx.fillRect(0, 0, cw, ch); if (demoW) draw(ctx, cw, ch, demoW, demoFx, { gl: glc(), layer: true, dpr: GL_DPR, preview: true }); return; }
       if (trail && !trail.live && t - trail.end > 450) trail = null;
-      cam = draw(ctx, cw, ch, W, fx, { gl: gl3d(), top: 60, bottom: 24, tip: tip(), plan: live, stick: sw && sw.steer ? { x: sw.steer.x, y: sw.steer.y, px: sw.pts[sw.pts.length - 1][0], py: sw.pts[sw.pts.length - 1][1] } : null, swipe: trail && { ...trail, age: trail.live ? 0 : (t - trail.end) / 450 } });
+      cam = draw(ctx, cw, ch, W, fx, { gl: glc(), layer: true, dpr: GL_DPR, top: 60, bottom: 24, tip: tip(), plan: live, stick: sw && sw.steer ? { x: sw.steer.x, y: sw.steer.y, px: sw.pts[sw.pts.length - 1][0], py: sw.pts[sw.pts.length - 1][1] } : null, swipe: trail && { ...trail, age: trail.live ? 0 : (t - trail.end) / 450 } });
     },
     sync() { if (!W && api.panelKind()) asked = true; if (!W && asked && !api.panelKind()) { api.exit(); return; } sync(); dirty = true; },
     hide() { if (W && !W.over && !api.panelKind()) api.panel({ kind: 'pause' }); api.save(); },
     resize() { resize(); },
-    stop() { removeEventListener('keydown', onKey); },
+    stop() { removeEventListener('keydown', onKey); const g = gl3d(); if (g && g.canvas && g.canvas.parentNode) { g.canvas.remove(); g.canvas.style.transform = ''; } },
     match: () => W,   // för testerna
   };
 }

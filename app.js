@@ -54,6 +54,14 @@ function play() {
 
 /* ---------- Spelet som pågår (lagret game; dess egna lager i S.gp) ---------- */
 // Spelet sparas i gi.data, och cur säger vilket spel som var öppet: appen öppnar det igen vid nästa start.
+// Fel i ett spel som redan körs: visa felet en gång i stället för att spelet tyst står still.
+function gameError(e) {
+  if (!S.game || S.game.err) return;
+  S.game.err = true;
+  snackbar('Fel i spelet: ' + String((e && e.message) || e).slice(0, 120), null, null, 10000);
+  try { console.error(e); } catch { /* ok */ }
+}
+addEventListener('error', (e) => { if (S.game && S.game.inst) gameError(e.error || e.message); });   // t.ex. ett tryck i spelets rutor
 function open(g) {
   if (S.game) return;
   const root = $('game');
@@ -62,6 +70,8 @@ function open(g) {
     data: () => S.d[g.data || g.id],
     save: () => save(S.d),
     sound: (n) => { if (S.d.settings.sound && SFX[n]) SFX[n](); },
+    soundOn: () => S.d.settings.sound,   // Ljud på/av, samma inställning som under Inställningar
+    setSound: (on) => { S.d.settings.sound = !!on; save(S.d); },
     unlock,
     panel: (p) => { S.gp = p; render(); },
     panelKind: () => S.gp,
@@ -118,7 +128,10 @@ let lastFrame = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden) return;
-  if (S.game) { if (S.game.inst) S.game.inst.draw(); return; }   // spelet ritar bara när något ändras, och då i full takt
+  if (S.game) {   // spelet ritar bara när något ändras, och då i full takt
+    try { if (S.game.inst) S.game.inst.draw(); } catch (e) { gameError(e); }
+    return;
+  }
   if (now - lastFrame < 1000 / CONFIG.fps - 2) return;
   lastFrame = now;
   const t = (now - t0) / 1000, w = bg.width, h = bg.height;

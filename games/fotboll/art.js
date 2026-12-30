@@ -107,9 +107,11 @@ export function draw(ctx, w, h, W, fx, o = {}) {
   const c = camera(W, w, h, o);
   ctx.save();
   if (fx.shake) { const k = (W.t - fx.shake.t) / 0.35; if (k < 1 && k >= 0) { const a = fx.shake.a * (1 - k); ctx.translate((Math.random() - 0.5) * a, (Math.random() - 0.5) * a); } else fx.shake = null; }
-  const img = o.gl ? o.gl.draw(W, c, w, h, ctx.getTransform ? ctx.getTransform().a || 1 : 1) : null;
+  const img = o.gl ? o.gl.draw(W, c, w, h, o.dpr || (ctx.getTransform ? ctx.getTransform().a || 1 : 1)) : null;
   if (img) {
-    ctx.drawImage(img, 0, 0, w, h);
+    // o.layer: 3D-ytan ligger redan på skärmen under den här (spelet); annars kopieras bilden hit (menyns demo)
+    if (o.layer && img.parentNode) { ctx.clearRect(-50, -50, w + 100, h + 100); const m = ctx.getTransform(); const tx = m.e / (m.a || 1), ty = m.f / (m.d || 1), tf = tx || ty ? `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px)` : ''; if (img.style.transform !== tf) img.style.transform = tf; }   // skakningen flyttar 3D-ytan med
+    else ctx.drawImage(img, 0, 0, w, h);
     if (!VIG || VIG.w !== w || VIG.h !== h) { const g = ctx.createRadialGradient(w / 2, h * 0.5, Math.min(w, h) * 0.45, w / 2, h * 0.5, Math.hypot(w, h) * 0.62); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(2,4,18,0.42)'); VIG = { w, h, g }; }
     ctx.save(); ctx.globalCompositeOperation = 'lighter';   // sken runt strålkastarna
     for (const lx of [-54, 54]) for (const lz of [-70.5, 70.5]) {

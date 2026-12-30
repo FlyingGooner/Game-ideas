@@ -172,6 +172,7 @@ details summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
 /* ---------- Matchboll (tennis, fack 2): banan fyller skärmen, rutor i neon på nattblått ---------- */
 .tn { position: absolute; inset: 0; background: #05061a; }
 .tn-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
+.tn-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }   /* 3D-ytan direkt på skärmen under 2D-lagret (ingen kopiering per bild) */
 .tn-icon { position: absolute; top: calc(6px + var(--safe-t)); width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(200,240,60,.5); background: rgba(5,6,26,.6); color: #e6ff9a; font-size: 1.5rem; line-height: 1; cursor: pointer; z-index: 2; }
 .tn-exit { left: 8px; } .tn-more { right: 8px; }
 .tn-icon:active, .tn-btn:active, .tn-chip:active, .tn-item:active { transform: scale(.96); }

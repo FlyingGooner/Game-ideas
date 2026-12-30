@@ -44,7 +44,7 @@
 - With a keyboard: space passes, S shoots.
 
 ## Settings
-- Sound and Intro at start.
+- Sound and Intro at start. Sound can also be turned off and on inside the games: in the start box (Sound On/Off), under ⋯ and in the pause box.
 - Language: Swedish or English.
 
 ## Data

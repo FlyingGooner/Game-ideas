@@ -177,3 +177,5 @@ I18N.add({
   [/^\+(\d) KRYSSET!$/, '+$1 TOP CORNER!'], [/^\+(\d) DIREKT!$/, '+$1 DIRECT!'],
   [/^Du spelar i rött och tar (\d+) frisparkar från olika platser\. Datorn ställer upp en mur och markerar dina lagkamrater\. Skjut direkt eller passa – efter passningen är det fritt spel tills det blir mål, räddning, att bollen går ut eller att försvararna tar den\.$/, 'You play in red and take $1 free kicks from different spots. The computer lines up a wall and marks your teammates. Shoot directly or pass – after the pass play is live until a goal, a save, the ball going out or the defenders winning it.'],
 ]);
+// Ljud på/av i spelen (0.8.3)
+I18N.add({ 'På': 'On', 'Ljud av': 'Sound off', 'Ljud på': 'Sound on', 'Stäng av ljudet': 'Turn sound off', 'Sätt på ljudet': 'Turn sound on', 'NICK': 'HEADER' }, [[/^Fel i spelet: (.*)$/, 'Game error: $1']]);

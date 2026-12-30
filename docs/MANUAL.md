@@ -44,7 +44,7 @@
 - Med tangentbord: mellanslag passar, S skjuter.
 
 ## Inställningar
-- Ljud och Intro vid start.
+- Ljud och Intro vid start. Ljudet kan också slås av och på inne i spelen: i startrutan (Ljud På/Av), under ⋯ och i pausrutan.
 - Språk: svenska eller engelska.
 
 ## Data
