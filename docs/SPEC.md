@@ -53,6 +53,7 @@ En ES-modul i `games/` som läggs till i `GAMES` (`games/index.js`), `ASSETS` i 
 - Frisparksspelet Skruvskott låg i fack 3 i 0.6.0 och togs bort i 0.6.1 (användaren valde "Skrota hela spelet", 2026-12-30, och har en ny idé). Koden finns kvar i git-historiken (commit 16c24bc). Fack 3 är tomt igen.
 
 ## Ytterfot (fack 3, 0.7.0)
+Plan för bättre fysik och grafik (2026-12-30, inte byggd): `docs/YTTERFOT-PLAN.md`.
 Användaren 2026-12-30: "Gör ett fotbolls spel baserat på tennis spelet istället, exakt samma fysik etc. 11 vs 11. Man passar runt bollen i laget och skjuter när det passar." "spelarna rör sig när man inte har bollen, det blir nästan turn baserat fast live, precis som i tennis spelet". "målet blir som när man skjuter i tennisen bara att siktet typ går upp mot målet". "Precis som i tennis spelet ska man kunna göra sitt svep innan man får bollen, vilket ger motståndaren mindre tid att ta den."
 - 11 mot 11 (4-4-2), du anfaller uppåt. Bollens fysik som Matchboll (gravitation, studs, rullfriktion, skruv som kompenseras så att luftbollen landar där du siktar); `games/fotboll/physics.js`.
 - Bollhållaren dribblar själv. Svep = passning (till lagkamraten närmast svepets riktning, kort = marken, långt = luften, böjt = skruv) eller skott (svep mot målet: längd = höjd, fart = kraft och spridning). Siktet: prickar längs banan och ring där bollen tar.
